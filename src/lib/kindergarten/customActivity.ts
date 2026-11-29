@@ -8,10 +8,12 @@ import type { RulingType } from "./types";
 export type BlockSize = "S" | "M" | "L";
 
 export type CustomBlock =
-  | { kind: "PICTURE"; clipartId?: string; customImageUrl?: string; size: BlockSize }
+  /** count: the picture printed that many times (counting, picture sums); absent = once. */
+  | { kind: "PICTURE"; clipartId?: string; customImageUrl?: string; size: BlockSize; count?: number }
   | { kind: "TEXT"; text: string; size: BlockSize; bold?: boolean }
   | { kind: "TRACE"; text: string }
-  | { kind: "BOX"; count: number; round?: boolean; answer?: string }
+  /** big: one large empty box to draw in (count is ignored). */
+  | { kind: "BOX"; count: number; round?: boolean; answer?: string; big?: boolean }
   | { kind: "LINES"; ruling: RulingType; count: number; answer?: string }
   | { kind: "TICK"; answer?: boolean }
   | { kind: "CHOICES"; options: string[]; style: "CIRCLE" | "TICK"; correctIndex?: number }
@@ -35,6 +37,7 @@ export interface CustomActivityConfig {
 }
 
 export const CUSTOM_CONFIG_MAX_CHARS = 20000;
+export const MAX_PICTURE_COPIES = 10;
 export const CUSTOM_TOO_LARGE = "This activity is too large — split it into two activities.";
 
 export const BLOCK_LABEL: Record<CustomBlockKind, string> = {
@@ -87,14 +90,27 @@ function normalizeBlock(raw: unknown): CustomBlock | null {
     case "PICTURE": {
       const clipartId = str(b.clipartId) || undefined;
       const customImageUrl = str(b.customImageUrl) || undefined;
-      return { kind: "PICTURE", ...(clipartId ? { clipartId } : {}), ...(customImageUrl ? { customImageUrl } : {}), size: oneOf(b.size, SIZES, "M") };
+      const copies = typeof b.count === "number" && Number.isFinite(b.count) ? Math.min(MAX_PICTURE_COPIES, Math.round(b.count)) : 1;
+      return {
+        kind: "PICTURE",
+        ...(clipartId ? { clipartId } : {}),
+        ...(customImageUrl ? { customImageUrl } : {}),
+        size: oneOf(b.size, SIZES, "M"),
+        ...(copies > 1 ? { count: copies } : {}),
+      };
     }
     case "TEXT":
       return { kind: "TEXT", text: str(b.text), size: oneOf(b.size, SIZES, "M"), ...(b.bold ? { bold: true } : {}) };
     case "TRACE":
       return { kind: "TRACE", text: str(b.text) };
     case "BOX":
-      return { kind: "BOX", count: clamp(b.count, 1, 6, 1), ...(b.round ? { round: true } : {}), ...(str(b.answer) ? { answer: str(b.answer) } : {}) };
+      return {
+        kind: "BOX",
+        count: clamp(b.count, 1, 6, 1),
+        ...(b.round ? { round: true } : {}),
+        ...(str(b.answer) ? { answer: str(b.answer) } : {}),
+        ...(b.big === true ? { big: true } : {}),
+      };
     case "LINES":
       return { kind: "LINES", ruling: oneOf(b.ruling, RULINGS, "FOUR_LINE"), count: clamp(b.count, 1, 4, 1), ...(str(b.answer) ? { answer: str(b.answer) } : {}) };
     case "TICK":

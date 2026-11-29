@@ -8,6 +8,7 @@ import { useState } from "react";
 import { Check, X } from "lucide-react";
 import { FourLineGuide } from "../components/FourLineGuide";
 import {
+  MAX_PICTURE_COPIES,
   customSummary,
   isCustomHalfWidth,
   normalizeCustomConfig,
@@ -33,10 +34,16 @@ function KeyText({ text, show }: { text?: string; show?: boolean }) {
 
 /** One block as printed; while the activity is edited on the page its picture or words can be changed in place. */
 function Block({ block, showKey, onChange = () => {} }: { block: CustomBlock; showKey?: boolean; onChange?: (b: CustomBlock) => void }) {
+  const edit = useEditOnPage();
   switch (block.kind) {
-    case "PICTURE":
-      return (
-        <EditablePicture onPick={(p) => onChange({ kind: "PICTURE", size: block.size, ...(p.customUrl ? { customImageUrl: p.customUrl } : { clipartId: p.clipartId }) })}>
+    case "PICTURE": {
+      const one = (key?: number) => (
+        <EditablePicture
+          key={key}
+          onPick={(p) =>
+            onChange({ kind: "PICTURE", size: block.size, ...(block.count ? { count: block.count } : {}), ...(p.customUrl ? { customImageUrl: p.customUrl } : { clipartId: p.clipartId }) })
+          }
+        >
           {block.customImageUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={block.customImageUrl} alt="" style={{ width: PX[block.size], height: PX[block.size] }} className="object-contain" />
@@ -45,6 +52,22 @@ function Block({ block, showKey, onChange = () => {} }: { block: CustomBlock; sh
           )}
         </EditablePicture>
       );
+      if (!block.count || block.count < 2) return one();
+      const n = block.count;
+      const step = (d: number) => onChange({ ...block, count: Math.min(MAX_PICTURE_COPIES, Math.max(1, n + d)) });
+      const btn = "flex h-5 w-5 items-center justify-center rounded-full bg-indigo-600 text-xs font-black text-white shadow hover:bg-indigo-700";
+      return (
+        <span className={`inline-flex flex-wrap gap-1${edit ? " relative" : ""}`}>
+          {Array.from({ length: n }, (_, i) => one(i))}
+          {edit && (
+            <span className="absolute -bottom-2 left-1/2 z-10 flex -translate-x-1/2 gap-1">
+              <button type="button" aria-label="Fewer" title="Fewer" className={btn} onClick={(e) => (e.stopPropagation(), step(-1))}>−</button>
+              <button type="button" aria-label="More" title="More" className={btn} onClick={(e) => (e.stopPropagation(), step(1))}>+</button>
+            </span>
+          )}
+        </span>
+      );
+    }
     case "TEXT":
       return (
         <EditableText value={block.text} label="Word" onCommit={(text) => onChange({ ...block, text })}>
@@ -58,6 +81,13 @@ function Block({ block, showKey, onChange = () => {} }: { block: CustomBlock; sh
         </EditableText>
       );
     case "BOX":
+      if (block.big) {
+        return (
+          <span className="block min-h-24 w-full rounded-md border-2 border-dashed border-slate-500 p-2">
+            <KeyText text={block.answer} show={showKey} />
+          </span>
+        );
+      }
       return (
         <span className="inline-flex flex-wrap gap-1.5">
           {Array.from({ length: block.count }).map((_, i) => (

@@ -93,4 +93,27 @@ describe("custom activity print", () => {
     expect(html).toContain("+ piece");
     expect(html.match(/aria-label="Remove"/g)?.length).toBeGreaterThanOrEqual(3);
   });
+
+  it("prints picture copies", () => {
+    const html = render(cfg([[{ kind: "PICTURE", clipartId: "apple", size: "M", count: 3 }]]));
+    expect(html.match(/<svg/g)).toHaveLength(3);
+  });
+
+  it("prints a big box across the cell", () => {
+    const html = render(cfg([[{ kind: "BOX", count: 3, big: true }]], 4));
+    expect(html.match(/border-dashed/g)).toHaveLength(1);
+    expect(html).toMatch(/class="[^"]*min-h-24[^"]*w-full|class="[^"]*w-full[^"]*min-h-24/);
+  });
+
+  it("picture copies get Fewer/More on the page", () => {
+    const c = cfg([[{ kind: "PICTURE", clipartId: "apple", size: "M", count: 3 }]]);
+    const html = renderToStaticMarkup(
+      <EditOnPageContext.Provider value={{ config: c, update: () => {}, instruction: "", setInstruction: () => {}, defaultInstruction: "x" }}>
+        <CustomActivityBody config={c} />
+      </EditOnPageContext.Provider>,
+    );
+    expect(html).toContain('aria-label="Fewer"');
+    expect(html).toContain('aria-label="More"');
+    expect(render(c)).not.toContain('aria-label="Fewer"');
+  });
 });

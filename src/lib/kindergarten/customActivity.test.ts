@@ -73,4 +73,15 @@ describe("custom activity config", () => {
   it("customSummary names the cells and block kinds", () => {
     expect(customSummary(cfg([[pic, box], [pic, box], [pic, box]]))).toBe("3 cells · picture, box");
   });
+
+  it("normalize keeps and clamps picture copies", () => {
+    const pics = (count: unknown) => normalizeCustomConfig({ cells: [{ blocks: [{ kind: "PICTURE", size: "M", count }] }] }).cells[0].blocks[0];
+    expect(pics(99)).toMatchObject({ count: 10 });
+    expect(pics(3)).toMatchObject({ count: 3 });
+    expect("count" in pics(0)).toBe(false);
+    expect("count" in pics("x")).toBe(false);
+    const box = (big: unknown) => normalizeCustomConfig({ cells: [{ blocks: [{ kind: "BOX", count: 1, big }] }] }).cells[0].blocks[0];
+    expect(box(true)).toMatchObject({ big: true });
+    expect("big" in box("yes")).toBe(false);
+  });
 });
