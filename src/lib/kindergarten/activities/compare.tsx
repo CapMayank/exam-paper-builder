@@ -1,6 +1,7 @@
 "use client";
 
-import { ChoiceChips, EditorShell, InstructionField, NumberStepper, PictureChip, RowList } from "../editor-kit";
+import { ChoiceChips, EditorShell, InstructionField, NumberStepper, PictureChip, PictureChoice, RowList } from "../editor-kit";
+import { AddItemTile, canRemove, EditablePicture, RemovableItem, useEditOnPage } from "../edit-on-page";
 
 import React from "react";
 import type { CompareConfig, CompareMode, CompareRow, KindergartenActivityPlugin, KindergartenEditorProps, KindergartenPrintProps } from "../types";
@@ -62,6 +63,88 @@ export const compareDefaultConfig = (): CompareConfig => ({
   ],
 });
 
+/** A changed mode, with its pairs capped to the new limits and the instruction following the mode if untouched. */
+export function setCompareMode(config: CompareConfig, instructionText: string, mode: CompareMode): { config: CompareConfig; instruction: string } {
+  const cap = isCount(mode) ? 10 : 5;
+  const instruction = followAuto(instructionText || config.instruction, modeInstruction(config.mode), modeInstruction(mode));
+  return {
+    instruction,
+    config: {
+      ...config,
+      mode,
+      instruction,
+      rows: config.rows.map((r) => ({
+        ...r,
+        left: Math.min(r.left, cap),
+        right: Math.min(r.right, cap),
+        ...(mode === "TALLEST_SHORTEST" && !r.sizes?.length ? { sizes: [...TS_DEFAULT_SIZES] } : {}),
+      })),
+    },
+  };
+}
+
+export function addCompareRow(c: CompareConfig): CompareConfig {
+  const last = c.rows[c.rows.length - 1] ?? { clipartId: "ball", left: 2, right: 4 };
+  return { ...c, rows: [...c.rows, { ...last, ...(last.sizes ? { sizes: [...last.sizes] } : {}) }] };
+}
+
+export function removeCompareRow(c: CompareConfig, index: number): CompareConfig {
+  return c.rows.length <= 1 ? c : { ...c, rows: c.rows.filter((_, i) => i !== index) };
+}
+
+/** One side (0 left, 1 right) or, for T/S groups, one picture made a step bigger/smaller (or one more/fewer). */
+function nudgeRow(mode: CompareMode, r: CompareRow, index: number, delta: number): CompareRow {
+  const cap = isCount(mode) ? 10 : 5;
+  const step = (v: number) => Math.min(cap, Math.max(1, v + delta));
+  if (mode === "TALLEST_SHORTEST") return { ...r, sizes: rowSizes(r).map((v, i) => (i === index ? step(v) : v)) };
+  return index === 0 ? { ...r, left: step(r.left) } : { ...r, right: step(r.right) };
+}
+
+export function nudgeCompare(c: CompareConfig, row: number, index: number, delta: number): CompareConfig {
+  return { ...c, rows: c.rows.map((r, i) => (i === row ? nudgeRow(c.mode, r, index, delta) : r)) };
+}
+
+const NUDGE_LABELS: Record<"SIZE" | "COUNT" | "HEIGHT", [string, string]> = {
+  SIZE: ["Smaller", "Bigger"],
+  COUNT: ["Fewer", "More"],
+  HEIGHT: ["Shorter", "Taller"],
+};
+
+/**
+ * The box holding one side, with − / + floating at its foot while editing (nothing is added for print).
+ */
+function withNudge(el: React.ReactElement<{ className?: string; children?: React.ReactNode }>, editing: boolean, mode: CompareMode, onNudge: (delta: number) => void) {
+  if (!editing) return el;
+  const kind = isCount(mode) ? "COUNT" : mode === "BIGGER" || mode === "SMALLER" ? "SIZE" : "HEIGHT";
+  const [less, more] = NUDGE_LABELS[kind];
+  const btn = "flex h-5 w-5 items-center justify-center rounded-full bg-indigo-600 text-xs font-black text-white shadow hover:bg-indigo-700";
+  return React.cloneElement(
+    el,
+    { className: `${el.props.className ?? ""} relative` },
+    el.props.children,
+    <span key="nudge" className="absolute -bottom-2 left-1/2 z-10 flex -translate-x-1/2 gap-1">
+      {[
+        [-1, less, "−"],
+        [1, more, "+"],
+      ].map(([d, label, sign]) => (
+        <button
+          key={String(d)}
+          type="button"
+          aria-label={String(label)}
+          title={String(label)}
+          onClick={(e) => {
+            e.stopPropagation();
+            onNudge(Number(d));
+          }}
+          className={btn}
+        >
+          {sign}
+        </button>
+      ))}
+    </span>,
+  );
+}
+
 /** Index (0 left / 1 right) of the correct choice, or -1 when both are equal. */
 export function correctSide(mode: CompareMode, row: CompareRow): number {
   if (row.left === row.right) return -1;
@@ -95,22 +178,31 @@ function Side({ mode, clipartId, value }: { mode: CompareMode; clipartId: string
 }
 
 /** One T/S group: pictures bottom-aligned at their heights, a small box under each. */
-function HeightGroup({ row, showKey }: { row: CompareRow; showKey?: boolean }) {
+function HeightGroup({ row, showKey, onEdit, onRemove }: { row: CompareRow; showKey?: boolean; onEdit?: (r: CompareRow) => void; onRemove?: () => void }) {
   const sizes = rowSizes(row);
   const { tallest, shortest } = tallestShortest(sizes);
   return (
+    <RemovableItem onRemove={onRemove}>
     <div className="flex items-end gap-2 rounded-lg border-2 border-slate-300 px-3 py-2">
       {sizes.map((v, i) => (
         <div key={i} className="flex flex-col items-center gap-1">
-          <span className="flex items-end" style={{ height: 96 }}>
-            <Art id={row.clipartId} size={24 + v * 14} />
-          </span>
+          {withNudge(
+            <span className="flex items-end" style={{ height: 96 }}>
+              <EditablePicture onPick={(p) => p.clipartId && onEdit?.({ ...row, clipartId: p.clipartId })}>
+                <Art id={row.clipartId} size={24 + v * 14} />
+              </EditablePicture>
+            </span>,
+            !!onEdit,
+            "TALLEST_SHORTEST",
+            (d) => onEdit?.(nudgeRow("TALLEST_SHORTEST", row, i, d)),
+          )}
           <span className="flex h-7 w-7 items-center justify-center rounded-sm border-2 border-slate-800 bg-white text-base font-black text-emerald-700">
             {showKey ? (i === tallest ? "T" : i === shortest ? "S" : "") : ""}
           </span>
         </div>
       ))}
     </div>
+    </RemovableItem>
   );
 }
 
@@ -129,20 +221,9 @@ function CompareEditor({ config, onChange, instructionText, onInstructionChange 
               label="What to compare"
               value={config.mode}
               onChange={(mode) => {
-                const cap = isCount(mode) ? 10 : 5;
-                const instruction = followAuto(instructionText || config.instruction, modeInstruction(config.mode), modeInstruction(mode));
-                onChange({
-                  ...config,
-                  mode,
-                  instruction,
-                  rows: config.rows.map((r) => ({
-                    ...r,
-                    left: Math.min(r.left, cap),
-                    right: Math.min(r.right, cap),
-                    ...(mode === "TALLEST_SHORTEST" && !r.sizes?.length ? { sizes: [...TS_DEFAULT_SIZES] } : {}),
-                  })),
-                });
-                onInstructionChange(instruction);
+                const next = setCompareMode(config, instructionText, mode);
+                onChange(next.config);
+                onInstructionChange(next.instruction);
               }}
               options={(Object.keys(MODE_LABEL) as CompareMode[]).map((m) => ({ value: m, label: MODE_LABEL[m] }))}
             />
@@ -208,33 +289,74 @@ function CompareEditor({ config, onChange, instructionText, onInstructionChange 
 }
 
 function ComparePrint({ config, instructionText, numberLabel, marks, showKey }: KindergartenPrintProps<CompareConfig> & { showKey?: boolean }) {
+  const edit = useEditOnPage<CompareConfig>();
+  const setRow = (i: number, r: CompareRow) => edit?.update({ ...config, rows: config.rows.map((x, k) => (k === i ? r : x)) });
+  const remove = (i: number) => (edit && canRemove(config.rows.length) ? () => edit.update(removeCompareRow(config, i)) : undefined);
+  const add = edit ? <AddItemTile onAdd={() => edit.update(addCompareRow(config))} /> : null;
   if (config.mode === "TALLEST_SHORTEST") {
     return (
       <ActivityFrame numberLabel={numberLabel} marks={marks} instruction={instructionText || config.instruction}>
         <div className="flex flex-wrap items-end gap-3 py-1">
           {config.rows.map((r, i) => (
-            <HeightGroup key={i} row={r} showKey={showKey} />
+            <HeightGroup key={i} row={r} showKey={showKey} onEdit={edit ? (nr) => setRow(i, nr) : undefined} onRemove={remove(i)} />
           ))}
+          {add}
         </div>
       </ActivityFrame>
     );
   }
+  const side = (r: CompareRow, i: number, which: 0 | 1, className: string) =>
+    withNudge(
+      <div className={className}>
+        <EditablePicture onPick={(p) => p.clipartId && setRow(i, { ...r, clipartId: p.clipartId })}>
+          <Side mode={config.mode} clipartId={r.clipartId} value={which === 0 ? r.left : r.right} />
+        </EditablePicture>
+      </div>,
+      !!edit,
+      config.mode,
+      (d) => edit?.update(nudgeCompare(config, i, which, d)),
+    );
   return (
     <ActivityFrame numberLabel={numberLabel} marks={marks} instruction={instructionText || config.instruction}>
       {/* as many pairs a line as fit, so half the page width never overflows */}
       <div className="grid gap-3 py-1" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(11rem, 1fr))" }}>
         {config.rows.map((r, i) => (
-          <div key={i} className="grid grid-cols-2 gap-1 rounded-lg border-2 border-slate-300">
-            <div className="flex items-end justify-center border-r-2 border-slate-300 p-2">
-              <Side mode={config.mode} clipartId={r.clipartId} value={r.left} />
+          <RemovableItem key={i} onRemove={remove(i)}>
+            <div className="grid grid-cols-2 gap-1 rounded-lg border-2 border-slate-300">
+              {side(r, i, 0, "flex items-end justify-center border-r-2 border-slate-300 p-2")}
+              {side(r, i, 1, "flex items-end justify-center p-2")}
             </div>
-            <div className="flex items-end justify-center p-2">
-              <Side mode={config.mode} clipartId={r.clipartId} value={r.right} />
-            </div>
-          </div>
+          </RemovableItem>
         ))}
+        {add}
       </div>
     </ActivityFrame>
+  );
+}
+
+const MODE_PREVIEW: Record<CompareMode, React.ReactNode> = {
+  BIGGER: <span className="flex items-end gap-1"><Art id="ball" size={14} /><span className="rounded-full ring-2 ring-slate-700"><Art id="ball" size={24} /></span></span>,
+  SMALLER: <span className="flex items-end gap-1"><span className="rounded-full ring-2 ring-slate-700"><Art id="ball" size={14} /></span><Art id="ball" size={24} /></span>,
+  TALLER: <span className="flex items-end gap-1"><span className="inline-block h-3 w-2 bg-slate-500" /><span className="inline-block h-7 w-2 bg-slate-800 ring-2 ring-indigo-400" /></span>,
+  SHORTER: <span className="flex items-end gap-1"><span className="inline-block h-3 w-2 bg-slate-800 ring-2 ring-indigo-400" /><span className="inline-block h-7 w-2 bg-slate-500" /></span>,
+  MORE: <span className="text-[10px] font-black">●● | ●●●●</span>,
+  FEWER: <span className="text-[10px] font-black">●● | ●●●●</span>,
+  TALLEST_SHORTEST: <span className="flex items-end gap-0.5 text-[9px] font-black"><span className="inline-block h-3 w-2 bg-slate-700" /><span className="inline-block h-7 w-2 bg-slate-700" /><span className="inline-block h-5 w-2 bg-slate-700" /> T/S</span>,
+};
+
+/** Studio panel: only what to compare; pictures, sizes and pairs are changed on the page. */
+function ComparePanel({ config, onChange, instructionText, onInstructionChange }: KindergartenEditorProps<CompareConfig>) {
+  return (
+    <PictureChoice<CompareMode>
+      label="What to compare"
+      value={config.mode}
+      options={(Object.keys(MODE_LABEL) as CompareMode[]).map((m) => ({ value: m, label: MODE_LABEL[m], preview: MODE_PREVIEW[m] }))}
+      onChange={(mode) => {
+        const next = setCompareMode(config, instructionText, mode);
+        onChange(next.config);
+        onInstructionChange(next.instruction);
+      }}
+    />
   );
 }
 
@@ -251,6 +373,7 @@ export const comparePlugin: KindergartenActivityPlugin<CompareConfig> = {
   },
   renderEditor: CompareEditor,
   renderPrint: ComparePrint,
+  renderPanel: ComparePanel,
   // two pairs side by side fit; counting modes stay small enough to see
   halfWidth: (config) => config.mode !== "TALLEST_SHORTEST" && config.rows.length <= 2 && (!["MORE", "FEWER"].includes(config.mode) || config.rows.every((r) => Math.max(r.left, r.right) <= 3)),
   getSummary: (c) => `${MODE_LABEL[c.mode]} · ${c.rows.length} ${c.mode === "TALLEST_SHORTEST" ? "groups" : "pairs"}`,
