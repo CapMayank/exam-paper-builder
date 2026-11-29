@@ -90,13 +90,14 @@ function normalizeBlock(raw: unknown): CustomBlock | null {
     case "PICTURE": {
       const clipartId = str(b.clipartId) || undefined;
       const customImageUrl = str(b.customImageUrl) || undefined;
-      const copies = typeof b.count === "number" && Number.isFinite(b.count) ? Math.min(MAX_PICTURE_COPIES, Math.round(b.count)) : 1;
+      // a count, once given (even 1), keeps the on-page Fewer/More; none or below 1 means a plain single picture
+      const copies = typeof b.count === "number" && Number.isFinite(b.count) ? Math.min(MAX_PICTURE_COPIES, Math.round(b.count)) : 0;
       return {
         kind: "PICTURE",
         ...(clipartId ? { clipartId } : {}),
         ...(customImageUrl ? { customImageUrl } : {}),
         size: oneOf(b.size, SIZES, "M"),
-        ...(copies > 1 ? { count: copies } : {}),
+        ...(copies >= 1 ? { count: copies } : {}),
       };
     }
     case "TEXT":

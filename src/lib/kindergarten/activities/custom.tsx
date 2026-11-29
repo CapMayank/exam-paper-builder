@@ -52,7 +52,7 @@ function Block({ block, showKey, onChange = () => {} }: { block: CustomBlock; sh
           )}
         </EditablePicture>
       );
-      if (!block.count || block.count < 2) return one();
+      if (block.count === undefined) return one();
       const n = block.count;
       const step = (d: number) => onChange({ ...block, count: Math.min(MAX_PICTURE_COPIES, Math.max(1, n + d)) });
       const btn = "flex h-5 w-5 items-center justify-center rounded-full bg-indigo-600 text-xs font-black text-white shadow hover:bg-indigo-700";
@@ -61,7 +61,7 @@ function Block({ block, showKey, onChange = () => {} }: { block: CustomBlock; sh
           {Array.from({ length: n }, (_, i) => one(i))}
           {edit && (
             <span className="absolute -bottom-2 left-1/2 z-10 flex -translate-x-1/2 gap-1">
-              <button type="button" aria-label="Fewer" title="Fewer" className={btn} onClick={(e) => (e.stopPropagation(), step(-1))}>−</button>
+              <button type="button" aria-label="Fewer" title="Fewer" disabled={n <= 1} className={`${btn} disabled:opacity-40`} onClick={(e) => (e.stopPropagation(), step(-1))}>−</button>
               <button type="button" aria-label="More" title="More" className={btn} onClick={(e) => (e.stopPropagation(), step(1))}>+</button>
             </span>
           )}

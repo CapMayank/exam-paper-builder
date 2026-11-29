@@ -128,4 +128,8 @@ describe("custom activity shapes", () => {
     expect(startWithShape("NUMBER_DRAW").cells[0].blocks[1]).toMatchObject({ kind: "BOX", big: true });
     expect(startWithShape("WORD_DRAW").cells[0].blocks[1]).toMatchObject({ kind: "BOX", big: true });
   });
+
+  it("picture sum's second group can be counted up too", () => {
+    expect(startWithShape("PICTURE_SUM").cells[0].blocks[2]).toMatchObject({ kind: "PICTURE", count: 1 });
+  });
 });

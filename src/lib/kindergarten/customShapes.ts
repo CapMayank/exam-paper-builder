@@ -42,7 +42,8 @@ type Shape = {
 
 const pick = <T,>(list: T[], i = 0) => list[i % list.length];
 const line = (): CustomBlock => ({ kind: "LINES", ruling: "SINGLE_LINE", count: 1 });
-const pic = (clipartId: string, count = 1): CustomBlock => ({ kind: "PICTURE", clipartId, size: "M", ...(count > 1 ? { count } : {}) });
+/** A picture; with `count` it prints that many copies and can be counted up or down on the page. */
+const pic = (clipartId: string, count?: number): CustomBlock => ({ kind: "PICTURE", clipartId, size: "M", ...(count ? { count } : {}) });
 const big = (text: string): CustomBlock => ({ kind: "TEXT", text, size: "L", bold: true });
 const word = (text: string): CustomBlock => ({ kind: "TEXT", text, size: "M" });
 const PICS = ["apple", "cat", "ball"];

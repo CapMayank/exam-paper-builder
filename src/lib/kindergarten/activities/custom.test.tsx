@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { getKindergartenActivity } from "../registry";
-import type { CustomActivityConfig, CustomBlock } from "../customActivity";
+import { normalizeCustomConfig, type CustomActivityConfig, type CustomBlock } from "../customActivity";
 import { CustomActivityBody } from "./custom";
 import { EditOnPageContext } from "../edit-on-page";
 import { startWithShape } from "../customShapes";
@@ -115,5 +115,18 @@ describe("custom activity print", () => {
     expect(html).toContain('aria-label="Fewer"');
     expect(html).toContain('aria-label="More"');
     expect(render(c)).not.toContain('aria-label="Fewer"');
+  });
+
+  it("one copy keeps its Fewer/More so the teacher can go back up", () => {
+    const c = normalizeCustomConfig(cfg([[{ kind: "PICTURE", clipartId: "apple", size: "M", count: 1 }]]));
+    expect(c.cells[0].blocks[0]).toMatchObject({ count: 1 });
+    const html = renderToStaticMarkup(
+      <EditOnPageContext.Provider value={{ config: c, update: () => {}, instruction: "", setInstruction: () => {}, defaultInstruction: "x" }}>
+        <CustomActivityBody config={c} />
+      </EditOnPageContext.Provider>,
+    );
+    expect(html).toContain('aria-label="More"');
+    expect(html).toMatch(/aria-label="Fewer"[^>]*disabled|disabled[^>]*aria-label="Fewer"/);
+    expect(render(cfg([[pic]]))).not.toContain("Fewer");
   });
 });
