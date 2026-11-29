@@ -1,7 +1,7 @@
 "use client";
 
 import { ChoiceChips, EditorShell, Field, InstructionField, MoreChoices, NumberStepper, PictureChip, PictureChoice, RowList, TextListField } from "../editor-kit";
-import { AddItemTile, EditableInstruction, EditablePicture, RemovableItem, useEditOnPage } from "../edit-on-page";
+import { AddItemTile, EditableInstruction, EditablePicture, itemKey, RemovableItem, useEditOnPage } from "../edit-on-page";
 
 import { PreviewBox } from "./_shared";
 import React, { useState } from "react";
@@ -270,7 +270,7 @@ function GroupRows({ config, showKey }: { config: CountItemsConfig; showKey?: bo
       {rows.map((g, i) => {
         const custom = i === 0 ? config.customImageUrl : undefined;
         return (
-          <RemovableItem key={i} onRemove={i > 0 ? () => edit?.update(removeCountGroup(config, i - 1)) : undefined}>
+          <RemovableItem key={itemKey(i, g)} onRemove={i > 0 ? () => edit?.update(removeCountGroup(config, i - 1)) : undefined}>
           <div className="flex items-center justify-between gap-4 rounded-xl border border-slate-200 bg-slate-50/40 px-3 py-1.5">
             {/* rows always wrap: a long row must never cut pictures off, the child has to count them all */}
             <div className="flex flex-1 flex-wrap items-center gap-1.5">

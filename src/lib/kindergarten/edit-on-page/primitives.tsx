@@ -7,7 +7,7 @@
 import React, { useContext, useState } from "react";
 import { X } from "lucide-react";
 import { ClipartPickerModal } from "../components/ClipartPickerModal";
-import { commitText, EditOnPageContext, keyAction } from "./context";
+import { commitText, EditOnPageContext, keyAction, popoverWrapperClass } from "./context";
 
 type El = React.ReactElement<{ className?: string; children?: React.ReactNode }>;
 
@@ -84,7 +84,7 @@ export function EditableText({ value, onCommit, label, children, mode = "inline"
 
   if (mode === "inline" || !open) return trigger;
   return (
-    <span className="relative block">
+    <span className={popoverWrapperClass(children.props.className)}>
       {trigger}
       <span className="absolute inset-x-0 top-0 z-20">{input("w-full rounded-md border-2 border-indigo-500 bg-white px-2 py-1 text-base font-bold shadow-lg")}</span>
     </span>

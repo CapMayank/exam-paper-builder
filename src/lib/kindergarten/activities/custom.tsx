@@ -19,7 +19,7 @@ import {
 import type { KindergartenActivityPlugin, KindergartenPrintProps } from "../types";
 import { BLOCK_KINDS, BLOCK_LABEL, type CustomBlockKind } from "../customActivity";
 import { addItem, addPiece, MAX_ITEMS, removeItem, removePiece, startWithShape } from "../customShapes";
-import { AddItemTile, canRemove, EditablePicture, EditableText, RemovableItem, useEditOnPage } from "../edit-on-page";
+import { AddItemTile, canRemove, EditablePicture, EditableText, itemKey, RemovableItem, useEditOnPage } from "../edit-on-page";
 import { CustomActivityEditor } from "./customEditor";
 import { CustomPanel } from "./customPanel";
 import { ActivityFrame, Art } from "./_shared";
@@ -162,7 +162,7 @@ export function CustomActivityBody({ config, showKey }: { config: CustomActivity
   return (
     <div className="grid gap-x-4 gap-y-3" style={{ gridTemplateColumns: `repeat(${c.perRow}, minmax(0, 1fr))` }}>
       {c.cells.map((cell, i) => (
-        <RemovableItem key={i} onRemove={canRemove(c.cells.length) ? () => update(removeItem(c, i)) : undefined}>
+        <RemovableItem key={itemKey(i, cell)} onRemove={canRemove(c.cells.length) ? () => update(removeItem(c, i)) : undefined}>
           <div data-cell className="flex min-w-0 flex-wrap items-center gap-2">
             {cell.blocks.map((b, j) => {
               const block = <Block key={j} block={b} showKey={showKey} onChange={(nb) => setBlock(i, j, nb)} />;

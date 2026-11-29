@@ -1,7 +1,7 @@
 "use client";
 
 import { EditorShell, InstructionField, MoreChoices, PictureChip, PictureChoice, RowList, TextListField } from "../editor-kit";
-import { AddItemTile, canRemove, EditablePicture, EditableText, RemovableItem, TapToggle, useEditOnPage } from "../edit-on-page";
+import { AddItemTile, canRemove, EditablePicture, EditableText, itemKey, RemovableItem, TapToggle, useEditOnPage } from "../edit-on-page";
 
 import React from "react";
 import type {
@@ -142,12 +142,18 @@ function MissingLettersPrint({ config, instructionText, numberLabel, marks }: Ki
       {/* two words a line fit up to about six letters; longer words get the whole width */}
       <div className={`grid gap-x-4 gap-y-3 py-1 ${config.items.some((it) => it.word.length > 6) ? "grid-cols-1" : "grid-cols-2"}`}>
         {config.items.map((it, i) => (
-          <RemovableItem key={i} onRemove={edit && canRemove(config.items.length) ? () => edit.update(removeMissingItem(config, i)) : undefined}>
+          <RemovableItem key={itemKey(i, it)} onRemove={edit && canRemove(config.items.length) ? () => edit.update(removeMissingItem(config, i)) : undefined}>
             <div className="flex items-center gap-3">
-              {it.clipartId && (
+              {it.clipartId ? (
                 <EditablePicture onPick={(p) => p.clipartId && edit?.update(mapItem(config, i, (x) => ({ ...x, clipartId: p.clipartId })))}>
                   <Art id={it.clipartId} size={46} />
                 </EditablePicture>
+              ) : (
+                edit && (
+                  <EditablePicture onPick={(p) => p.clipartId && edit.update(mapItem(config, i, (x) => ({ ...x, clipartId: p.clipartId })))}>
+                    <span className="flex h-11 w-11 items-center justify-center rounded-md border-2 border-dashed border-indigo-300 text-center text-[10px] font-bold leading-tight text-indigo-500">Add picture</span>
+                  </EditablePicture>
+                )
               )}
               <div className="flex flex-wrap items-center gap-1.5">
                 {it.word.split("").map((ch, idx) => {

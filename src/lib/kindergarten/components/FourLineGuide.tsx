@@ -321,7 +321,8 @@ export function TraceWriteLines({
             fontSizePt={fontSizePt}
           />
         );
-        return wrapLine && lines.length ? <React.Fragment key={i}>{wrapLine(guide, i)}</React.Fragment> : guide;
+        // keyed by content too, so an open text box stays with its line when a line above is removed
+        return wrapLine && lines.length ? <React.Fragment key={`${i}:${l.promptText}`}>{wrapLine(guide, i)}</React.Fragment> : guide;
       })}
       {after}
     </div>

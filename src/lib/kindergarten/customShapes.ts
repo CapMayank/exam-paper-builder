@@ -55,11 +55,11 @@ export function addPiece(c: CustomActivityConfig, kind: CustomBlockKind): Custom
   return { ...c, cells: c.cells.map((cell) => ({ blocks: [...cell.blocks, newBlock(kind)] })) };
 }
 
-/** Takes the piece at `index` out of every item that has the same kind of piece there as the first item. */
+/** Takes the piece at `index` out of every item that has the same kind of piece there as the first item (never its last piece). */
 export function removePiece(c: CustomActivityConfig, index: number): CustomActivityConfig {
   const kind = c.cells[0]?.blocks[index]?.kind;
   if (!kind) return c;
-  return { ...c, cells: c.cells.map((cell) => (cell.blocks[index]?.kind === kind ? { blocks: cell.blocks.filter((_, i) => i !== index) } : cell)) };
+  return { ...c, cells: c.cells.map((cell) => (cell.blocks.length > 1 && cell.blocks[index]?.kind === kind ? { blocks: cell.blocks.filter((_, i) => i !== index) } : cell)) };
 }
 
 export const MAX_ITEMS = 40;

@@ -1,7 +1,7 @@
 "use client";
 
 import { ChoiceChips, EditorShell, InstructionField, NumberStepper, PictureChip, PictureChoice, RowList } from "../editor-kit";
-import { AddItemTile, canRemove, EditablePicture, RemovableItem, useEditOnPage } from "../edit-on-page";
+import { AddItemTile, canRemove, EditablePicture, itemKey, RemovableItem, useEditOnPage } from "../edit-on-page";
 
 import React from "react";
 import type { CompareConfig, CompareMode, CompareRow, KindergartenActivityPlugin, KindergartenEditorProps, KindergartenPrintProps } from "../types";
@@ -301,7 +301,7 @@ function ComparePrint({ config, instructionText, numberLabel, marks, showKey }: 
       <ActivityFrame numberLabel={numberLabel} marks={marks} instruction={instructionText || config.instruction}>
         <div className="flex flex-wrap items-end gap-3 py-1">
           {config.rows.map((r, i) => (
-            <HeightGroup key={i} row={r} showKey={showKey} onEdit={edit ? (nr) => setRow(i, nr) : undefined} onRemove={remove(i)} />
+            <HeightGroup key={itemKey(i, r)} row={r} showKey={showKey} onEdit={edit ? (nr) => setRow(i, nr) : undefined} onRemove={remove(i)} />
           ))}
           {add}
         </div>
@@ -324,7 +324,7 @@ function ComparePrint({ config, instructionText, numberLabel, marks, showKey }: 
       {/* as many pairs a line as fit, so half the page width never overflows */}
       <div className="grid gap-3 py-1" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(11rem, 1fr))" }}>
         {config.rows.map((r, i) => (
-          <RemovableItem key={i} onRemove={remove(i)}>
+          <RemovableItem key={itemKey(i, r)} onRemove={remove(i)}>
             <div className="grid grid-cols-2 gap-1 rounded-lg border-2 border-slate-300">
               {side(r, i, 0, "flex items-end justify-center border-r-2 border-slate-300 p-2")}
               {side(r, i, 1, "flex items-end justify-center p-2")}

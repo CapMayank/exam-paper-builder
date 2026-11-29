@@ -44,4 +44,10 @@ describe("missing letters on the page", () => {
     const full = { ...c, items: Array.from({ length: 8 }, () => c.items[0]) };
     expect(addMissingItem(full).items).toHaveLength(8);
   });
+
+  it("a word without a picture can be given one on the page", () => {
+    const c = { ...missingLettersDefaultConfig(), items: [{ word: "cat", blanks: [1] }] };
+    expect(renderToStaticMarkup(<Print config={c} instructionText="" numberLabel="1." marks={2} />)).not.toContain("Add picture");
+    expect(renderEditing(<Print config={c} instructionText="" numberLabel="1." marks={2} />, c)).toContain("Add picture");
+  });
 });

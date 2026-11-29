@@ -32,5 +32,18 @@ export function keyAction(key: string, composing: boolean): "commit" | "cancel" 
   return key === "Enter" ? "commit" : key === "Escape" ? "cancel" : "none";
 }
 
+/** Classes for the box an open popover input sits in: the element's own layout, so nothing moves while typing. */
+export function popoverWrapperClass(childClass: string | undefined): string {
+  return childClass?.trim() ? `relative ${childClass.trim()}` : "relative block";
+}
+
+/**
+ * React key for a repeated item: its place plus its content, so per-item state (an open text box) stays with the
+ * item it belongs to when an item before it is removed.
+ */
+export function itemKey(index: number, item: unknown): string {
+  return `${index}:${JSON.stringify(item)}`;
+}
+
 /** An item may be removed only while another one remains, so an activity never ends up empty. */
 export const canRemove = (count: number) => count > 1;

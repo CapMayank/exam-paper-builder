@@ -3,7 +3,7 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { PictureChoice } from "../editor-kit";
 import { ActivityFrame } from "../activities/_shared";
-import { AddItemTile, canRemove, commitText, keyAction, EditablePicture, EditableText, EditOnPageContext, RemovableItem, TapToggle, type EditOnPage } from "./index";
+import { AddItemTile, canRemove, commitText, itemKey, keyAction, popoverWrapperClass, EditablePicture, EditableText, EditOnPageContext, RemovableItem, TapToggle, type EditOnPage } from "./index";
 
 const ctx: EditOnPage = { config: {}, update: () => {}, instruction: "Do it.", setInstruction: () => {}, defaultInstruction: "Do it." };
 const editing = (node: React.ReactNode) => renderToStaticMarkup(<EditOnPageContext.Provider value={ctx}>{node}</EditOnPageContext.Provider>);
@@ -68,5 +68,15 @@ describe("edit on page", () => {
     expect(keyAction("Enter", false)).toBe("commit");
     expect(keyAction("Escape", false)).toBe("cancel");
     expect(keyAction("a", false)).toBe("none");
+  });
+
+  it("the open popover keeps the element's own layout classes", () => {
+    expect(popoverWrapperClass("min-w-0 flex-1")).toBe("relative min-w-0 flex-1");
+    expect(popoverWrapperClass(undefined)).toBe("relative block");
+  });
+
+  it("itemKey follows an item's content, not only its place", () => {
+    expect(itemKey(1, { word: "cat" })).not.toBe(itemKey(1, { word: "dog" }));
+    expect(itemKey(0, { word: "cat" })).not.toBe(itemKey(1, { word: "cat" }));
   });
 });

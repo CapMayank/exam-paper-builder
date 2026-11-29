@@ -68,4 +68,11 @@ describe("custom activity shapes", () => {
     const full = { ...c, cells: Array.from({ length: 40 }, () => c.cells[0]) };
     expect(addItem(full).cells).toHaveLength(40);
   });
+
+  it("removePiece never empties an item", () => {
+    const c = { instruction: "", perRow: 2, cells: [{ blocks: [{ kind: "PICTURE" as const, size: "M" as const }, { kind: "BOX" as const, count: 1 }] }, { blocks: [{ kind: "PICTURE" as const, size: "M" as const }] }] };
+    const next = removePiece(c, 0);
+    expect(next.cells[0].blocks.map((b) => b.kind)).toEqual(["BOX"]);
+    expect(next.cells[1].blocks).toHaveLength(1);
+  });
 });
