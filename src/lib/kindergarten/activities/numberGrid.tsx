@@ -189,6 +189,18 @@ const BLANK_PREVIEW: Record<BlankPattern, (i: number) => boolean> = {
   ALL_BLANK: (i) => i % 5 !== 0,
 };
 
+/** Rows of a ten-box grid, one per ten numbers (a picture of how big the grid will be). */
+function RangePreview({ count }: { count: number }) {
+  const rows = Math.min(10, Math.max(1, Math.ceil(count / 10)));
+  return (
+    <span className="flex flex-col gap-px">
+      {Array.from({ length: rows }).map((_, i) => (
+        <span key={i} className="block h-0.5 w-8 bg-slate-700" style={{ height: rows > 5 ? 2 : 4 }} />
+      ))}
+    </span>
+  );
+}
+
 const RANGES = [
   { value: "1-20", label: "1–20", start: 1, end: 20 },
   { value: "1-50", label: "1–50", start: 1, end: 50 },
@@ -210,7 +222,7 @@ function NumberGridPanel({ config, onChange }: KindergartenEditorProps<NumberGri
       <PictureChoice
         label="Which numbers"
         value={range}
-        options={ranges.map((r) => ({ value: r.value, label: r.label, preview: <span className="text-sm font-black">{r.label}</span> }))}
+        options={ranges.map((r) => ({ value: r.value, label: r.label, preview: <RangePreview count={r.end - r.start + 1} /> }))}
         onChange={(v) => {
           const r = ranges.find((x) => x.value === v)!;
           onChange({ ...rebuildGrid(config, r.start, r.end, pattern, desc), columns: r.end - r.start >= 50 ? 10 : 5 });
