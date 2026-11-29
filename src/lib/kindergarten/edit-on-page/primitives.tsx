@@ -13,6 +13,19 @@ type El = React.ReactElement<{ className?: string; children?: React.ReactNode }>
 
 const HOVER = "cursor-pointer rounded-sm hover:outline-2 hover:outline-dashed hover:outline-offset-2 hover:outline-indigo-400 focus-visible:outline-2 focus-visible:outline-indigo-500";
 const withClass = (el: El, extra: string) => `${el.props.className ?? ""} ${extra}`.trim();
+/**
+ * The child with control props: cloned when it is a plain element, wrapped in a span when it is a component
+ * (Art, FourLineGuide…) that would drop them. Only used while editing, so print markup never sees the span.
+ */
+function asControl(el: El, props: Record<string, unknown>): React.ReactElement {
+  if (typeof el.type === "string") return React.cloneElement(el, { ...props, className: withClass(el, String(props.className ?? "")) } as Record<string, unknown>);
+  return (
+    <span {...props} className={`inline-block ${el.props.className ?? ""} ${String(props.className ?? "")}`.trim()}>
+      {el}
+    </span>
+  );
+}
+
 const keyActivate = (fn: () => void) => (e: React.KeyboardEvent) => {
   if (e.key === "Enter" || e.key === " ") {
     e.preventDefault();
@@ -55,18 +68,18 @@ export function EditableText({ value, onCommit, label, children, mode = "inline"
 
   if (open && mode === "inline") return input(withClass(children, "min-w-12 rounded-sm bg-indigo-50 outline-2 outline-indigo-500"));
 
-  const trigger = React.cloneElement(children, {
+  const trigger = asControl(children, {
     role: "button",
     tabIndex: 0,
     "aria-label": label,
     title: `${label} – click to change`,
-    className: withClass(children, HOVER),
+    className: HOVER,
     onClick: (e: React.MouseEvent) => {
       e.stopPropagation();
       setOpen(true);
     },
     onKeyDown: keyActivate(() => setOpen(true)),
-  } as Record<string, unknown>);
+  });
 
   if (mode === "inline" || !open) return trigger;
   return (
@@ -84,18 +97,18 @@ export function EditablePicture({ onPick, uploadsOnly, children }: { clipartId?:
   if (!ctx) return children;
   return (
     <>
-      {React.cloneElement(children, {
+      {asControl(children, {
         role: "button",
         tabIndex: 0,
         "aria-label": "Change picture",
         title: "Change picture",
-        className: withClass(children, HOVER),
+        className: HOVER,
         onClick: (e: React.MouseEvent) => {
           e.stopPropagation();
           setOpen(true);
         },
         onKeyDown: keyActivate(() => setOpen(true)),
-      } as Record<string, unknown>)}
+      })}
       <ClipartPickerModal
         isOpen={open}
         title={uploadsOnly ? "Upload your own picture" : "Change picture"}
@@ -114,18 +127,18 @@ export function EditablePicture({ onPick, uploadsOnly, children }: { clipartId?:
 export function TapToggle({ on, onToggle, label, children }: { on: boolean; onToggle: () => void; label: string; children: El }) {
   const ctx = useContext(EditOnPageContext);
   if (!ctx) return children;
-  return React.cloneElement(children, {
+  return asControl(children, {
     role: "button",
     tabIndex: 0,
     "aria-pressed": on,
     "aria-label": `${label}${on ? " (blank)" : ""} – tap to ${on ? "fill in" : "leave blank"}`,
-    className: withClass(children, HOVER),
+    className: HOVER,
     onClick: (e: React.MouseEvent) => {
       e.stopPropagation();
       onToggle();
     },
     onKeyDown: keyActivate(onToggle),
-  } as Record<string, unknown>);
+  });
 }
 
 /** An item with a small × in its corner while editing (none when `onRemove` is left out, e.g. the last item). */

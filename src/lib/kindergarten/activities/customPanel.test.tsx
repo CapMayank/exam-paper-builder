@@ -1,0 +1,21 @@
+import { describe, expect, it } from "vitest";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { addPiece, startWithShape } from "../customShapes";
+import type { CustomActivityConfig } from "../customActivity";
+import { CustomPanel } from "./customPanel";
+
+const render = (c: CustomActivityConfig) => renderToStaticMarkup(<CustomPanel config={c} onChange={() => {}} instructionText="" onInstructionChange={() => {}} />);
+
+describe("custom activity panel", () => {
+  it("shows shapes, row count and size", () => {
+    const html = render(startWithShape("PICTURE_BOX"));
+    for (const t of ["Item looks like", "Picture + box", "Question + answer line", "How many in a row", "Size"]) expect(html).toContain(t);
+    expect(html).not.toContain("Your own shape");
+  });
+
+  it("marks your own shape after a piece is added", () => {
+    const html = render(addPiece(startWithShape("PICTURE_BOX"), "TICK"));
+    expect(html).toMatch(/aria-pressed="true"[^>]*>(?:(?!<\/button>).)*Your own shape/);
+  });
+});

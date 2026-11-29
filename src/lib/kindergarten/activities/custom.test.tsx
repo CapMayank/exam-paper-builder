@@ -4,6 +4,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { getKindergartenActivity } from "../registry";
 import type { CustomActivityConfig, CustomBlock } from "../customActivity";
 import { CustomActivityBody } from "./custom";
+import { EditOnPageContext } from "../edit-on-page";
+import { startWithShape } from "../customShapes";
 
 const cfg = (blocks: CustomBlock[][], perRow = 3): CustomActivityConfig => ({ instruction: "Do it.", perRow, cells: blocks.map((b) => ({ blocks: b })) });
 const pic: CustomBlock = { kind: "PICTURE", clipartId: "apple", size: "M" };
@@ -77,5 +79,18 @@ describe("custom activity print", () => {
 
   it("is registered", () => {
     expect(getKindergartenActivity("KDG_CUSTOM")?.label).toBe("Custom activity");
+  });
+
+  it("selected custom activity is editable on the page", () => {
+    const c = startWithShape("PICTURE_BOX");
+    const html = renderToStaticMarkup(
+      <EditOnPageContext.Provider value={{ config: c, update: () => {}, instruction: "", setInstruction: () => {}, defaultInstruction: "x" }}>
+        <CustomActivityBody config={c} />
+      </EditOnPageContext.Provider>,
+    );
+    expect(html.match(/aria-label="Change picture"/g)).toHaveLength(3);
+    expect(html).toContain("+ Add one more");
+    expect(html).toContain("+ piece");
+    expect(html.match(/aria-label="Remove"/g)?.length).toBeGreaterThanOrEqual(3);
   });
 });
