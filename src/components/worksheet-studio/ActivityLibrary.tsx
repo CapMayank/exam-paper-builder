@@ -59,7 +59,7 @@ const TONES: Record<string, string> = {
   english: "bg-sky-100 text-sky-700",
   math: "bg-amber-100 text-amber-700",
   hindi: "bg-rose-100 text-rose-700",
-  evs: "bg-emerald-100 text-emerald-700",
+  gk: "bg-emerald-100 text-emerald-700",
   general: "bg-violet-100 text-violet-700",
 };
 

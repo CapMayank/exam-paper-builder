@@ -40,9 +40,14 @@ describe("GK and Drawing patterns", () => {
     expect(theme.title).toMatch(/theme/i);
   });
 
-  it("are offered from Nursery to Class 8, each only for its own subject", () => {
+  it("are offered for their own subject only: Drawing from Nursery, GK from Class 1 (pre-primary GK is worksheets)", () => {
+    for (const className of ["Nursery", "LKG", "UKG"]) {
+      expect(presetsForBook(presets, { className, subject: "General Knowledge" }).map((p) => p.id), className).not.toContain(gk.id);
+    }
     for (const className of ["Nursery", "LKG", "UKG", "Class 1", "Class 5", "Class 8"]) {
-      expect(suggestPreset(presets, { className, subject: "General Knowledge" })?.id, className).toBe(gk.id);
+      if (!["Nursery", "LKG", "UKG"].includes(className)) {
+        expect(suggestPreset(presets, { className, subject: "General Knowledge" })?.id, className).toBe(gk.id);
+      }
       const offered = presetsForBook(presets, { className, subject: "Drawing" }).map((p) => p.id);
       expect(offered, className).toEqual(expect.arrayContaining([outline.id, theme.id]));
       expect(offered, className).not.toContain(gk.id);

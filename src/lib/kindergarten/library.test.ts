@@ -8,7 +8,8 @@ describe("subjectCategory", () => {
     expect(subjectCategory("English")).toBe("english");
     expect(subjectCategory("Mathematics")).toBe("math");
     expect(subjectCategory("Hindi")).toBe("hindi");
-    expect(subjectCategory("General Awareness (EVS)")).toBe("evs");
+    expect(subjectCategory("General Knowledge")).toBe("gk");
+    expect(subjectCategory("General Awareness (EVS)")).toBe("gk");
     expect(subjectCategory("Rhymes & Activities")).toBe("general");
   });
 
@@ -40,9 +41,9 @@ describe("libraryGroups", () => {
     ]);
   });
 
-  it("shows EVS activities first for an EVS worksheet", () => {
-    const r = libraryGroups({ subject: "General Awareness (EVS)", showAll: false, query: "" });
-    expect(r.map((g) => g.category)).toEqual(["evs", "general"]);
+  it("shows GK activities first for a GK worksheet", () => {
+    const r = libraryGroups({ subject: "General Knowledge", showAll: false, query: "" });
+    expect(r.map((g) => g.category)).toEqual(["gk", "general"]);
     expect(r[0].plugins.map((p) => p.type)).toEqual(["KDG_EVS_SORT", "KDG_EVS_NAME", "KDG_EVS_ODD_ONE", "KDG_EVS_HOME"]);
   });
 
@@ -51,8 +52,8 @@ describe("libraryGroups", () => {
   });
 
   it("shows every non-empty group with the subject's first when showing all", () => {
-    expect(cats("Mathematics", true)).toEqual(["math", "english", "general", "hindi", "evs"]);
-    expect(cats("English", true)).toEqual(["english", "math", "general", "hindi", "evs"]);
+    expect(cats("Mathematics", true)).toEqual(["math", "english", "general", "hindi", "gk"]);
+    expect(cats("English", true)).toEqual(["english", "math", "general", "hindi", "gk"]);
   });
 
   it("searches every group by name or description", () => {
@@ -69,7 +70,7 @@ describe("libraryGroups", () => {
   });
 
   it("gives every subject activities of its own", () => {
-    for (const subject of ["English", "Mathematics", "Hindi", "General Awareness (EVS)", "Rhymes & Activities"]) {
+    for (const subject of ["English", "Mathematics", "Hindi", "General Knowledge", "Rhymes & Activities"]) {
       expect(libraryGroups({ subject, showAll: false, query: "" })[0].plugins.length, subject).toBeGreaterThanOrEqual(3);
     }
   });

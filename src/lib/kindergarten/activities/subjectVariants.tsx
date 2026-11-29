@@ -44,7 +44,7 @@ export const evsHomePlugin: KindergartenActivityPlugin<PictureMatchConfig> = {
   type: "KDG_EVS_HOME",
   label: "Where does it live? (match)",
   shortLabel: "Where It Lives",
-  category: "evs",
+  category: "gk",
   description: "Match animals and things to their place: fish → water, dog → kennel.",
   defaultConfig: evsHomeDefaultConfig,
 };
@@ -67,9 +67,9 @@ export const evsOddOneDefaultConfig = (): CircleTargetConfig => ({
 export const evsOddOnePlugin: KindergartenActivityPlugin<CircleTargetConfig> = {
   ...circleTargetPlugin,
   type: "KDG_EVS_ODD_ONE",
-  label: "Odd one out (EVS)",
+  label: "Odd one out (GK)",
   shortLabel: "Odd One Out",
-  category: "evs",
+  category: "gk",
   description: "Rows of pictures – fruits, animals, toys; the child crosses the one that does not belong.",
   defaultConfig: evsOddOneDefaultConfig,
 };

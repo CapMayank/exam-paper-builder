@@ -6,7 +6,7 @@ const t = (id: string, className: string, subject: string): WorksheetTemplate =>
 describe("built-in worksheet templates", () => {
   it("offers at least one for every class and subject", () => {
     for (const c of ["Nursery", "LKG", "UKG"]) {
-      for (const s of ["English", "Mathematics", "Hindi", "General Awareness (EVS)", "Rhymes & Activities"]) {
+      for (const s of ["English", "Mathematics", "Hindi", "General Knowledge", "Rhymes & Activities"]) {
         expect(BUILT_IN_TEMPLATES.some((x) => x.className === c && x.subject === s), `${c} ${s}`).toBe(true);
       }
     }

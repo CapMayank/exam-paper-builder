@@ -144,7 +144,7 @@ export const evsNamePlugin: KindergartenActivityPlugin<EvsNameConfig> = {
   type: "KDG_EVS_NAME",
   label: "Name the picture",
   shortLabel: "Name the Picture",
-  category: "evs",
+  category: "gk",
   description: "Pictures of animals, fruits and things; the child ticks or circles the right name, or writes it.",
   iconName: "Tag",
   defaultConfig: evsNameDefaultConfig,

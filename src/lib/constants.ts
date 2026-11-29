@@ -106,8 +106,8 @@ export const QUESTION_TYPE_LABEL: Record<QuestionType, string> = {
   KDG_HINDI_FIRST_LETTER: "Picture → First Letter (Hindi)",
   KDG_HINDI_LETTER_MATCH: "Match Hindi Letter to Picture",
   KDG_EVS_SORT: "Sort into Two Groups (Living / Non-living…)",
-  KDG_EVS_NAME: "Name the Picture (EVS)",
-  KDG_EVS_ODD_ONE: "Odd One Out (EVS)",
+  KDG_EVS_NAME: "Name the Picture (GK)",
+  KDG_EVS_ODD_ONE: "Odd One Out (GK)",
   KDG_EVS_HOME: "Where Does It Live? (match)",
   KDG_TEXT_MATCH: "Match the Columns (words, letters, opposites)",
   KDG_NUMBER_NAME_MATCH: "Match Numbers / Number Names",
@@ -892,7 +892,7 @@ export function canonicalMcqAnswer(answer: string | null | undefined, options: s
 /** Blueprint.curriculumMode of the hidden blueprint behind a Nursery / LKG / UKG worksheet (no blueprint or book needed by the teacher). */
 export const WORKSHEET_MODE = "KG_WORKSHEET";
 export const KG_CLASSES = ["Nursery", "LKG", "UKG"] as const;
-export const KG_SUBJECTS = ["English", "Mathematics", "Hindi", "General Awareness (EVS)", "Rhymes & Activities"] as const;
+export const KG_SUBJECTS = ["English", "Mathematics", "Hindi", "General Knowledge", "Rhymes & Activities"] as const;
 
 /** Nursery, LKG and UKG worksheets are printed as full A4 portrait pages; everything else defaults to the folded booklet. */
 export function defaultLayoutForClass(className?: string | null): "PAGE" | "BOOKLET_A4" {

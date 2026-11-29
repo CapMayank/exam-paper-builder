@@ -220,10 +220,10 @@ describe("Hindi and EVS activities", () => {
     KDG_HINDI_MISSING: "hindi",
     KDG_HINDI_FIRST_LETTER: "hindi",
     KDG_HINDI_LETTER_MATCH: "hindi",
-    KDG_EVS_SORT: "evs",
-    KDG_EVS_NAME: "evs",
-    KDG_EVS_ODD_ONE: "evs",
-    KDG_EVS_HOME: "evs",
+    KDG_EVS_SORT: "gk",
+    KDG_EVS_NAME: "gk",
+    KDG_EVS_ODD_ONE: "gk",
+    KDG_EVS_HOME: "gk",
   } as const;
 
   it("registers all eight in their subject", () => {

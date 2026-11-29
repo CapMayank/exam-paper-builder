@@ -5,11 +5,11 @@ export const CATEGORY_LABEL: Record<KindergartenCategory, string> = {
   english: "English & letters",
   math: "Numbers & maths",
   hindi: "Hindi",
-  evs: "Our world",
+  gk: "General Knowledge",
   general: "Drawing, colouring & fun",
 };
 
-const CATEGORY_ORDER: KindergartenCategory[] = ["english", "math", "general", "hindi", "evs"];
+const CATEGORY_ORDER: KindergartenCategory[] = ["english", "math", "general", "hindi", "gk"];
 
 export type LibraryGroup = { category: KindergartenCategory; label: string; plugins: AnyActivityPlugin[] };
 
@@ -18,7 +18,8 @@ export function subjectCategory(subject?: string | null): KindergartenCategory {
   if (s.startsWith("english")) return "english";
   if (s.startsWith("math")) return "math";
   if (s.startsWith("hindi")) return "hindi";
-  if (s.includes("evs") || s.includes("general awareness")) return "evs";
+  // GK is the pre-primary "our world" subject; older worksheets were saved under EVS / General Awareness
+  if (s.includes("general knowledge") || /\bgk\b/.test(s) || s.includes("evs") || s.includes("general awareness")) return "gk";
   return "general";
 }
 

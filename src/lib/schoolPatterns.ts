@@ -177,17 +177,17 @@ function sanskritPattern(): BlueprintTemplate {
 }
 
 /** The school patterns as written above, before board-style regrouping. */
-/** General Knowledge, Nursery to Class 8, 50 marks: objective questions and short answers across the topic list. */
+/** General Knowledge, Class 1 to Class 8, 50 marks (Nursery to UKG do GK as worksheets): objective questions and short answers across the topic list. */
 function gkPattern(): BlueprintTemplate {
   return {
     id: "school-gk-50m",
     templateCode: "school-gk-50m",
     title: "School pattern, 50 marks – General Knowledge",
-    description: "Nursery to Class 8 General Knowledge: MCQ, fill in the blanks, true/false, match the columns and very short answers.",
+    description: "Class 1 to Class 8 General Knowledge: MCQ, fill in the blanks, true/false, match the columns and very short answers.",
     examType: "ANNUAL",
     durationMin: 60,
     totalMarks: 50,
-    targetClasses: "Nursery–Class 8",
+    targetClasses: "Class 1–8",
     subjectName: "General Knowledge",
     archetype: "SCHOOL",
     sections: [
@@ -237,8 +237,9 @@ export const UNGROUPED_SCHOOL_PATTERNS: Array<{ levels: [number, number]; templa
   { levels: [5, 8], template: languagePattern("Hindi") },
   { levels: [6, 8], template: sanskritPattern() },
   { levels: [5, 8], template: schoolPattern([5, 8], 60, 4, 150) },
-  // Nursery (-2), LKG (-1) and UKG (0) to Class 8
-  { levels: [-2, 8], template: gkPattern() },
+  // GK from Class 1 only: Nursery to UKG do GK as worksheets
+  { levels: [1, 8], template: gkPattern() },
+  // Drawing: Nursery (-2), LKG (-1) and UKG (0) to Class 8
   { levels: [-2, 8], template: drawingPattern("outline") },
   { levels: [-2, 8], template: drawingPattern("theme") },
 ];

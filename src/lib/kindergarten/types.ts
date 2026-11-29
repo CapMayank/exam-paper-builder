@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-export type KindergartenCategory = "english" | "math" | "hindi" | "evs" | "general";
+export type KindergartenCategory = "english" | "math" | "hindi" | "gk" | "general";
 
 export interface ClipartItem {
   id: string;

@@ -184,7 +184,7 @@ export const evsSortPlugin: KindergartenActivityPlugin<EvsSortConfig> = {
   type: "KDG_EVS_SORT",
   label: "Sort into two groups (living / non-living…)",
   shortLabel: "Sort into Groups",
-  category: "evs",
+  category: "gk",
   description: "Pictures to tick or cross: living / non-living, animals / toys, fruits / other things.",
   iconName: "ListChecks",
   defaultConfig: evsSortDefaultConfig,
