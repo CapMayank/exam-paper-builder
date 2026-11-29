@@ -169,12 +169,17 @@ export function useWorksheet(id: string) {
   // ---- the actions the studio calls
 
   function add(plugin: AnyActivityPlugin): Promise<string | undefined> {
+    const config = plugin.defaultConfig(subject) as { instruction?: string };
+    const snap: Snapshot = { type: plugin.type, text: config.instruction || plugin.label, options: [JSON.stringify(config)], marks: 2 };
+    return addSnapshot(snap, `Add ${plugin.shortLabel}`);
+  }
+
+  /** Adds an activity with these settings (a saved custom activity, say), undoable like any add. */
+  function addSnapshot(snap: Snapshot, label: string): Promise<string | undefined> {
     return serial(async () => {
-      const config = plugin.defaultConfig(subject) as { instruction?: string };
-      const snap: Snapshot = { type: plugin.type, text: config.instruction || plugin.label, options: [JSON.stringify(config)], marks: 2 };
       const newId = await insert(snap);
       const index = indexOf(newId);
-      record({ label: `Add ${plugin.shortLabel}`, undo: () => deleteItem(newId), redo: () => restore(newId, snap, index) });
+      record({ label, undo: () => deleteItem(newId), redo: () => restore(newId, snap, index) });
       return newId;
     });
   }
@@ -328,6 +333,7 @@ export function useWorksheet(id: string) {
     draftFor: drafts.draftFor,
     resolve,
     add,
+    addSnapshot,
     duplicate,
     moveTo,
     nudge,

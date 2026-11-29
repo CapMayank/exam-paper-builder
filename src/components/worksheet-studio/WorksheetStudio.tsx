@@ -10,6 +10,9 @@ import type { AnyActivityPlugin } from "@/lib/kindergarten/types";
 import { paperOutputTab } from "@/lib/paperTabs";
 import { ActivityInspector } from "./ActivityInspector";
 import { ActivityLibrary } from "./ActivityLibrary";
+import { CustomLibraryActions } from "./CustomLibraryActions";
+import { entryToSnapshot } from "./customLibrary";
+import { useCustomLibrary } from "./useCustomLibrary";
 import { DetailsModal } from "./DetailsModal";
 import { TemplatesModal } from "./TemplatesModal";
 import { BUILT_IN_TEMPLATES } from "@/lib/worksheetTemplates";
@@ -34,6 +37,7 @@ export function WorksheetStudio({ id }: { id: string }) {
   const confirm = useConfirm();
   const toast = useToast();
   const ws = useWorksheet(id);
+  const library = useCustomLibrary();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
@@ -266,6 +270,19 @@ export function WorksheetStudio({ id }: { id: string }) {
                 onDuplicate={() => withBusy(() => ws.duplicate(selected))}
                 onRemove={() => void remove(selected)}
                 onClose={() => setSelectedId(null)}
+                extra={
+                  selected.plugin.type === "KDG_CUSTOM" ? (
+                    <CustomLibraryActions
+                      activity={selected}
+                      draft={ws.draftFor(selected)}
+                      library={library}
+                      subject={subject ?? ""}
+                      className={className}
+                      onEdit={(patch) => ws.edit(selected, patch)}
+                      announce={announce}
+                    />
+                  ) : undefined
+                }
               />
             </aside>
           )}
@@ -276,6 +293,15 @@ export function WorksheetStudio({ id }: { id: string }) {
             subject={subject}
             busy={busy}
             onClose={() => setLibraryOpen(false)}
+            library={library}
+            onAddEntry={(e) =>
+              void withBusy(async () => {
+                const newId = await ws.addSnapshot(entryToSnapshot(e), `Add ${e.name}`);
+                setLibraryOpen(false);
+                if (newId) announce(`${e.name} added`);
+                return newId;
+              })
+            }
             onAdd={(p: AnyActivityPlugin) =>
               void withBusy(async () => {
                 const newId = await ws.add(p);

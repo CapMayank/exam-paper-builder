@@ -17,6 +17,7 @@ export function ActivityInspector({
   onDuplicate,
   onRemove,
   onClose,
+  extra,
 }: {
   activity: Activity | null;
   index: number;
@@ -28,6 +29,8 @@ export function ActivityInspector({
   onDuplicate: () => void;
   onRemove: () => void;
   onClose: () => void;
+  /** More actions under the editor, e.g. a custom activity's "Save to library". */
+  extra?: React.ReactNode;
 }) {
   if (!activity || !draft) return null;
 
@@ -60,6 +63,7 @@ export function ActivityInspector({
       </div>
 
       <div className="space-y-2.5 border-t border-slate-100 px-4 py-3">
+        {extra}
         <NumberStepper label="Marks" value={activity.section.marksEach} min={1} max={20} onChange={onMarks} />
         <div className="flex items-center gap-1.5">
           <button type="button" className="btn btn-sm" disabled={index === 0} onClick={() => onMove("up")}>
