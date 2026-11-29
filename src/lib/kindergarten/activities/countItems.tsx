@@ -1,6 +1,7 @@
 "use client";
 
-import { ChoiceChips, EditorShell, Field, InstructionField, NumberStepper, PictureChip, RowList, TextListField } from "../editor-kit";
+import { ChoiceChips, EditorShell, Field, InstructionField, MoreChoices, NumberStepper, PictureChip, PictureChoice, RowList, TextListField } from "../editor-kit";
+import { AddItemTile, EditableInstruction, EditablePicture, RemovableItem, useEditOnPage } from "../edit-on-page";
 
 import { PreviewBox } from "./_shared";
 import React, { useState } from "react";
@@ -29,6 +30,23 @@ export const countItemsDefaultConfig = (): CountItemsConfig => {
 };
 
 type CountGroup = { clipartId: string; count: number };
+
+/** One more row to count: a copy of the last row's picture with 3 of it; rows answer in boxes. */
+export function addCountGroup(c: CountItemsConfig): CountItemsConfig {
+  const last = c.groups?.length ? c.groups[c.groups.length - 1] : { clipartId: c.clipartId };
+  return { ...c, answerStyle: c.answerStyle === "CHOICE_OPTIONS" ? "SQUARE_BOX" : c.answerStyle, groups: [...(c.groups ?? []), { clipartId: last.clipartId, count: 3 }] };
+}
+
+export function removeCountGroup(c: CountItemsConfig, index: number): CountItemsConfig {
+  return { ...c, groups: (c.groups ?? []).filter((_, i) => i !== index) };
+}
+
+/** The main picture changed on the page: clipart (its name becomes the object's name) or an upload. */
+function pickMain(c: CountItemsConfig, p: { clipartId?: string; customUrl?: string }): CountItemsConfig {
+  if (p.customUrl) return { ...c, customImageUrl: p.customUrl, clipartId: "" };
+  const art = p.clipartId ? getClipartById(p.clipartId) : null;
+  return { ...c, clipartId: p.clipartId ?? "", customImageUrl: undefined, objectName: art ? art.name.toLowerCase() : c.objectName };
+}
 
 /**
  * The numbers to circle from, always including the right count. When the count changes, the number
@@ -61,9 +79,14 @@ function CountPicture({ config, clipartId, size, custom }: { config: CountItemsC
 
 /** The main picture laid out the way the teacher chose: tiles in a grid, a plain row, or scattered about. */
 function MainPictures({ config }: { config: CountItemsConfig }) {
+  const edit = useEditOnPage<CountItemsConfig>();
   const n = Math.min(24, Math.max(1, config.count));
   const items = Array.from({ length: n });
-  const pic = <CountPicture config={config} clipartId={config.clipartId} size={46} custom={config.customImageUrl} />;
+  const pic = (
+    <EditablePicture onPick={(p) => edit?.update(pickMain(config, p))}>
+      <CountPicture config={config} clipartId={config.clipartId} size={46} custom={config.customImageUrl} />
+    </EditablePicture>
+  );
   if (config.layout === "ROW") {
     return (
       <div className="flex flex-1 flex-wrap items-center gap-1.5 p-2">
@@ -230,6 +253,12 @@ function CountItemsEditor({ config, onChange, instructionText, onInstructionChan
 
 /** Several groups: one row each, pictures then the answer box. */
 function GroupRows({ config, showKey }: { config: CountItemsConfig; showKey?: boolean }) {
+  const edit = useEditOnPage<CountItemsConfig>();
+  const pick = (i: number, p: { clipartId?: string; customUrl?: string }) => {
+    if (i === 0) return edit?.update(pickMain(config, p));
+    // extra rows hold clipart only
+    if (p.clipartId) edit?.update({ ...config, groups: (config.groups ?? []).map((g, k) => (k === i - 1 ? { ...g, clipartId: p.clipartId! } : g)) });
+  };
   const main: CountGroup = { clipartId: config.clipartId, count: config.count };
   const rows = [main, ...(config.groups ?? [])];
   return (
@@ -237,12 +266,15 @@ function GroupRows({ config, showKey }: { config: CountItemsConfig; showKey?: bo
       {rows.map((g, i) => {
         const custom = i === 0 ? config.customImageUrl : undefined;
         return (
-          <div key={i} className="flex items-center justify-between gap-4 rounded-xl border border-slate-200 bg-slate-50/40 px-3 py-1.5">
+          <RemovableItem key={i} onRemove={i > 0 ? () => edit?.update(removeCountGroup(config, i - 1)) : undefined}>
+          <div className="flex items-center justify-between gap-4 rounded-xl border border-slate-200 bg-slate-50/40 px-3 py-1.5">
             {/* rows always wrap: a long row must never cut pictures off, the child has to count them all */}
             <div className="flex flex-1 flex-wrap items-center gap-1.5">
               {Array.from({ length: Math.min(20, Math.max(1, g.count)) }, (_, k) => (
                 <span key={k} className="flex h-9 w-9 items-center justify-center text-slate-900">
-                  <CountPicture config={config} clipartId={g.clipartId} size={32} custom={custom} />
+                  <EditablePicture onPick={(p) => pick(i, p)}>
+                    <CountPicture config={config} clipartId={g.clipartId} size={32} custom={custom} />
+                  </EditablePicture>
                 </span>
               ))}
             </div>
@@ -254,8 +286,72 @@ function GroupRows({ config, showKey }: { config: CountItemsConfig; showKey?: bo
               {showKey ? g.count : ""}
             </div>
           </div>
+          </RemovableItem>
         );
       })}
+    </div>
+  );
+}
+
+const dot = <span className="inline-block h-2.5 w-2.5 rounded-full bg-slate-700" />;
+
+/** Studio panel: how many, how the child answers, how the pictures sit; pictures are changed on the page. */
+function CountItemsPanel({ config, onChange }: KindergartenEditorProps<CountItemsConfig>) {
+  const groups = config.groups ?? [];
+  const setCount = (count: number) => onChange({ ...config, count, choiceOptions: choicesWithCount(count, config.choiceOptions, config.count) });
+  return (
+    <div className="space-y-5">
+      {groups.length ? (
+        <div className="space-y-2">
+          <span className="block text-sm font-bold text-slate-800">How many</span>
+          <NumberStepper label="Row 1" value={config.count} min={1} max={20} onChange={setCount} />
+          {groups.map((g, i) => (
+            <NumberStepper
+              key={i}
+              label={`Row ${i + 2}`}
+              value={g.count}
+              min={1}
+              max={20}
+              onChange={(count) => onChange({ ...config, groups: groups.map((x, k) => (k === i ? { ...x, count } : x)) })}
+            />
+          ))}
+        </div>
+      ) : (
+        <NumberStepper label="How many" value={config.count} min={1} max={20} onChange={setCount} />
+      )}
+      <PictureChoice<CountItemsConfig["answerStyle"]>
+        label="Answer"
+        value={config.answerStyle}
+        options={[
+          { value: "SQUARE_BOX", label: "Box", preview: <span className="inline-block h-6 w-6 rounded-md border-2 border-slate-800" /> },
+          { value: "CIRCLE", label: "Circle", preview: <span className="inline-block h-6 w-6 rounded-full border-2 border-slate-800" /> },
+          ...(groups.length
+            ? []
+            : [{ value: "CHOICE_OPTIONS" as const, label: "Choose", preview: <span className="flex gap-0.5 text-[10px] font-black"><span className="rounded-full px-1 ring-1 ring-slate-700">3</span><span className="rounded-full px-1 ring-1 ring-slate-700">5</span></span> }]),
+        ]}
+        onChange={(answerStyle) => onChange({ ...config, answerStyle })}
+      />
+      {!groups.length && (
+        <PictureChoice<CountItemsConfig["layout"]>
+          label="Layout"
+          value={config.layout}
+          options={[
+            { value: "ROW", label: "Row", preview: <span className="flex gap-0.5">{dot}{dot}{dot}{dot}</span> },
+            { value: "GRID", label: "Grid", preview: <span className="grid grid-cols-2 gap-0.5">{dot}{dot}{dot}{dot}</span> },
+            { value: "SCATTERED", label: "Scattered", preview: <span className="relative block h-6 w-8">{[[0, 0], [14, 4], [4, 14], [20, 15]].map(([x, y], i) => <span key={i} className="absolute" style={{ left: x, top: y }}>{dot}</span>)}</span> },
+          ]}
+          onChange={(layout) => onChange({ ...config, layout })}
+        />
+      )}
+      {config.answerStyle === "CHOICE_OPTIONS" && !groups.length && (
+        <MoreChoices>
+          <TextListField
+            label="Numbers to choose from"
+            values={(config.choiceOptions ?? []).map(String)}
+            onChange={(vals) => onChange({ ...config, choiceOptions: vals.map(Number).filter((n) => Number.isFinite(n)) })}
+          />
+        </MoreChoices>
+      )}
     </div>
   );
 }
@@ -267,6 +363,7 @@ function CountItemsPrint({
   marks,
   showKey,
 }: KindergartenPrintProps<CountItemsConfig> & { showKey?: boolean }) {
+  const edit = useEditOnPage<CountItemsConfig>();
   return (
     <div className="my-2 border-2 border-slate-800 rounded-xl p-3 bg-white">
       <div className="flex justify-between items-start mb-2">
@@ -274,9 +371,11 @@ function CountItemsPrint({
           {numberLabel && (
             <span className="font-black text-base text-slate-950 min-w-6">{numberLabel}</span>
           )}
-          <span className="font-bold text-sm text-slate-900 leading-snug">
-            {instructionText || config.instruction}
-          </span>
+          <EditableInstruction>
+            <span className="font-bold text-sm text-slate-900 leading-snug">
+              {instructionText || config.instruction}
+            </span>
+          </EditableInstruction>
         </div>
         {marks !== undefined && (
           <span className="font-black text-xs text-slate-700 bg-slate-100 px-2 py-0.5 rounded-sm shrink-0">
@@ -319,6 +418,11 @@ function CountItemsPrint({
         </div>
       </div>
       )}
+      {edit && (
+        <div className="mt-2">
+          <AddItemTile onAdd={() => edit.update(addCountGroup(config))} />
+        </div>
+      )}
     </div>
   );
 }
@@ -343,6 +447,7 @@ export const countItemsPlugin: KindergartenActivityPlugin<CountItemsConfig> = {
   },
   renderEditor: CountItemsEditor,
   renderPrint: CountItemsPrint,
+  renderPanel: CountItemsPanel,
   getSummary: (config) => {
     if (hasGroups(config)) return `Count pictures · ${config.groups!.length + 1} groups`;
     return `Count ${config.count} ${config.objectName || "items"}`;
