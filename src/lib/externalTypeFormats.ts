@@ -421,6 +421,11 @@ function formatFor(type: string, language: string): TypeFormat {
         showForms: "<NONE | FIRST | ALL>",
         showMatraHeader: true,
       });
+    case "KDG_CUSTOM":
+      return activityFormat(type, "an activity built from cells printed side by side; each cell is a short line-up of blocks (kinds: PICTURE, TEXT, TRACE, BOX, LINES, TICK, CHOICES).", {
+        perRow: 3,
+        cells: [{ blocks: [{ kind: "<PICTURE>", clipartId: "<picture id>", size: "<S | M | L>" }, { kind: "<BOX>", count: 1, answer: "<answer for the key>" }] }],
+      });
     default:
       return openFormat(type);
   }

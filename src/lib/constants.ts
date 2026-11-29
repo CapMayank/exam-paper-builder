@@ -43,6 +43,7 @@ export const KINDERGARTEN_QUESTION_TYPES = [
   "KDG_HINDI_SENTENCE_BLANK",
   "KDG_HINDI_UNJUMBLE",
   "KDG_HINDI_ANSWER_LINES",
+  "KDG_CUSTOM",
 ] as const;
 
 export const STANDARD_QUESTION_TYPES = [
@@ -129,6 +130,7 @@ export const QUESTION_TYPE_LABEL: Record<QuestionType, string> = {
   KDG_HINDI_SENTENCE_BLANK: "सही शब्द से रिक्त स्थान भरिए (Hindi)",
   KDG_HINDI_UNJUMBLE: "अक्षरों को क्रम में लगाकर शब्द (Hindi)",
   KDG_HINDI_ANSWER_LINES: "उत्तर लिखिए – Answer Lines (Hindi)",
+  KDG_CUSTOM: "Custom Activity (built from blocks)",
 };
 
 import { optionTextOnly, splitOptionFigure } from "./optionFigure";

@@ -1,0 +1,62 @@
+import { describe, expect, it } from "vitest";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { getKindergartenActivity } from "../registry";
+import type { CustomActivityConfig, CustomBlock } from "../customActivity";
+import { CustomActivityBody } from "./custom";
+
+const cfg = (blocks: CustomBlock[][], perRow = 3): CustomActivityConfig => ({ instruction: "Do it.", perRow, cells: blocks.map((b) => ({ blocks: b })) });
+const pic: CustomBlock = { kind: "PICTURE", clipartId: "apple", size: "M" };
+const box: CustomBlock = { kind: "BOX", count: 1 };
+const render = (c: unknown, showKey = false) => renderToStaticMarkup(<CustomActivityBody config={c as CustomActivityConfig} showKey={showKey} />);
+
+describe("custom activity print", () => {
+  it("renders one element per cell in a perRow grid", () => {
+    const html = render(cfg([[pic, box], [pic, box], [pic, box], [pic, box], [pic, box]], 3));
+    expect(html).toMatch(/grid-template-columns:\s*repeat\(3/);
+    expect(html.match(/data-cell/g)).toHaveLength(5);
+  });
+
+  it("prints every block kind", () => {
+    const html = render(
+      cfg(
+        [
+          [pic],
+          [{ kind: "TEXT", text: "Hello there", size: "M" }],
+          [{ kind: "TRACE", text: "abc" }],
+          [box],
+          [{ kind: "LINES", ruling: "FOUR_LINE", count: 1 }],
+          [{ kind: "TICK" }],
+          [{ kind: "CHOICES", options: ["cat", "dog"], style: "CIRCLE" }],
+          [{ kind: "IMAGE_ANSWER", imageUrl: "/api/uploads/x.png", answerSpace: "BOX", heightMm: 40 }],
+        ],
+        1,
+      ),
+    );
+    expect(html).toContain("Hello there");
+    expect(html).toContain("#aab5c5"); // trace letters print pale for the child to go over
+    expect(html).toContain("border-dashed");
+    expect(html).toContain("cat");
+    expect(html).toContain("dog");
+    expect(html).toContain('src="/api/uploads/x.png"');
+  });
+
+  it("answers show only with showKey", () => {
+    const c = cfg([[{ kind: "BOX", count: 1, answer: "zq" }]]);
+    expect(render(c)).not.toContain("zq");
+    expect(render(c, true)).toContain("zq");
+  });
+
+  it("skips unknown blocks", () => {
+    expect(() => render({ instruction: "x", perRow: 2, cells: [{ blocks: [{ kind: "NOPE" }, pic] }] })).not.toThrow();
+  });
+
+  it("cells can't overflow", () => {
+    const html = render(cfg([[pic, box]]));
+    expect(html).toMatch(/data-cell[^>]*class="[^"]*min-w-0[^"]*flex-wrap|data-cell[^>]*class="[^"]*flex-wrap[^"]*min-w-0/);
+  });
+
+  it("is registered", () => {
+    expect(getKindergartenActivity("KDG_CUSTOM")?.label).toBe("Custom activity");
+  });
+});

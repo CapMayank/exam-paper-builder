@@ -30,6 +30,7 @@ import { drawForNumberPlugin } from "./activities/drawForNumber";
 import { hindiBarakhadiPlugin } from "./activities/hindiBarakhadi";
 import { markLettersPlugin } from "./activities/markLetters";
 import { wordSearchPlugin } from "./activities/wordSearch";
+import { customActivityPlugin } from "./activities/custom";
 import type { AnyActivityPlugin } from "./types";
 
 const REGISTRY = new Map<string, AnyActivityPlugin>();
@@ -84,6 +85,8 @@ const REGISTRY = new Map<string, AnyActivityPlugin>();
   hindiSentenceBlankPlugin,
   hindiUnjumblePlugin,
   hindiAnswerLinesPlugin,
+  // Built by the teacher from blocks
+  customActivityPlugin,
 ].forEach((plugin) => {
   REGISTRY.set(plugin.type, plugin);
 });
