@@ -62,7 +62,10 @@ export function removePiece(c: CustomActivityConfig, index: number): CustomActiv
   return { ...c, cells: c.cells.map((cell) => (cell.blocks[index]?.kind === kind ? { blocks: cell.blocks.filter((_, i) => i !== index) } : cell)) };
 }
 
+export const MAX_ITEMS = 40;
+
 export function addItem(c: CustomActivityConfig): CustomActivityConfig {
+  if (c.cells.length >= MAX_ITEMS) return c;
   return c.cells.length ? copyCell(c, c.cells.length - 1) : { ...c, cells: [{ blocks: c.shape && byId(c.shape) ? reshape(c.shape as ShapeId, [], 0) : [newBlock("PICTURE")] }] };
 }
 

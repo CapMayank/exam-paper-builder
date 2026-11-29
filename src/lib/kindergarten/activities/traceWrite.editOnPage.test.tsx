@@ -41,4 +41,10 @@ describe("trace & write on the page", () => {
     const html = renderToStaticMarkup(<Panel config={traceWriteDefaultConfig()} onChange={() => {}} instructionText="" onInstructionChange={() => {}} />);
     for (const t of ["Lines", "4-line", "2-line", "Single", "Boxes", "Trace or copy", "Dotted", "Solid", "More choices"]) expect(html).toContain(t);
   });
+
+  it("addTraceLine stops at 6", () => {
+    const c = twoLines();
+    const full = { ...c, lines: Array.from({ length: 6 }, () => c.lines[0]) };
+    expect(addTraceLine(full).lines).toHaveLength(6);
+  });
 });

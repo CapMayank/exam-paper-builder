@@ -18,7 +18,7 @@ import {
 } from "../customActivity";
 import type { KindergartenActivityPlugin, KindergartenPrintProps } from "../types";
 import { BLOCK_KINDS, BLOCK_LABEL, type CustomBlockKind } from "../customActivity";
-import { addItem, addPiece, removeItem, removePiece, startWithShape } from "../customShapes";
+import { addItem, addPiece, MAX_ITEMS, removeItem, removePiece, startWithShape } from "../customShapes";
 import { AddItemTile, canRemove, EditablePicture, EditableText, RemovableItem, useEditOnPage } from "../edit-on-page";
 import { CustomActivityEditor } from "./customEditor";
 import { CustomPanel } from "./customPanel";
@@ -189,7 +189,7 @@ export function CustomActivityBody({ config, showKey }: { config: CustomActivity
           </div>
         </RemovableItem>
       ))}
-      <AddItemTile onAdd={() => update(addItem(c))} />
+      <AddItemTile onAdd={() => update(addItem(c))} full={c.cells.length >= MAX_ITEMS} />
     </div>
   );
 }

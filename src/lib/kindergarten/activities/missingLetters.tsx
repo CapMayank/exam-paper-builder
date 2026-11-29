@@ -39,7 +39,10 @@ export function setMissingWord(c: MissingLettersConfig, item: number, word: stri
   return mapItem(c, item, (it) => ({ ...it, word, blanks: it.blanks.filter((b) => b < word.length) }));
 }
 
+const MAX_WORDS = 8;
+
 export function addMissingItem(c: MissingLettersConfig): MissingLettersConfig {
+  if (c.items.length >= MAX_WORDS) return c;
   const last = c.items[c.items.length - 1] ?? { word: "cat", blanks: [1], clipartId: "cat" };
   return { ...c, items: [...c.items, { ...last, blanks: [...last.blanks] }] };
 }
@@ -168,7 +171,7 @@ function MissingLettersPrint({ config, instructionText, numberLabel, marks }: Ki
             </div>
           </RemovableItem>
         ))}
-        {edit && <AddItemTile onAdd={() => edit.update(addMissingItem(config))} />}
+        {edit && <AddItemTile onAdd={() => edit.update(addMissingItem(config))} full={config.items.length >= MAX_WORDS} />}
       </div>
     </ActivityFrame>
   );

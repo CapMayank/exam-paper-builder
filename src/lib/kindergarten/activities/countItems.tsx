@@ -32,7 +32,11 @@ export const countItemsDefaultConfig = (): CountItemsConfig => {
 type CountGroup = { clipartId: string; count: number };
 
 /** One more row to count: a copy of the last row's picture with 3 of it; rows answer in boxes. */
+/** Rows in all, the first picture included (as the full editor allows). */
+const MAX_ROWS = 6;
+
 export function addCountGroup(c: CountItemsConfig): CountItemsConfig {
+  if ((c.groups?.length ?? 0) + 1 >= MAX_ROWS) return c;
   const last = c.groups?.length ? c.groups[c.groups.length - 1] : { clipartId: c.clipartId };
   return { ...c, answerStyle: c.answerStyle === "CHOICE_OPTIONS" ? "SQUARE_BOX" : c.answerStyle, groups: [...(c.groups ?? []), { clipartId: last.clipartId, count: 3 }] };
 }
@@ -420,7 +424,7 @@ function CountItemsPrint({
       )}
       {edit && (
         <div className="mt-2">
-          <AddItemTile onAdd={() => edit.update(addCountGroup(config))} />
+          <AddItemTile onAdd={() => edit.update(addCountGroup(config))} full={(config.groups?.length ?? 0) + 1 >= MAX_ROWS} />
         </div>
       )}
     </div>

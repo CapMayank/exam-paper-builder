@@ -62,4 +62,10 @@ describe("custom activity shapes", () => {
   it("normalize keeps shape", () => {
     expect(normalizeCustomConfig({ ...startWithShape("TRACE") }).shape).toBe("TRACE");
   });
+
+  it("addItem stops at 40 items", () => {
+    const c = startWithShape("PICTURE_BOX");
+    const full = { ...c, cells: Array.from({ length: 40 }, () => c.cells[0]) };
+    expect(addItem(full).cells).toHaveLength(40);
+  });
 });

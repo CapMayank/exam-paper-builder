@@ -42,4 +42,10 @@ describe("compare on the page", () => {
     const html = renderToStaticMarkup(<Panel config={compareDefaultConfig()} onChange={() => {}} instructionText="" onInstructionChange={() => {}} />);
     for (const t of ["What to compare", "Circle the bigger one", "Write T for tallest, S for shortest"]) expect(html).toContain(t);
   });
+
+  it("addCompareRow stops at 6", () => {
+    const c = compareDefaultConfig();
+    const full = { ...c, rows: Array.from({ length: 6 }, () => c.rows[0]) };
+    expect(addCompareRow(full).rows).toHaveLength(6);
+  });
 });

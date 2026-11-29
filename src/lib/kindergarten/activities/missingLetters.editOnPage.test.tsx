@@ -38,4 +38,10 @@ describe("missing letters on the page", () => {
     const html = renderToStaticMarkup(<Panel config={missingLettersDefaultConfig()} onChange={() => {}} instructionText="" onInstructionChange={() => {}} />);
     for (const t of ["Letter help box", "Show", "Hide", "More choices"]) expect(html).toContain(t);
   });
+
+  it("addMissingItem stops at 8", () => {
+    const c = missingLettersDefaultConfig();
+    const full = { ...c, items: Array.from({ length: 8 }, () => c.items[0]) };
+    expect(addMissingItem(full).items).toHaveLength(8);
+  });
 });

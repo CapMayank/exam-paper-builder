@@ -3,7 +3,7 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { PictureChoice } from "../editor-kit";
 import { ActivityFrame } from "../activities/_shared";
-import { AddItemTile, canRemove, commitText, EditablePicture, EditableText, EditOnPageContext, RemovableItem, TapToggle, type EditOnPage } from "./index";
+import { AddItemTile, canRemove, commitText, keyAction, EditablePicture, EditableText, EditOnPageContext, RemovableItem, TapToggle, type EditOnPage } from "./index";
 
 const ctx: EditOnPage = { config: {}, update: () => {}, instruction: "Do it.", setInstruction: () => {}, defaultInstruction: "Do it." };
 const editing = (node: React.ReactNode) => renderToStaticMarkup(<EditOnPageContext.Provider value={ctx}>{node}</EditOnPageContext.Provider>);
@@ -61,5 +61,12 @@ describe("edit on page", () => {
     expect(html.match(/aria-pressed="true"/g)).toHaveLength(1);
     expect(html).toContain("Small");
     expect(html).toContain("Medium");
+  });
+
+  it("Enter while an input method is composing does not commit", () => {
+    expect(keyAction("Enter", true)).toBe("none");
+    expect(keyAction("Enter", false)).toBe("commit");
+    expect(keyAction("Escape", false)).toBe("cancel");
+    expect(keyAction("a", false)).toBe("none");
   });
 });

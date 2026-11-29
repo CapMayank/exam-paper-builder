@@ -38,4 +38,9 @@ describe("count items on the page", () => {
     const html = renderToStaticMarkup(<Panel config={countItemsDefaultConfig()} onChange={() => {}} instructionText="" onInstructionChange={() => {}} />);
     for (const t of ["How many", "Answer", "Box", "Circle", "Choose", "Layout", "Row", "Grid", "Scattered"]) expect(html).toContain(t);
   });
+
+  it("addCountGroup stops at 6 rows in all", () => {
+    const c = { ...countItemsDefaultConfig(), groups: Array.from({ length: 5 }, () => ({ clipartId: "cat", count: 2 })) };
+    expect(addCountGroup(c).groups).toHaveLength(5);
+  });
 });

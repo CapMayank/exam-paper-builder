@@ -26,5 +26,11 @@ export function commitText(previous: string, next: string): string {
   return t ? t : previous;
 }
 
+/** What a key does in a text being typed: Enter commits, Escape cancels; nothing while an input method composes. */
+export function keyAction(key: string, composing: boolean): "commit" | "cancel" | "none" {
+  if (composing) return "none";
+  return key === "Enter" ? "commit" : key === "Escape" ? "cancel" : "none";
+}
+
 /** An item may be removed only while another one remains, so an activity never ends up empty. */
 export const canRemove = (count: number) => count > 1;

@@ -83,7 +83,10 @@ export function setCompareMode(config: CompareConfig, instructionText: string, m
   };
 }
 
+const MAX_ROWS = 6;
+
 export function addCompareRow(c: CompareConfig): CompareConfig {
+  if (c.rows.length >= MAX_ROWS) return c;
   const last = c.rows[c.rows.length - 1] ?? { clipartId: "ball", left: 2, right: 4 };
   return { ...c, rows: [...c.rows, { ...last, ...(last.sizes ? { sizes: [...last.sizes] } : {}) }] };
 }
@@ -292,7 +295,7 @@ function ComparePrint({ config, instructionText, numberLabel, marks, showKey }: 
   const edit = useEditOnPage<CompareConfig>();
   const setRow = (i: number, r: CompareRow) => edit?.update({ ...config, rows: config.rows.map((x, k) => (k === i ? r : x)) });
   const remove = (i: number) => (edit && canRemove(config.rows.length) ? () => edit.update(removeCompareRow(config, i)) : undefined);
-  const add = edit ? <AddItemTile onAdd={() => edit.update(addCompareRow(config))} /> : null;
+  const add = edit ? <AddItemTile onAdd={() => edit.update(addCompareRow(config))} full={config.rows.length >= MAX_ROWS} /> : null;
   if (config.mode === "TALLEST_SHORTEST") {
     return (
       <ActivityFrame numberLabel={numberLabel} marks={marks} instruction={instructionText || config.instruction}>

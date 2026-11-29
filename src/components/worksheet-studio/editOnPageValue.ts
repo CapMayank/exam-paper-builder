@@ -8,7 +8,8 @@ export function editOnPageValue(draft: Draft, plugin: AnyActivityPlugin, onEdit:
   return {
     config: draft.config,
     update: (config) => onEdit({ config }),
-    instruction: draft.text,
+    // what the page prints: the draft text, else the config's own instruction
+    instruction: draft.text || (draft.config as { instruction?: string } | null)?.instruction || "",
     setInstruction: (t) => onEdit({ text: commitText(fallback, t) }),
     defaultInstruction: fallback,
   };

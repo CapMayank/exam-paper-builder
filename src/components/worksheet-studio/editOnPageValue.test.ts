@@ -23,4 +23,9 @@ describe("editOnPageValue", () => {
     const v = editOnPageValue({ text: "", config: {} }, { label: "Thing", defaultConfig: () => ({}) } as unknown as AnyActivityPlugin, () => {});
     expect(v.defaultInstruction).toBe("Thing");
   });
+
+  it("shows the printed instruction when the draft has none", () => {
+    const v = editOnPageValue({ text: "", config: { instruction: "Circle the smaller one:" } }, plugin, () => {});
+    expect(v.instruction).toBe("Circle the smaller one:");
+  });
 });

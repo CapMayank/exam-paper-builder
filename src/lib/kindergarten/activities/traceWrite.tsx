@@ -53,8 +53,11 @@ export const traceWriteDefaultConfig = (subject?: string): TraceWriteConfig => {
   };
 };
 
+const MAX_LINES = 6;
+
 export function addTraceLine(c: TraceWriteConfig): TraceWriteConfig {
   const lines = c.lines ?? [];
+  if (lines.length >= MAX_LINES) return c;
   const last = lines[lines.length - 1] ?? { promptText: "A B C", traceDotted: false, repeatCount: 2 };
   return { ...c, lines: [...lines, { ...last }] };
 }
@@ -180,7 +183,7 @@ function TraceWritePrint({
               )
             : undefined
         }
-        after={edit ? <AddItemTile onAdd={() => edit.update(addTraceLine(config))} /> : undefined}
+        after={edit ? <AddItemTile onAdd={() => edit.update(addTraceLine(config))} full={lines.length >= MAX_LINES} /> : undefined}
       />
     </div>
   );

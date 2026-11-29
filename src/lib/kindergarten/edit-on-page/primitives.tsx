@@ -7,7 +7,7 @@
 import React, { useContext, useState } from "react";
 import { X } from "lucide-react";
 import { ClipartPickerModal } from "../components/ClipartPickerModal";
-import { commitText, EditOnPageContext } from "./context";
+import { commitText, EditOnPageContext, keyAction } from "./context";
 
 type El = React.ReactElement<{ className?: string; children?: React.ReactNode }>;
 
@@ -56,8 +56,9 @@ export function EditableText({ value, onCommit, label, children, mode = "inline"
       }}
       onKeyDown={(e) => {
         e.stopPropagation();
-        if (e.key === "Enter") e.currentTarget.blur();
-        if (e.key === "Escape") {
+        const action = keyAction(e.key, e.nativeEvent.isComposing);
+        if (action === "commit") e.currentTarget.blur();
+        if (action === "cancel") {
           e.currentTarget.value = value;
           e.currentTarget.blur();
         }
@@ -166,9 +167,9 @@ export function RemovableItem({ onRemove, children }: { onRemove?: () => void; c
 }
 
 /** "+ Add one more" tile, shown only while editing. */
-export function AddItemTile({ onAdd, label = "+ Add one more" }: { onAdd: () => void; label?: string }) {
+export function AddItemTile({ onAdd, label = "+ Add one more", full }: { onAdd: () => void; label?: string; full?: boolean }) {
   const ctx = useContext(EditOnPageContext);
-  if (!ctx) return null;
+  if (!ctx || full) return null;
   return (
     <button
       type="button"
