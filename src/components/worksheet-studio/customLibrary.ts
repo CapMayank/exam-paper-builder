@@ -23,3 +23,8 @@ export function entryToSnapshot(e: CustomLibraryEntry): ActivitySnapshot & { typ
   const config = { ...normalizeCustomConfig(e.config), libraryId: e.id };
   return { type: "KDG_CUSTOM", text: e.text.trim() || config.instruction || e.name, options: [JSON.stringify(config)], marks: e.marks };
 }
+
+/** The list without `id` when the server answered that it no longer has it (deleted elsewhere); otherwise unchanged. */
+export function withoutMissing(entries: CustomLibraryEntry[], id: string, err: unknown): CustomLibraryEntry[] {
+  return (err as { status?: number })?.status === 404 ? entries.filter((e) => e.id !== id) : entries;
+}

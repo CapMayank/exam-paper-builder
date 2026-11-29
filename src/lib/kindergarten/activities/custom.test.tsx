@@ -56,6 +56,11 @@ describe("custom activity print", () => {
     expect(html).toMatch(/data-cell[^>]*class="[^"]*min-w-0[^"]*flex-wrap|data-cell[^>]*class="[^"]*flex-wrap[^"]*min-w-0/);
   });
 
+  it("wraps a long row of boxes inside a narrow cell", () => {
+    const html = render(cfg([[{ kind: "BOX", count: 6 }]], 4));
+    expect(html).toMatch(/<span class="inline-flex flex-wrap gap-1\.5">/);
+  });
+
   it("is registered", () => {
     expect(getKindergartenActivity("KDG_CUSTOM")?.label).toBe("Custom activity");
   });

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { api } from "@/lib/client";
 import { canManage, type CustomLibraryEntry } from "@/lib/customActivities";
+import { withoutMissing } from "./customLibrary";
 
 export type EntryFields = { name: string; subject: string; className?: string; text: string; config: unknown; marks: number };
 
@@ -34,13 +35,20 @@ export function useCustomLibrary() {
   }
 
   async function update(id: string, fields: Partial<EntryFields>) {
-    const next = await api<CustomLibraryEntry>(`/api/custom-activities/${id}`, { method: "PATCH", json: fields });
+    const next = await api<CustomLibraryEntry>(`/api/custom-activities/${id}`, { method: "PATCH", json: fields }).catch((err) => {
+      // deleted elsewhere: forget it, so the worksheet copy offers "Save as new" instead
+      setEntries((list) => withoutMissing(list, id, err));
+      throw err;
+    });
     setEntries((list) => list.map((e) => (e.id === id ? next : e)));
     return next;
   }
 
   async function remove(id: string) {
-    await api(`/api/custom-activities/${id}`, { method: "DELETE" });
+    await api(`/api/custom-activities/${id}`, { method: "DELETE" }).catch((err) => {
+      setEntries((list) => withoutMissing(list, id, err));
+      throw err;
+    });
     setEntries((list) => list.filter((e) => e.id !== id));
   }
 

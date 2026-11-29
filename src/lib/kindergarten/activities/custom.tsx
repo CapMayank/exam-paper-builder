@@ -42,7 +42,7 @@ function Block({ block, showKey }: { block: CustomBlock; showKey?: boolean }) {
       return <FourLineGuide rulingType="FOUR_LINE" promptText={block.text} traceDotted repeatCount={1} fontSizePt={22} className="min-w-0 flex-1" />;
     case "BOX":
       return (
-        <span className="inline-flex gap-1.5">
+        <span className="inline-flex flex-wrap gap-1.5">
           {Array.from({ length: block.count }).map((_, i) => (
             <span
               key={i}
