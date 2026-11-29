@@ -30,6 +30,8 @@ export interface CustomActivityConfig {
   perRow: number;
   /** The library entry this was added from; lets "Update library entry" find it. */
   libraryId?: string;
+  /** The ready-made item shape picked (see customShapes.ts); none on configs made before shapes. */
+  shape?: string;
 }
 
 export const CUSTOM_CONFIG_MAX_CHARS = 20000;
@@ -123,7 +125,8 @@ export function normalizeCustomConfig(raw: unknown): CustomActivityConfig {
     return { blocks: blocks.map(normalizeBlock).filter((b): b is CustomBlock => b !== null) };
   });
   const libraryId = str(c.libraryId);
-  return { instruction: str(c.instruction), cells, perRow: clamp(c.perRow, 1, 4, 3), ...(libraryId ? { libraryId } : {}) };
+  const shape = str(c.shape);
+  return { instruction: str(c.instruction), cells, perRow: clamp(c.perRow, 1, 4, 3), ...(libraryId ? { libraryId } : {}), ...(shape ? { shape } : {}) };
 }
 
 export function customDefaultConfig(): CustomActivityConfig {
