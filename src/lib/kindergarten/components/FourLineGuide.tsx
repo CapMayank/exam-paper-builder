@@ -292,20 +292,38 @@ export function FourLineGuide({
 }
 
 /** Every line item of a trace & write activity, in order (imported papers can carry several). */
-export function TraceWriteLines({ rulingType, fontSizePt, lines }: { rulingType: RulingType; fontSizePt: number; lines: TraceWriteLineItem[] }) {
+export function TraceWriteLines({
+  rulingType,
+  fontSizePt,
+  lines,
+  wrapLine,
+  after,
+}: {
+  rulingType: RulingType;
+  fontSizePt: number;
+  lines: TraceWriteLineItem[];
+  /** Wraps each line (the studio makes it editable); left out, lines print as they are. */
+  wrapLine?: (line: React.ReactElement<{ className?: string; children?: React.ReactNode }>, index: number) => React.ReactNode;
+  /** Shown after the last line (the studio's "+ Add one more"). */
+  after?: React.ReactNode;
+}) {
   const items = lines.length ? lines : [{ promptText: "", traceDotted: false, repeatCount: 2 }];
   return (
     <div className="my-2 space-y-2">
-      {items.map((l, i) => (
-        <FourLineGuide
-          key={i}
-          rulingType={rulingType}
-          promptText={l.promptText}
-          traceDotted={l.traceDotted}
-          repeatCount={l.repeatCount}
-          fontSizePt={fontSizePt}
-        />
-      ))}
+      {items.map((l, i) => {
+        const guide = (
+          <FourLineGuide
+            key={i}
+            rulingType={rulingType}
+            promptText={l.promptText}
+            traceDotted={l.traceDotted}
+            repeatCount={l.repeatCount}
+            fontSizePt={fontSizePt}
+          />
+        );
+        return wrapLine && lines.length ? <React.Fragment key={i}>{wrapLine(guide, i)}</React.Fragment> : guide;
+      })}
+      {after}
     </div>
   );
 }

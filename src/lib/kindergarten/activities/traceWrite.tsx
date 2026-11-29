@@ -1,6 +1,7 @@
 "use client";
 
-import { ChoiceChips, EditorShell, InstructionField, NumberStepper, TextListField, ToggleRow, joinPrompt, splitPrompt } from "../editor-kit";
+import { ChoiceChips, EditorShell, InstructionField, MoreChoices, NumberStepper, PictureChoice, TextListField, ToggleRow, joinPrompt, splitPrompt } from "../editor-kit";
+import { AddItemTile, canRemove, EditableInstruction, EditableText, RemovableItem, useEditOnPage } from "../edit-on-page";
 
 import { PreviewBox } from "./_shared";
 import React from "react";
@@ -51,6 +52,16 @@ export const traceWriteDefaultConfig = (subject?: string): TraceWriteConfig => {
     ],
   };
 };
+
+export function addTraceLine(c: TraceWriteConfig): TraceWriteConfig {
+  const lines = c.lines ?? [];
+  const last = lines[lines.length - 1] ?? { promptText: "A B C", traceDotted: false, repeatCount: 2 };
+  return { ...c, lines: [...lines, { ...last }] };
+}
+
+export function removeTraceLine(c: TraceWriteConfig, index: number): TraceWriteConfig {
+  return (c.lines ?? []).length <= 1 ? c : { ...c, lines: c.lines.filter((_, i) => i !== index) };
+}
 
 function TraceWriteEditor({ config, onChange, instructionText, onInstructionChange }: KindergartenEditorProps<TraceWriteConfig>) {
   const line = config.lines?.[0] || { promptText: "A B C D", traceDotted: false, repeatCount: 2 };
@@ -125,6 +136,8 @@ function TraceWritePrint({
   numberLabel,
   marks,
 }: KindergartenPrintProps<TraceWriteConfig>) {
+  const edit = useEditOnPage<TraceWriteConfig>();
+  const lines = Array.isArray(config.lines) ? config.lines : [];
   return (
     <div className="my-2 border-2 border-slate-800 rounded-xl p-3 bg-white">
       <div className="flex justify-between items-start mb-2">
@@ -132,9 +145,11 @@ function TraceWritePrint({
           {numberLabel && (
             <span className="font-black text-base text-slate-950 min-w-6">{numberLabel}</span>
           )}
-          <span className="font-bold text-sm text-slate-900 leading-snug">
-            {instructionText || config.instruction}
-          </span>
+          <EditableInstruction>
+            <span className="font-bold text-sm text-slate-900 leading-snug">
+              {instructionText || config.instruction}
+            </span>
+          </EditableInstruction>
         </div>
         {marks !== undefined && (
           <span className="font-black text-xs text-slate-700 bg-slate-100 px-2 py-0.5 rounded-sm shrink-0">
@@ -143,7 +158,89 @@ function TraceWritePrint({
         )}
       </div>
 
-      <TraceWriteLines rulingType={config.rulingType} fontSizePt={config.fontSizePt} lines={Array.isArray(config.lines) ? config.lines : []} />
+      <TraceWriteLines
+        rulingType={config.rulingType}
+        fontSizePt={config.fontSizePt}
+        lines={lines}
+        wrapLine={
+          edit
+            ? (guide, i) => (
+                <RemovableItem onRemove={canRemove(lines.length) ? () => edit.update(removeTraceLine(config, i)) : undefined}>
+                  <div>
+                    <EditableText
+                      value={lines[i].promptText}
+                      label="Text to trace"
+                      mode="popover"
+                      onCommit={(promptText) => edit.update({ ...config, lines: lines.map((l, k) => (k === i ? { ...l, promptText } : l)) })}
+                    >
+                      {guide}
+                    </EditableText>
+                  </div>
+                </RemovableItem>
+              )
+            : undefined
+        }
+        after={edit ? <AddItemTile onAdd={() => edit.update(addTraceLine(config))} /> : undefined}
+      />
+    </div>
+  );
+}
+
+const rule = (n: number, gap: string) => (
+  <span className={`flex w-10 flex-col ${gap}`}>
+    {Array.from({ length: n }).map((_, i) => (
+      <span key={i} className={`block border-b ${i === 1 && n === 4 ? "border-red-400" : "border-slate-600"}`} />
+    ))}
+  </span>
+);
+
+/** Studio panel: the ruling and whether letters are dotted; the words themselves are typed on the page. */
+function TraceWritePanel({ config, onChange, instructionText, onInstructionChange }: KindergartenEditorProps<TraceWriteConfig>) {
+  const lines = config.lines?.length ? config.lines : [{ promptText: "A B C", traceDotted: false, repeatCount: 2 }];
+  const dotted = lines[0].traceDotted;
+  const instruction = (nextDotted: boolean, ruling: RulingType) => {
+    const next = nextTraceInstruction(instructionText || config.instruction, dotted, config.rulingType, nextDotted, ruling);
+    if (next !== (instructionText || config.instruction)) onInstructionChange(next);
+    return next;
+  };
+  return (
+    <div className="space-y-5">
+      <PictureChoice<RulingType>
+        label="Lines"
+        value={config.rulingType}
+        options={[
+          { value: "FOUR_LINE", label: "4-line", preview: rule(4, "gap-1") },
+          { value: "TWO_LINE", label: "2-line", preview: rule(2, "gap-3") },
+          { value: "SINGLE_LINE", label: "Single", preview: rule(1, "") },
+          { value: "BOXES", label: "Boxes", preview: <span className="flex gap-0.5">{[0, 1, 2].map((i) => <span key={i} className="inline-block h-4 w-4 border border-slate-600" />)}</span> },
+        ]}
+        onChange={(rulingType) => onChange({ ...config, rulingType, instruction: instruction(dotted, rulingType) })}
+      />
+      <PictureChoice<"DOTTED" | "SOLID">
+        label="Trace or copy"
+        value={dotted ? "DOTTED" : "SOLID"}
+        options={[
+          { value: "DOTTED", label: "Dotted", preview: <span className="text-lg font-black text-slate-300">Aa</span> },
+          { value: "SOLID", label: "Solid", preview: <span className="text-lg font-black text-slate-900">Aa</span> },
+        ]}
+        onChange={(v) => {
+          const traceDotted = v === "DOTTED";
+          onChange({ ...config, instruction: instruction(traceDotted, config.rulingType), lines: lines.map((l) => ({ ...l, traceDotted })) });
+        }}
+      />
+      <MoreChoices>
+        <ChoiceChips<number>
+          label="Letter size"
+          value={config.fontSizePt}
+          onChange={(fontSizePt) => onChange({ ...config, fontSizePt })}
+          options={[
+            { value: 20, label: "Small (UKG)" },
+            { value: 24, label: "Medium (LKG)" },
+            { value: 32, label: "Large (Nursery)" },
+          ]}
+        />
+        <NumberStepper label="Writing rows" value={lines[0].repeatCount} min={1} max={6} onChange={(repeatCount) => onChange({ ...config, lines: lines.map((l) => ({ ...l, repeatCount })) })} />
+      </MoreChoices>
     </div>
   );
 }
@@ -162,6 +259,7 @@ export const traceWritePlugin: KindergartenActivityPlugin<TraceWriteConfig> = {
   },
   renderEditor: TraceWriteEditor,
   renderPrint: TraceWritePrint,
+  renderPanel: TraceWritePanel,
   getSummary: (config) => {
     const text = config.lines?.[0]?.promptText || "Writing guide";
     const kind = { FOUR_LINE: "4-Line", TWO_LINE: "2-Line", SINGLE_LINE: "1-Line", BOXES: "Boxes" }[config.rulingType] ?? "4-Line";
