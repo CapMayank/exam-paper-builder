@@ -1,6 +1,7 @@
 "use client";
 
-import { EditorShell, InstructionField, PictureChip, RowList, TextListField } from "../editor-kit";
+import { EditorShell, InstructionField, MoreChoices, PictureChip, PictureChoice, RowList, TextListField } from "../editor-kit";
+import { AddItemTile, canRemove, EditablePicture, EditableText, RemovableItem, TapToggle, useEditOnPage } from "../edit-on-page";
 
 import React from "react";
 import type {
@@ -22,6 +23,30 @@ export const missingLettersDefaultConfig = (): MissingLettersConfig => ({
     { word: "cup", blanks: [1], clipartId: "cup" },
   ],
 });
+
+const mapItem = (c: MissingLettersConfig, i: number, f: (it: MissingLettersItem) => MissingLettersItem): MissingLettersConfig => ({
+  ...c,
+  items: c.items.map((it, k) => (k === i ? f(it) : it)),
+});
+
+/** A letter of a word made a blank for the child to write, or filled back in. */
+export function toggleMissingBlank(c: MissingLettersConfig, item: number, idx: number): MissingLettersConfig {
+  return mapItem(c, item, (it) => ({ ...it, blanks: it.blanks.includes(idx) ? it.blanks.filter((x) => x !== idx) : [...it.blanks, idx].sort((a, b) => a - b) }));
+}
+
+/** A retyped word, keeping the blanks that still fall inside it. */
+export function setMissingWord(c: MissingLettersConfig, item: number, word: string): MissingLettersConfig {
+  return mapItem(c, item, (it) => ({ ...it, word, blanks: it.blanks.filter((b) => b < word.length) }));
+}
+
+export function addMissingItem(c: MissingLettersConfig): MissingLettersConfig {
+  const last = c.items[c.items.length - 1] ?? { word: "cat", blanks: [1], clipartId: "cat" };
+  return { ...c, items: [...c.items, { ...last, blanks: [...last.blanks] }] };
+}
+
+export function removeMissingItem(c: MissingLettersConfig, index: number): MissingLettersConfig {
+  return c.items.length <= 1 ? c : { ...c, items: c.items.filter((_, i) => i !== index) };
+}
 
 function MissingLettersEditor({ config, onChange, instructionText, onInstructionChange }: KindergartenEditorProps<MissingLettersConfig>) {
   const toggleBlank = (it: MissingLettersItem, idx: number): MissingLettersItem => ({
@@ -98,6 +123,7 @@ function MissingLettersEditor({ config, onChange, instructionText, onInstruction
 }
 
 function MissingLettersPrint({ config, instructionText, numberLabel, marks }: KindergartenPrintProps<MissingLettersConfig>) {
+  const edit = useEditOnPage<MissingLettersConfig>();
   return (
     <ActivityFrame numberLabel={numberLabel} marks={marks} instruction={instructionText || config.instruction}>
       {!!config.hints?.length && (
@@ -113,23 +139,61 @@ function MissingLettersPrint({ config, instructionText, numberLabel, marks }: Ki
       {/* two words a line fit up to about six letters; longer words get the whole width */}
       <div className={`grid gap-x-4 gap-y-3 py-1 ${config.items.some((it) => it.word.length > 6) ? "grid-cols-1" : "grid-cols-2"}`}>
         {config.items.map((it, i) => (
-          <div key={i} className="flex items-center gap-3">
-            {it.clipartId && <Art id={it.clipartId} size={46} />}
-            <div className="flex flex-wrap items-center gap-1.5">
-              {it.word.split("").map((ch, idx) =>
-                it.blanks.includes(idx) ? (
-                  <span key={idx} className="inline-block h-9 w-9 rounded-md border-2 border-dashed border-slate-500" />
-                ) : (
-                  <span key={idx} className="flex h-9 w-9 items-center justify-center text-2xl font-black text-slate-900">
-                    {ch}
-                  </span>
-                ),
+          <RemovableItem key={i} onRemove={edit && canRemove(config.items.length) ? () => edit.update(removeMissingItem(config, i)) : undefined}>
+            <div className="flex items-center gap-3">
+              {it.clipartId && (
+                <EditablePicture onPick={(p) => p.clipartId && edit?.update(mapItem(config, i, (x) => ({ ...x, clipartId: p.clipartId })))}>
+                  <Art id={it.clipartId} size={46} />
+                </EditablePicture>
               )}
+              <div className="flex flex-wrap items-center gap-1.5">
+                {it.word.split("").map((ch, idx) => {
+                  const blank = it.blanks.includes(idx);
+                  return (
+                    <TapToggle key={idx} on={blank} label={`Letter ${ch}`} onToggle={() => edit?.update(toggleMissingBlank(config, i, idx))}>
+                      {blank ? (
+                        <span className="inline-block h-9 w-9 rounded-md border-2 border-dashed border-slate-500" />
+                      ) : (
+                        <span className="flex h-9 w-9 items-center justify-center text-2xl font-black text-slate-900">{ch}</span>
+                      )}
+                    </TapToggle>
+                  );
+                })}
+                {edit && (
+                  <EditableText value={it.word} label="Word" mode="popover" onCommit={(w) => edit.update(setMissingWord(config, i, w))}>
+                    <span className="flex h-7 w-7 items-center justify-center rounded-md text-sm text-indigo-500 hover:bg-indigo-50">✎</span>
+                  </EditableText>
+                )}
+              </div>
             </div>
-          </div>
+          </RemovableItem>
         ))}
+        {edit && <AddItemTile onAdd={() => edit.update(addMissingItem(config))} />}
       </div>
     </ActivityFrame>
+  );
+}
+
+const VOWELS = ["a", "e", "i", "o", "u"];
+
+/** Studio panel: whether a box of letters helps the child; words, letters and pictures are changed on the page. */
+function MissingLettersPanel({ config, onChange }: KindergartenEditorProps<MissingLettersConfig>) {
+  const hints = config.hints ?? [];
+  return (
+    <div className="space-y-5">
+      <PictureChoice<"SHOW" | "HIDE">
+        label="Letter help box"
+        value={hints.length ? "SHOW" : "HIDE"}
+        options={[
+          { value: "SHOW", label: "Show", preview: <span className="rounded-sm border border-dashed border-slate-500 px-1 text-xs font-black">a e i</span> },
+          { value: "HIDE", label: "Hide", preview: <span className="text-xs font-black text-slate-400">—</span> },
+        ]}
+        onChange={(v) => onChange({ ...config, hints: v === "SHOW" ? (hints.length ? hints : VOWELS) : [] })}
+      />
+      <MoreChoices>
+        <TextListField label="Letters in the help box" values={hints} onChange={(h) => onChange({ ...config, hints: h })} placeholder="a e i o u" hint="Leave empty for no box." />
+      </MoreChoices>
+    </div>
   );
 }
 
@@ -148,5 +212,6 @@ export const missingLettersPlugin: KindergartenActivityPlugin<MissingLettersConf
   },
   renderEditor: MissingLettersEditor,
   renderPrint: MissingLettersPrint,
+  renderPanel: MissingLettersPanel,
   getSummary: (c) => `${c.items.length} words, ${c.items.reduce((n, it) => n + it.blanks.length, 0)} blanks`,
 };
