@@ -11,9 +11,11 @@ interface MathSquareGridProps {
   /** COLUMN counts down each column; ROW (the default, for older grids) counts across. */
   direction?: GridDirection;
   className?: string;
+  /** Wraps each number box (the studio makes it tap-to-blank); left out, boxes print as they are. */
+  wrapCell?: (box: React.ReactElement<{ className?: string; children?: React.ReactNode }>, cellIndex: number) => React.ReactNode;
 }
 
-export function MathSquareGrid({ cells = [], columns = 10, direction = "ROW", className = "" }: MathSquareGridProps) {
+export function MathSquareGrid({ cells = [], columns = 10, direction = "ROW", className = "", wrapCell }: MathSquareGridProps) {
   const lead = direction === "COLUMN" ? decadeLead(cells) : 0;
   const { columns: colCount, rows: rowCount } = gridShape(cells.length, columns, direction, lead);
   const slots = gridOrder(cells.length, columns, direction, lead);
@@ -29,7 +31,7 @@ export function MathSquareGrid({ cells = [], columns = 10, direction = "ROW", cl
           const cell = cellIndex === null ? undefined : cells[cellIndex];
           const isRightEdge = (pos + 1) % colCount === 0;
           const isBottomEdge = Math.floor(pos / colCount) === rowCount - 1;
-          return (
+          const box = (
             <div
               key={pos}
               className={`flex aspect-square items-center justify-center p-1 text-center text-base font-bold sm:p-2 sm:text-lg ${
@@ -43,6 +45,7 @@ export function MathSquareGrid({ cells = [], columns = 10, direction = "ROW", cl
               )}
             </div>
           );
+          return wrapCell && cell && cellIndex !== null ? <React.Fragment key={pos}>{wrapCell(box, cellIndex)}</React.Fragment> : box;
         })}
       </div>
     </div>

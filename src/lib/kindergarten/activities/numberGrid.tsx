@@ -1,6 +1,7 @@
 "use client";
 
-import { ChoiceChips, EditorShell, Field, InstructionField, NumberStepper } from "../editor-kit";
+import { ChoiceChips, EditorShell, Field, InstructionField, MoreChoices, NumberStepper, PictureChoice } from "../editor-kit";
+import { EditableInstruction, TapToggle, useEditOnPage } from "../edit-on-page";
 
 import React from "react";
 import { MathSquareGrid } from "../components/MathSquareGrid";
@@ -38,6 +39,25 @@ export const numberGridDefaultConfig = (): NumberGridConfig => {
   };
 };
 
+/** The grid with one box blanked or filled in. */
+export function toggleGridCell(config: NumberGridConfig, index: number): NumberGridConfig {
+  return { ...config, cells: config.cells.map((c, i) => (i === index ? { ...c, isBlank: !c.isBlank } : c)) };
+}
+
+/** New range or pattern; a hand-made pattern keeps the blanks it had for numbers still in range. */
+export function rebuildGrid(config: NumberGridConfig, start: number, end: number, next: BlankPattern | "CUSTOM", desc: boolean): NumberGridConfig {
+  const lo = Math.min(start, end);
+  const hi = Math.max(start, end);
+  let cells: NumberGridCell[];
+  if (next === "CUSTOM") {
+    const was = new Map(config.cells.map((c) => [Number(c.value), c.isBlank]));
+    cells = numberCells(lo, hi, "NONE", desc).map((c) => ({ ...c, isBlank: was.get(c.value) ?? false }));
+  } else {
+    cells = numberCells(lo, hi, next, desc);
+  }
+  return { ...config, startNumber: lo, endNumber: hi, descending: desc, cells };
+}
+
 const BLANK_OPTIONS: { value: BlankPattern; label: string }[] = [
   { value: "NONE", label: "None" },
   { value: "ALTERNATE", label: "Every 2nd" },
@@ -60,22 +80,9 @@ function NumberGridEditor({ config, onChange, instructionText, onInstructionChan
   const shape = gridShape(config.cells.length, config.columns, direction, lead);
   const columnOptions = [5, 10].includes(config.columns) ? [5, 10] : [config.columns, 5, 10].sort((a, b) => a - b);
 
-  /** New range or pattern; a hand-made pattern keeps the blanks it had for numbers still in range. */
-  const rebuild = (start: number, end: number, next: BlankPattern | "CUSTOM" = pattern, desc: boolean = !!config.descending) => {
-    const lo = Math.min(start, end);
-    const hi = Math.max(start, end);
-    let cells: NumberGridCell[];
-    if (next === "CUSTOM") {
-      const was = new Map(config.cells.map((c) => [Number(c.value), c.isBlank]));
-      cells = numberCells(lo, hi, "NONE", desc).map((c) => ({ ...c, isBlank: was.get(c.value) ?? false }));
-    } else {
-      cells = numberCells(lo, hi, next, desc);
-    }
-    onChange({ ...config, startNumber: lo, endNumber: hi, descending: desc, cells });
-  };
-
-  const toggleCell = (index: number) =>
-    onChange({ ...config, cells: config.cells.map((c, i) => (i === index ? { ...c, isBlank: !c.isBlank } : c)) });
+  const rebuild = (start: number, end: number, next: BlankPattern | "CUSTOM" = pattern, desc: boolean = !!config.descending) =>
+    onChange(rebuildGrid(config, start, end, next, desc));
+  const toggleCell = (index: number) => onChange(toggleGridCell(config, index));
 
   return (
     <div className="space-y-4">
@@ -164,12 +171,101 @@ function NumberGridEditor({ config, onChange, instructionText, onInstructionChan
   );
 }
 
+/** Tiny grid picture of a blank pattern, for the panel's tiles. */
+function MiniGrid({ blank }: { blank: (i: number) => boolean }) {
+  return (
+    <span className="grid grid-cols-5 gap-px">
+      {Array.from({ length: 15 }).map((_, i) => (
+        <span key={i} className={`h-2 w-2 ${blank(i) ? "bg-white ring-1 ring-slate-400" : "bg-slate-700"}`} />
+      ))}
+    </span>
+  );
+}
+
+const BLANK_PREVIEW: Record<BlankPattern, (i: number) => boolean> = {
+  NONE: () => false,
+  ALTERNATE: (i) => Math.floor(i / 5) % 2 === 1,
+  EVERY_THIRD: (i) => i % 3 === 2,
+  ALL_BLANK: (i) => i % 5 !== 0,
+};
+
+const RANGES = [
+  { value: "1-20", label: "1–20", start: 1, end: 20 },
+  { value: "1-50", label: "1–50", start: 1, end: 50 },
+  { value: "1-100", label: "1–100", start: 1, end: 100 },
+];
+
+/** Studio panel: which numbers and which are blank up front; boxes are tapped on the page itself. */
+function NumberGridPanel({ config, onChange }: KindergartenEditorProps<NumberGridConfig>) {
+  const pattern = blankPattern(config.cells);
+  const direction = config.fillDirection ?? "ROW";
+  const desc = !!config.descending;
+  const range = `${config.startNumber}-${config.endNumber}`;
+  const ranges = RANGES.some((r) => r.value === range)
+    ? RANGES
+    : [...RANGES, { value: range, label: `${config.startNumber}–${config.endNumber}`, start: config.startNumber, end: config.endNumber }];
+  const columnOptions = [5, 10].includes(config.columns) ? [5, 10] : [config.columns, 5, 10].sort((a, b) => a - b);
+  return (
+    <div className="space-y-5">
+      <PictureChoice
+        label="Which numbers"
+        value={range}
+        options={ranges.map((r) => ({ value: r.value, label: r.label, preview: <span className="text-sm font-black">{r.label}</span> }))}
+        onChange={(v) => {
+          const r = ranges.find((x) => x.value === v)!;
+          onChange({ ...rebuildGrid(config, r.start, r.end, pattern, desc), columns: r.end - r.start >= 50 ? 10 : 5 });
+        }}
+      />
+      <PictureChoice<BlankPattern | "CUSTOM">
+        label="Which are blank"
+        value={pattern}
+        options={[
+          ...BLANK_OPTIONS.map((o) => ({ value: o.value, label: o.label, preview: <MiniGrid blank={BLANK_PREVIEW[o.value]} /> })),
+          ...(pattern === "CUSTOM" ? [{ value: "CUSTOM" as const, label: "Picked by hand", preview: <MiniGrid blank={(i) => i === 3 || i === 7 || i === 11} /> }] : []),
+        ]}
+        onChange={(p) => onChange(rebuildGrid(config, config.startNumber, config.endNumber, p, desc))}
+      />
+      <MoreChoices>
+        <NumberStepper label="From" value={config.startNumber} min={0} max={100} onChange={(n) => onChange(rebuildGrid(config, n, config.endNumber, pattern, desc))} />
+        <NumberStepper label="To" value={config.endNumber} min={1} max={100} onChange={(n) => onChange(rebuildGrid(config, config.startNumber, n, pattern, desc))} />
+        <ChoiceChips<GridDirection>
+          label="Count"
+          value={direction}
+          onChange={(fillDirection) => onChange({ ...config, fillDirection })}
+          options={[
+            { value: "COLUMN", label: "↓ Down each column" },
+            { value: "ROW", label: "→ Across each row" },
+          ]}
+        />
+        <ChoiceChips<"UP" | "DOWN">
+          label="Order"
+          value={desc ? "DOWN" : "UP"}
+          onChange={(o) => onChange(rebuildGrid(config, config.startNumber, config.endNumber, pattern, o === "DOWN"))}
+          options={[
+            { value: "UP", label: "1 → 100" },
+            { value: "DOWN", label: "100 → 1" },
+          ]}
+        />
+        {direction === "ROW" && (
+          <ChoiceChips<number>
+            label="Columns"
+            value={config.columns}
+            onChange={(columns) => onChange({ ...config, columns })}
+            options={columnOptions.map((n) => ({ value: n, label: String(n) }))}
+          />
+        )}
+      </MoreChoices>
+    </div>
+  );
+}
+
 function NumberGridPrint({
   config,
   instructionText,
   numberLabel,
   marks,
 }: KindergartenPrintProps<NumberGridConfig>) {
+  const edit = useEditOnPage<NumberGridConfig>();
   return (
     <div className="my-2 border-2 border-slate-800 rounded-xl p-3 bg-white">
       <div className="flex justify-between items-start mb-2">
@@ -177,9 +273,11 @@ function NumberGridPrint({
           {numberLabel && (
             <span className="font-black text-base text-slate-950 min-w-6">{numberLabel}</span>
           )}
-          <span className="font-bold text-sm text-slate-900 leading-snug">
-            {instructionText || config.instruction}
-          </span>
+          <EditableInstruction>
+            <span className="font-bold text-sm text-slate-900 leading-snug">
+              {instructionText || config.instruction}
+            </span>
+          </EditableInstruction>
         </div>
         {marks !== undefined && (
           <span className="font-black text-xs text-slate-700 bg-slate-100 px-2 py-0.5 rounded-sm shrink-0">
@@ -188,7 +286,20 @@ function NumberGridPrint({
         )}
       </div>
 
-      <MathSquareGrid cells={config.cells} columns={config.columns} direction={config.fillDirection ?? "ROW"} />
+      <MathSquareGrid
+        cells={config.cells}
+        columns={config.columns}
+        direction={config.fillDirection ?? "ROW"}
+        wrapCell={
+          edit
+            ? (box, i) => (
+                <TapToggle on={config.cells[i].isBlank} label={String(config.cells[i].value)} onToggle={() => edit.update(toggleGridCell(config, i))}>
+                  {box}
+                </TapToggle>
+              )
+            : undefined
+        }
+      />
     </div>
   );
 }
@@ -208,6 +319,7 @@ export const numberGridPlugin: KindergartenActivityPlugin<NumberGridConfig> = {
   },
   renderEditor: NumberGridEditor,
   renderPrint: NumberGridPrint,
+  renderPanel: NumberGridPanel,
   getSummary: (config) => {
     return `Numbers ${config.startNumber} to ${config.endNumber} (${config.columns} cols)`;
   },
