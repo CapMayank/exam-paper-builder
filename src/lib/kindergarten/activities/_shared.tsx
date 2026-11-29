@@ -2,6 +2,7 @@
 
 import React from "react";
 import { getClipartById } from "../clipartLibrary";
+import { EditableInstruction } from "../edit-on-page/primitives";
 
 /** Bordered activity block with the question number, instruction and marks – same look as the other activities. */
 export function ActivityFrame({
@@ -20,7 +21,9 @@ export function ActivityFrame({
       <div className="mb-2 flex items-start justify-between">
         <div className="flex items-start gap-2">
           {numberLabel && <span className="min-w-6 text-base font-black text-slate-950">{numberLabel}</span>}
-          <span className="text-sm font-bold leading-snug text-slate-900">{instruction}</span>
+          <EditableInstruction>
+            <span className="text-sm font-bold leading-snug text-slate-900">{instruction}</span>
+          </EditableInstruction>
         </div>
         {marks !== undefined && (
           <span className="shrink-0 rounded-sm bg-slate-100 px-2 py-0.5 text-xs font-black text-slate-700">

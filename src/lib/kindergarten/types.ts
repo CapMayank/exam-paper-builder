@@ -40,6 +40,11 @@ export interface KindergartenActivityPlugin<TConfig = unknown> {
   validateConfig: (config: unknown) => { valid: boolean; error?: string };
   renderEditor: React.ComponentType<KindergartenEditorProps<TConfig>>;
   renderPrint: React.ComponentType<KindergartenPrintProps<TConfig>>;
+  /**
+   * The short side panel of the worksheet studio, for activities edited on the page (its presence means the
+   * activity has been converted). The Question Bank form keeps using renderEditor.
+   */
+  renderPanel?: React.ComponentType<KindergartenEditorProps<TConfig>>;
   getSummary?: (config: TConfig, text: string) => string;
   /**
    * True when, with these settings, the activity prints well in half the page width (nothing shrinks or crowds),

@@ -153,6 +153,68 @@ export function ChoiceChips<T extends string | number>({
   );
 }
 
+/**
+ * A choice shown as pictures of the result: each tile holds a small preview of what the activity will look like,
+ * so a teacher sees what a choice does before picking it.
+ */
+export function PictureChoice<T extends string | number>({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
+  value: T;
+  options: { value: T; label: string; preview: React.ReactNode }[];
+  onChange: (v: T) => void;
+}) {
+  return (
+    <div>
+      {label && <span className="mb-2 block text-sm font-bold text-slate-800">{label}</span>}
+      <div role="group" aria-label={label || undefined} className="flex flex-wrap gap-2">
+        {options.map((o) => {
+          const on = o.value === value;
+          return (
+            <button
+              key={String(o.value)}
+              type="button"
+              aria-pressed={on}
+              onClick={() => onChange(o.value)}
+              className={`flex min-w-20 flex-col items-center gap-1.5 rounded-xl border-2 px-2.5 py-2 text-xs font-semibold transition ${
+                on ? "border-indigo-600 bg-indigo-50 text-indigo-800" : "border-slate-200 bg-white text-slate-700 hover:border-slate-400"
+              }`}
+            >
+              <span className="flex h-9 items-center justify-center text-slate-900" aria-hidden>
+                {o.preview}
+              </span>
+              {o.label}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/** Settings few teachers need, folded away under one plain heading. */
+export function MoreChoices({ children }: { children: React.ReactNode }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="rounded-xl border border-slate-200">
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+        className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-sm font-semibold text-slate-600 hover:bg-slate-50"
+      >
+        More choices
+        <ChevronDown size={14} className={`transition-transform ${open ? "rotate-180" : ""}`} />
+      </button>
+      {open && <div className="space-y-4 border-t border-slate-200 p-3">{children}</div>}
+    </div>
+  );
+}
+
 export function ToggleRow({ label, checked, onChange, hint }: { label: string; checked: boolean; onChange: (v: boolean) => void; hint?: string }) {
   return (
     <label className="flex cursor-pointer items-center justify-between gap-3">
