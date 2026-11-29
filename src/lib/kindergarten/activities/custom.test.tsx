@@ -61,6 +61,20 @@ describe("custom activity print", () => {
     expect(html).toMatch(/<span class="inline-flex flex-wrap gap-1\.5">/);
   });
 
+  it("custom print markup is unchanged", () => {
+    const every: CustomBlock[] = [
+      pic,
+      { kind: "TEXT", text: "Hello", size: "M" },
+      { kind: "TRACE", text: "abc" },
+      { kind: "BOX", count: 2, answer: "b" },
+      { kind: "LINES", ruling: "FOUR_LINE", count: 1 },
+      { kind: "TICK" },
+      { kind: "CHOICES", options: ["cat", "dog"], style: "CIRCLE", correctIndex: 0 },
+      { kind: "IMAGE_ANSWER", imageUrl: "/api/uploads/x.png", answerSpace: "LINES", heightMm: 40 },
+    ];
+    expect(render(cfg([every, [pic, box]], 2))).toMatchSnapshot();
+  });
+
   it("is registered", () => {
     expect(getKindergartenActivity("KDG_CUSTOM")?.label).toBe("Custom activity");
   });
