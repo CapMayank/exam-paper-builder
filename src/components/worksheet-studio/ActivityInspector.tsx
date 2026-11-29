@@ -34,7 +34,8 @@ export function ActivityInspector({
 }) {
   if (!activity || !draft) return null;
 
-  const Editor = activity.plugin.renderEditor;
+  // activities edited on the page have a short panel; the rest keep their full editor
+  const Editor = activity.plugin.renderPanel ?? activity.plugin.renderEditor;
 
   return (
     <div className="flex max-h-[55vh] flex-col rounded-t-3xl border border-slate-200 bg-white shadow-[0_-8px_30px_rgba(15,23,42,0.15)] xl:max-h-[calc(100vh-7rem)] xl:rounded-2xl xl:shadow-sm">

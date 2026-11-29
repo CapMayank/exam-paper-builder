@@ -1,5 +1,7 @@
 "use client";
 
+import { EditOnPageContext } from "@/lib/kindergarten/edit-on-page";
+import { editOnPageValue } from "./editOnPageValue";
 import { GripVertical, Sparkles } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { fitsHalfWidth } from "@/lib/kindergarten/pairing";
@@ -33,6 +35,7 @@ export function WorksheetCanvas({
   onSelect,
   onMoveTo,
   draftFor,
+  onEdit,
   emptyState,
   addButton,
   onArrange,
@@ -42,6 +45,8 @@ export function WorksheetCanvas({
   onSelect: (id: string) => void;
   onMoveTo: (a: Activity, index: number) => void;
   draftFor: (a: Activity) => Draft;
+  /** Saves a change made on the page to the selected activity (same path as the side panel). */
+  onEdit?: (a: Activity, patch: Partial<Draft>) => void;
   emptyState: ReactNode;
   /** Shown at the foot of the page, where the next activity would go. */
   addButton?: ReactNode;
@@ -107,6 +112,7 @@ export function WorksheetCanvas({
                 const draft = draftFor(a);
                 const Print = a.plugin.renderPrint;
                 const selected = a.item.id === selectedId;
+                const editable = selected && !!onEdit;
                 const showLineBefore =
                   dragFrom !== null &&
                   slot === idx &&
@@ -144,12 +150,14 @@ export function WorksheetCanvas({
                     )}
                     <div
                       id={activityDomId(a.item.id)}
-                      role="button"
-                      tabIndex={0}
-                      aria-pressed={selected}
+                      // while selected its words and pictures are the controls, so the card stops being a button
+                      role={editable ? "group" : "button"}
+                      tabIndex={editable ? undefined : 0}
+                      aria-pressed={editable ? undefined : selected}
                       aria-label={`Activity ${idx + 1}: ${a.plugin.shortLabel}`}
                       onClick={() => onSelect(a.item.id)}
                       onKeyDown={(e) => {
+                        if (editable) return;
                         if (e.target !== e.currentTarget) return;
                         if (e.key === "Enter" || e.key === " ") {
                           e.preventDefault();
@@ -184,13 +192,17 @@ export function WorksheetCanvas({
                           Editing
                         </span>
                       )}
-                      <Print
-                        config={draft.config}
-                        instructionText={draft.text}
-                        numberLabel={`${idx + 1}.`}
-                        marks={a.section.marksEach}
-                      />
+                      {editable ? (
+                        <EditOnPageContext.Provider value={editOnPageValue(draft, a.plugin, (p) => onEdit(a, p))}>
+                          <Print config={draft.config} instructionText={draft.text} numberLabel={`${idx + 1}.`} marks={a.section.marksEach} />
+                        </EditOnPageContext.Provider>
+                      ) : (
+                        <Print config={draft.config} instructionText={draft.text} numberLabel={`${idx + 1}.`} marks={a.section.marksEach} />
+                      )}
                     </div>
+                    {editable && a.plugin.renderPanel && (
+                      <p className="no-print mt-1 mb-2 text-center text-xs font-semibold text-indigo-600">Click any word or picture to change it</p>
+                    )}
                     {showLineAfter && (
                       <div
                         className="mt-1 h-1 rounded-full bg-indigo-500"
