@@ -18,4 +18,11 @@ describe("custom activity panel", () => {
     const html = render(addPiece(startWithShape("PICTURE_BOX"), "TICK"));
     expect(html).toMatch(/aria-pressed="true"[^>]*>(?:(?!<\/button>).)*Your own shape/);
   });
+
+  it("offers 1 to 4 in a row", () => {
+    const html = render({ ...startWithShape("QUESTION_LINE"), perRow: 1 });
+    const row = html.slice(html.indexOf("How many in a row"), html.indexOf(">Size<"));
+    expect([...row.matchAll(/<\/span>(\d)<\/button>/g)].map((m) => m[1])).toEqual(["1", "2", "3", "4"]);
+    expect(row).toMatch(/aria-pressed="true"(?:(?!<\/button>).)*>1<\/button>/);
+  });
 });

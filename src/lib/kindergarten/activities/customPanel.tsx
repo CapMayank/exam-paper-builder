@@ -40,7 +40,7 @@ export function CustomPanel({ config: raw, onChange }: KindergartenEditorProps<C
       <PictureChoice
         label="How many in a row"
         value={config.perRow}
-        options={[2, 3, 4].map((n) => ({
+        options={[1, 2, 3, 4].map((n) => ({
           value: n,
           label: String(n),
           preview: (
