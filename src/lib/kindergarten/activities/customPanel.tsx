@@ -2,7 +2,7 @@
 
 /** Side panel of the custom activity in the worksheet studio: everything else is changed on the page. */
 import { normalizeCustomConfig, type BlockSize, type CustomActivityConfig } from "../customActivity";
-import { applyShape, SHAPES, setBlockSize, shapeOf, type ShapeId } from "../customShapes";
+import { applyShape, SHAPE_GROUPS, SHAPES, setBlockSize, shapeOf, type ShapeId } from "../customShapes";
 import { PictureChoice } from "../editor-kit";
 import type { KindergartenEditorProps } from "../types";
 import { Art } from "./_shared";
@@ -20,6 +20,17 @@ const PREVIEW: Record<ShapeId, React.ReactNode> = {
   TRACE: <span className="text-sm font-black tracking-widest text-slate-400">abc</span>,
   OWN_PICTURE: <span className="flex flex-col items-center gap-0.5"><span className="h-4 w-7 rounded-sm bg-slate-300" />{line}</span>,
   QUESTION_LINE: <span className="flex flex-col items-start gap-0.5"><span className="text-[10px] font-black">Q?</span>{line}</span>,
+  NUMBER_BOXES: <span className="flex items-center gap-1"><span className="text-sm font-black">2</span>{box}{box}</span>,
+  BEFORE_AFTER: <span className="flex items-center gap-1">{box}<span className="text-sm font-black">5</span>{box}</span>,
+  COUNT_WRITE: <span className="flex items-center gap-0.5"><Art id="apple" size={12} /><Art id="apple" size={12} /><Art id="apple" size={12} />{box}</span>,
+  PICTURE_SUM: <span className="flex items-center gap-0.5 text-[10px] font-black"><Art id="apple" size={11} /><Art id="apple" size={11} />+<Art id="apple" size={11} />={box}</span>,
+  NUMBER_DRAW: <span className="flex items-center gap-1"><span className="text-sm font-black">3</span><span className="inline-block h-6 w-8 rounded-sm border-2 border-dashed border-slate-500" /></span>,
+  PICTURE_CIRCLE_WORD: <span className="flex items-center gap-1 text-[10px] font-black"><Art id="cat" size={16} /><span className="rounded-full px-0.5 ring-1 ring-slate-700">cat</span>cot</span>,
+  TRACE_WRITE: <span className="flex flex-col items-start gap-0.5"><span className="text-xs font-black tracking-widest text-slate-400">abc</span>{line}</span>,
+  LETTER_WORDS: <span className="flex items-end gap-1"><span className="text-sm font-black">M</span>{line}</span>,
+  WORD_DRAW: <span className="flex items-center gap-1"><span className="text-[10px] font-black">ball</span><span className="inline-block h-6 w-8 rounded-sm border-2 border-dashed border-slate-500" /></span>,
+  YES_NO: <span className="flex items-center gap-1 text-[9px] font-black"><Art id="elephant" size={16} />☐Y ☐N</span>,
+  ODD_ONE_OUT: <span className="flex items-center gap-0.5"><Art id="apple" size={12} /><Art id="mango" size={12} /><Art id="car" size={12} /></span>,
 };
 
 export function CustomPanel({ config: raw, onChange }: KindergartenEditorProps<CustomActivityConfig>) {
@@ -28,15 +39,27 @@ export function CustomPanel({ config: raw, onChange }: KindergartenEditorProps<C
   const size = (config.cells.flatMap((c) => c.blocks).find((b) => b.kind === "PICTURE" || b.kind === "TEXT") as { size?: BlockSize } | undefined)?.size ?? "M";
   return (
     <div className="space-y-5">
-      <PictureChoice<ShapeId | "OWN">
-        label="Item looks like"
-        value={shape ?? "OWN"}
-        options={[
-          ...SHAPES.map((s) => ({ value: s.id, label: s.label, preview: PREVIEW[s.id] })),
-          ...(shape ? [] : [{ value: "OWN" as const, label: "Your own shape", preview: <span className="text-lg">✎</span> }]),
-        ]}
-        onChange={(id) => id !== "OWN" && onChange(applyShape(config, id))}
-      />
+      <div className="space-y-3">
+        <span className="block text-sm font-bold text-slate-800">Item looks like</span>
+        {/* grouped, so 19 tiles stay easy to scan */}
+        {SHAPE_GROUPS.map((g) => (
+          <PictureChoice<ShapeId | "OWN">
+            key={g}
+            label={g}
+            value={shape ?? "OWN"}
+            options={SHAPES.filter((s) => s.group === g).map((s) => ({ value: s.id, label: s.label, preview: PREVIEW[s.id] }))}
+            onChange={(id) => id !== "OWN" && onChange(applyShape(config, id))}
+          />
+        ))}
+        {!shape && (
+          <PictureChoice<"OWN">
+            label=""
+            value="OWN"
+            options={[{ value: "OWN", label: "Your own shape", preview: <span className="text-lg">✎</span> }]}
+            onChange={() => {}}
+          />
+        )}
+      </div>
       <PictureChoice
         label="How many in a row"
         value={config.perRow}

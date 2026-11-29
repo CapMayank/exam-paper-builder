@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { addPiece, startWithShape } from "../customShapes";
+import { addPiece, SHAPES, startWithShape } from "../customShapes";
 import type { CustomActivityConfig } from "../customActivity";
 import { CustomPanel } from "./customPanel";
 
@@ -25,4 +25,21 @@ describe("custom activity panel", () => {
     expect([...row.matchAll(/<\/span>(\d)<\/button>/g)].map((m) => m[1])).toEqual(["1", "2", "3", "4"]);
     expect(row).toMatch(/aria-pressed="true"(?:(?!<\/button>).)*>1<\/button>/);
   });
+
+  it("shows shapes in three groups", () => {
+    const html = render(startWithShape("PICTURE_BOX"));
+    const at = (t: string) => html.indexOf(t);
+    expect(at("Item looks like")).toBeGreaterThan(-1);
+    expect(at("Item looks like")).toBeLessThan(at("Letters &amp; words"));
+    expect(at("Letters &amp; words")).toBeLessThan(at(">Numbers<"));
+    expect(at(">Numbers<")).toBeLessThan(at(">Pictures<"));
+    for (const s of SHAPES) expect(html, s.label).toContain(s.label.replace("&", "&amp;"));
+  });
+
+  it("your own shape appears once after the groups", () => {
+    const html = render(addPiece(startWithShape("PICTURE_BOX"), "TICK"));
+    expect(html.match(/Your own shape/g)).toHaveLength(1);
+    expect(html.indexOf("Your own shape")).toBeGreaterThan(html.indexOf(">Pictures<"));
+  });
 });
+
