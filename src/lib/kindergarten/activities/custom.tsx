@@ -16,7 +16,8 @@ import {
   type CustomActivityConfig,
   type CustomBlock,
 } from "../customActivity";
-import type { KindergartenActivityPlugin, KindergartenEditorProps, KindergartenPrintProps } from "../types";
+import type { KindergartenActivityPlugin, KindergartenPrintProps } from "../types";
+import { CustomActivityEditor } from "./customEditor";
 import { ActivityFrame, Art } from "./_shared";
 
 const PX: Record<BlockSize, number> = { S: 32, M: 46, L: 64 };
@@ -116,11 +117,6 @@ function CustomActivityPrint({ config, instructionText, numberLabel, marks }: Ki
   );
 }
 
-// replaced by the real editor in customEditor.tsx
-function PendingEditor(_props: KindergartenEditorProps<CustomActivityConfig>) {
-  return null;
-}
-
 export const customActivityPlugin: KindergartenActivityPlugin<CustomActivityConfig> = {
   type: "KDG_CUSTOM",
   label: "Custom activity",
@@ -130,7 +126,7 @@ export const customActivityPlugin: KindergartenActivityPlugin<CustomActivityConf
   iconName: "Plus",
   defaultConfig: () => customDefaultConfig(),
   validateConfig: validateCustomConfig,
-  renderEditor: PendingEditor,
+  renderEditor: CustomActivityEditor,
   renderPrint: CustomActivityPrint,
   getSummary: (config) => customSummary(normalizeCustomConfig(config)),
   halfWidth: (config) => isCustomHalfWidth(normalizeCustomConfig(config)),

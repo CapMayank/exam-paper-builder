@@ -1,0 +1,26 @@
+import { describe, expect, it } from "vitest";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { BLOCK_KINDS, BLOCK_LABEL, newBlock, type CustomActivityConfig } from "../customActivity";
+import { CustomActivityEditor } from "./customEditor";
+
+const render = (config: CustomActivityConfig) =>
+  renderToStaticMarkup(<CustomActivityEditor config={config} onChange={() => {}} instructionText={config.instruction} onInstructionChange={() => {}} />);
+
+describe("custom activity editor", () => {
+  it("shows a block row for every block kind", () => {
+    const html = render({ instruction: "x", perRow: 1, cells: BLOCK_KINDS.map((k) => ({ blocks: [newBlock(k)] })) });
+    for (const k of BLOCK_KINDS) expect(html, k).toContain(`data-block="${k}"`);
+    for (const label of ["Picture", "Text", "Trace", "Answer box", "Writing lines", "Tick box", "Choices", "Own picture"]) expect(html).toContain(label);
+    expect(Object.values(BLOCK_LABEL)).toHaveLength(8);
+  });
+
+  it('offers "Add another like this"', () => {
+    expect(render({ instruction: "x", perRow: 3, cells: [{ blocks: [newBlock("PICTURE")] }] })).toContain("Add another like this");
+  });
+
+  it("shows the size error", () => {
+    const html = render({ instruction: "x", perRow: 1, cells: [{ blocks: [{ kind: "TEXT", text: "a".repeat(20001), size: "M" }] }] });
+    expect(html).toContain("too large");
+  });
+});
