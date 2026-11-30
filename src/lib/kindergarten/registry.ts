@@ -24,6 +24,7 @@ import { hindiJoinLettersPlugin, joinLettersPlugin } from "./activities/joinLett
 import { hindiSentenceBlankPlugin, sentenceBlankPlugin, shapeSentencePlugin } from "./activities/sentenceBlank";
 import { arrangeOrderPlugin, hindiUnjumblePlugin, numberOrderPlugin } from "./activities/arrangeOrder";
 import { countMatchPlugin } from "./activities/countMatch";
+import { circleNumberPlugin } from "./activities/circleNumber";
 import { numberNeighboursPlugin } from "./activities/numberNeighbours";
 import { numberCompareSignPlugin } from "./activities/numberCompareSign";
 import { verticalSumPlugin } from "./activities/verticalSum";
@@ -81,6 +82,7 @@ const REGISTRY = new Map<string, AnyActivityPlugin>();
   drawForNumberPlugin,
   shapeSentencePlugin,
   countMatchPlugin,
+  circleNumberPlugin,
   // Hindi
   hindiBarakhadiPlugin,
   hindiTextMatchPlugin,

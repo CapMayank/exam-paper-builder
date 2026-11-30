@@ -421,6 +421,11 @@ function formatFor(type: string, language: string): TypeFormat {
         rows: [{ clipartId: "<picture id>", count: "<1-10>" }, { clipartId: "<picture id>", count: "<1-10>" }, { clipartId: "<picture id>", count: "<1-10>" }],
         useWords: "<true to show number names instead of digits>",
       });
+    case "KDG_CIRCLE_NUMBER":
+      return activityFormat(type, "rows of 3-6 numbers; the child circles the smallest or the largest in each row (\"ask\" per row is used only when mode is MIXED).", {
+        mode: "<SMALLEST | LARGEST | MIXED>",
+        rows: [{ numbers: [12, 5, 30], ask: "<SMALLEST | LARGEST, only for MIXED>" }],
+      });
     case "KDG_DRAW_FOR_NUMBER":
       return activityFormat(type, "numbers with an empty box where the child draws that many lines or objects.", {
         numbers: [3],
