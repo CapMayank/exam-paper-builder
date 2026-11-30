@@ -5,6 +5,8 @@ import { Search, Sparkles, Upload, X } from "lucide-react";
 import { searchClipart } from "../clipartLibrary";
 import type { ClipartItem } from "../types";
 import { imageUrl, uploadImage } from "@/lib/client";
+import { PictureArt } from "../activities/_shared";
+import { readRecentUploads, rememberUpload } from "../recentUploads";
 
 interface ClipartPickerModalProps {
   isOpen: boolean;
@@ -27,6 +29,7 @@ export function ClipartPickerModal({
   if (!isOpen) return null;
 
   const results = searchClipart(query, category);
+  const recent = readRecentUploads();
 
   async function handleFileUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -35,7 +38,9 @@ export function ClipartPickerModal({
       setUploading(true);
       setUploadError(null);
       const fileName = await uploadImage(file);
-      onSelect({ customUrl: imageUrl(fileName), name: file.name.replace(/\.[^/.]+$/, "") });
+      const upload = { url: imageUrl(fileName), name: file.name.replace(/\.[^/.]+$/, "") };
+      rememberUpload(upload);
+      onSelect({ customUrl: upload.url, name: upload.name });
       onClose();
     } catch (err: unknown) {
       setUploadError(err instanceof Error ? err.message : "Failed to upload image");
@@ -112,6 +117,27 @@ export function ClipartPickerModal({
 
         {/* Clipart Grid */}
         <div className="p-4 overflow-y-auto flex-1 bg-slate-50/30">
+          {recent.length > 0 && (
+            <div className="mb-4">
+              <p className="text-xs font-semibold text-slate-500 mb-2">Your recent uploads</p>
+              <div className="flex flex-wrap gap-2">
+                {recent.map((u) => (
+                  <button
+                    key={u.url}
+                    type="button"
+                    title={u.name}
+                    onClick={() => {
+                      onSelect({ customUrl: u.url, name: u.name });
+                      onClose();
+                    }}
+                    className="p-1.5 bg-white border border-slate-200 rounded-xl hover:border-indigo-500 hover:shadow-md transition-all"
+                  >
+                    <PictureArt id={u.url} size={48} />
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
           {results.length === 0 ? (
             <div className="text-center py-12">
               <p className="text-sm font-medium text-slate-500">No clipart found matching &quot;{query}&quot;</p>
