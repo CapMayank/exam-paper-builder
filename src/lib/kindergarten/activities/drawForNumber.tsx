@@ -1,12 +1,19 @@
 "use client";
 
 /** Draw lines (or objects) according to the given number: the child fills the empty box. */
-import { EditorShell, Field, InstructionField, TextListField } from "../editor-kit";
+import { EditorShell, Field, InstructionField, PictureChip, RowList } from "../editor-kit";
 import type { KindergartenActivityPlugin, KindergartenEditorProps, KindergartenPrintProps } from "../types";
-import { ActivityFrame, PreviewBox } from "./_shared";
+import { ActivityFrame, Art, PreviewBox } from "./_shared";
+
+export interface DrawPrompt {
+  text: string;
+  clipartId?: string;
+}
 
 export interface DrawForNumberConfig {
   numbers: number[];
+  /** Free-text prompts (a number or a shape name) with an optional picture hint. When present they replace `numbers`. */
+  prompts?: DrawPrompt[];
   /** What the child draws, used in the instruction. */
   thing: string;
   instruction: string;
@@ -18,11 +25,22 @@ export const drawForNumberDefaultConfig = (): DrawForNumberConfig => ({
   instruction: "Draw lines according to the given number:",
 });
 
-/** Keeps whole numbers 0-10 only; anything else typed is dropped. */
-const parseNumbers = (values: string[]) =>
-  values.map((v) => (/^\d+$/.test(v.trim()) ? Number(v) : NaN)).filter((n) => n >= 0 && n <= 10);
+export const isNumberPrompt = (text: string) => /^\d+$/.test(text);
+
+/** The prompts to print: `prompts` when set, otherwise the saved numbers. */
+export const promptsOf = (c: DrawForNumberConfig): DrawPrompt[] => c.prompts ?? c.numbers.map((n) => ({ text: String(n) }));
+
+const allNumbers = (c: DrawForNumberConfig) => promptsOf(c).every((p) => isNumberPrompt(p.text));
 
 const autoInstruction = (thing: string) => `Draw ${thing.trim() || "lines"} according to the given number:`;
+const SHAPES_INSTRUCTION = "Draw the given shapes:";
+
+/** The automatic instruction for these prompts. */
+export const autoInstructionFor = (c: DrawForNumberConfig) => (allNumbers(c) ? autoInstruction(c.thing) : SHAPES_INSTRUCTION);
+
+/** The instruction after the prompts or thing change: replaced only while it is still the old automatic text. */
+export const instructionForPrompts = (current: string, before: DrawForNumberConfig, after: DrawForNumberConfig) =>
+  !current.trim() || current === autoInstructionFor(before) ? autoInstructionFor(after) : current;
 
 /** The instruction after the thing changes: it follows only while it is still the automatic text. */
 export const instructionForThing = (current: string, oldThing: string, thing: string) =>
@@ -32,7 +50,8 @@ const isLines = (thing: string) => /^(lines?|sticks?|strokes?)$/i.test(thing.tri
 
 /** One box size for every number: room for the biggest number of lines (or bigger drawn objects). */
 export function drawBoxSize(config: DrawForNumberConfig): { width: number; height: number } {
-  const most = Math.max(1, ...config.numbers);
+  if (!allNumbers(config)) return { width: 220, height: 80 };
+  const most = Math.max(1, ...promptsOf(config).map((p) => Number(p.text)));
   const lines = isLines(config.thing);
   return { width: Math.max(220, most * (lines ? 24 : 40) + 24), height: lines ? 44 : 56 };
 }
@@ -41,26 +60,31 @@ export function DrawForNumberBody({ config, showKey }: { config: DrawForNumberCo
   const box = drawBoxSize(config);
   return (
     <div className="space-y-3">
-      {config.numbers.map((n, i) => (
-        <div key={i} className="flex items-center gap-3 text-lg font-bold text-slate-900">
-          <span className="w-8 text-right">{n}</span>
-          <span>=</span>
-          <span style={{ width: box.width, height: box.height }} className="flex max-w-full items-center gap-2 rounded-sm border-2 border-slate-800 px-3 text-xl font-bold text-emerald-700">
-            {showKey && Array.from({ length: n }, (_, k) => <span key={k}>|</span>)}
-          </span>
-        </div>
-      ))}
+      {promptsOf(config).map((p, i) => {
+        const isNum = isNumberPrompt(p.text);
+        return (
+          <div key={i} className="flex items-center gap-3 text-lg font-bold text-slate-900">
+            {isNum ? <span className="w-8 text-right">{p.text}</span> : <span>{p.text}</span>}
+            {p.clipartId && <Art id={p.clipartId} size={36} />}
+            <span>=</span>
+            <span style={{ width: box.width, height: box.height }} className="flex max-w-full items-center gap-2 rounded-sm border-2 border-slate-800 px-3 text-xl font-bold text-emerald-700">
+              {showKey && isNum && Array.from({ length: Number(p.text) }, (_, k) => <span key={k}>|</span>)}
+            </span>
+          </div>
+        );
+      })}
     </div>
   );
 }
 
 function DrawForNumberEditor({ config, onChange, instructionText, onInstructionChange }: KindergartenEditorProps<DrawForNumberConfig>) {
-  const setThing = (thing: string) => {
-    // the teacher's own wording is kept; only the automatic sentence follows the thing
-    const instruction = instructionForThing(instructionText || config.instruction, config.thing, thing);
-    onChange({ ...config, thing, instruction });
+  const apply = (next: DrawForNumberConfig) => {
+    // the teacher's own wording is kept; only the automatic sentence follows the prompts and the thing
+    const instruction = instructionForPrompts(instructionText || config.instruction, config, next);
+    onChange({ ...next, instruction });
     onInstructionChange(instruction);
   };
+  const setThing = (thing: string) => apply({ ...config, thing });
   return (
     <div className="space-y-4">
       <EditorShell
@@ -68,12 +92,25 @@ function DrawForNumberEditor({ config, onChange, instructionText, onInstructionC
         basic={
           <>
             <InstructionField value={instructionText} onChange={onInstructionChange} defaultValue={config.instruction} />
-            <TextListField
-              label="Numbers (0 to 10)"
-              values={config.numbers.map(String)}
-              onChange={(v) => onChange({ ...config, numbers: parseNumbers(v) })}
-              placeholder="Type a number and press Enter"
-              hint="Type 2 5 4 to add three numbers"
+            <RowList<DrawPrompt>
+              label="Draw in the box (number or shape)"
+              rows={promptsOf(config)}
+              onChange={(prompts) => apply({ ...config, prompts })}
+              makeRow={() => ({ text: "" })}
+              max={10}
+              addLabel="Add"
+              renderRow={(row, update) => (
+                <div className="flex items-center gap-1.5">
+                  <input
+                    aria-label="Number or shape"
+                    value={row.text}
+                    onChange={(e) => update({ ...row, text: e.target.value })}
+                    placeholder="e.g. 3 or circle"
+                    className="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-sm font-semibold"
+                  />
+                  <PictureChip clipartId={row.clipartId} onPick={(clipartId) => update({ ...row, clipartId })} label="Picture hint" />
+                </div>
+              )}
             />
             <Field label="What to draw" hint="e.g. lines, circles, stars">
               <input
@@ -109,13 +146,16 @@ export const drawForNumberPlugin: KindergartenActivityPlugin<DrawForNumberConfig
   description: "The child draws that many lines or objects in the box beside each number.",
   iconName: "Pencil",
   defaultConfig: drawForNumberDefaultConfig,
-  validateConfig: (cfg) =>
-    cfg && Array.isArray((cfg as DrawForNumberConfig).numbers) && (cfg as DrawForNumberConfig).numbers.length > 0
-      ? { valid: true }
-      : { valid: false, error: "Add at least one number" },
+  validateConfig: (cfg) => {
+    const c = cfg as DrawForNumberConfig;
+    const list = c && (Array.isArray(c.prompts) || Array.isArray(c.numbers)) ? promptsOf(c) : [];
+    if (list.length === 0) return { valid: false, error: "Add at least one number or shape" };
+    if (list.some((p) => !p.text.trim())) return { valid: false, error: "Fill in every box (a number or a shape name)" };
+    return { valid: true };
+  },
   renderEditor: DrawForNumberEditor,
   renderPrint: DrawForNumberPrint,
   // half a page is about 300px of room for the box beside its number
   halfWidth: (config) => drawBoxSize(config).width <= 260,
-  getSummary: (config) => config.numbers.join(", "),
+  getSummary: (config) => promptsOf(config).map((p) => p.text).join(", "),
 };

@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { drawBoxSize, drawForNumberDefaultConfig, drawForNumberPlugin, instructionForThing } from "./drawForNumber";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { DrawForNumberBody, autoInstructionFor, drawBoxSize, drawForNumberDefaultConfig, drawForNumberPlugin, instructionForPrompts, instructionForThing, isNumberPrompt, promptsOf } from "./drawForNumber";
 
 describe("draw for the number", () => {
   it("gives drawn objects more room than lines", () => {
@@ -23,5 +25,49 @@ describe("draw for the number", () => {
     expect(instructionForThing("Draw lines according to the given number:", "lines", "stars")).toBe("Draw stars according to the given number:");
     expect(instructionForThing("Draw st according to the given number:", "st", "sta")).toBe("Draw sta according to the given number:");
     expect(instructionForThing("Show the number with lines", "lines", "stars")).toBe("Show the number with lines");
+  });
+});
+
+describe("draw what is named", () => {
+  const body = (config: object) => renderToStaticMarkup(createElement(DrawForNumberBody, { config: config as never }));
+
+  it("maps saved numbers to prompts", () => {
+    expect(promptsOf({ ...drawForNumberDefaultConfig(), numbers: [2, 5] })).toEqual([{ text: "2" }, { text: "5" }]);
+    expect(isNumberPrompt("12")).toBe(true);
+    expect(isNumberPrompt("circle")).toBe(false);
+  });
+
+  it("renders a word prompt with its box", () => {
+    const html = body({ ...drawForNumberDefaultConfig(), prompts: [{ text: "circle" }] });
+    expect(html).toContain(">circle<");
+    expect(html).toContain("border-2");
+  });
+
+  it("renders the picture hint", () => {
+    expect(body({ ...drawForNumberDefaultConfig(), prompts: [{ text: "circle", clipartId: "/api/uploads/x.png" }] })).toContain("/api/uploads/x.png");
+  });
+
+  it("renders a legacy config as numbers, unchanged", () => {
+    const legacy = { numbers: [2, 5], thing: "lines", instruction: "x" };
+    expect(body(legacy)).toBe(body({ ...legacy, prompts: [{ text: "2" }, { text: "5" }] }));
+    expect(body(legacy)).not.toContain("<img");
+  });
+
+  it("switches the instruction when a word prompt is added", () => {
+    const before = drawForNumberDefaultConfig();
+    const after = { ...before, prompts: [...promptsOf(before), { text: "circle" }] };
+    expect(autoInstructionFor(after)).toBe("Draw the given shapes:");
+    expect(instructionForPrompts(before.instruction, before, after)).toBe("Draw the given shapes:");
+    expect(instructionForPrompts("My words", before, after)).toBe("My words");
+    expect(instructionForPrompts("Draw the given shapes:", after, before)).toBe(before.instruction);
+  });
+
+  it("uses a fixed box for word prompts", () => {
+    expect(drawBoxSize({ ...drawForNumberDefaultConfig(), prompts: [{ text: "3" }, { text: "star" }] })).toEqual({ width: 220, height: 80 });
+  });
+
+  it("validates prompts", () => {
+    expect(drawForNumberPlugin.validateConfig({ ...drawForNumberDefaultConfig(), prompts: [{ text: " " }] }).valid).toBe(false);
+    expect(drawForNumberPlugin.validateConfig({ ...drawForNumberDefaultConfig(), prompts: [{ text: "star" }] }).valid).toBe(true);
   });
 });
