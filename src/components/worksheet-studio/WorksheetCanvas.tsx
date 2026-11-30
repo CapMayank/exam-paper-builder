@@ -4,6 +4,7 @@ import { EditOnPageContext } from "@/lib/kindergarten/edit-on-page";
 import { editOnPageValue } from "./editOnPageValue";
 import { GripVertical, Sparkles } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { activityMinScale } from "@/lib/kindergarten/minScale";
 import { fitsHalfWidth } from "@/lib/kindergarten/pairing";
 import { PACK_SAFETY, packWorksheet, rowsFor, type PackItem } from "@/lib/kindergarten/worksheetPack";
 import { pageFill, type FillLevel } from "./pageFill";
@@ -58,31 +59,10 @@ export function WorksheetCanvas({
 }) {
   const totalMarks = activities.reduce((n, a) => n + a.section.marksEach, 0);
   const measureRef = useRef<HTMLDivElement>(null);
-  const [fill, setFill] = useState<{
-    pages: number;
-    level: FillLevel;
-    scale: number;
-  }>({ pages: 0, level: "fits", scale: 1 });
+  const [measureWidth, setMeasureWidth] = useState(0);
   const [heights, setHeights] = useState<Record<string, number>>({});
   const [dragFrom, setDragFrom] = useState<number | null>(null);
   const [slot, setSlot] = useState<number | null>(null);
-
-  // A hidden copy of the page is laid out at the real print width (182 mm), so it wraps like
-  // paper does; its height says how full the 2 pages are. Re-measured whenever it changes size.
-  useEffect(() => {
-    const el = measureRef.current;
-    if (!el) return;
-    const ro = new ResizeObserver(() => {
-      setFill(pageFill(el.scrollHeight, el.clientWidth));
-      // each activity's height at print width, for the two-column split and Arrange to fit
-      const next: Record<string, number> = {};
-      el.querySelectorAll<HTMLElement>("[data-ws-item]").forEach((n) => (next[n.dataset.wsItem!] = n.getBoundingClientRect().height));
-      setHeights((h) => (JSON.stringify(h) === JSON.stringify(next) ? h : next));
-    });
-    ro.observe(el);
-    el.querySelectorAll("[data-ws-item]").forEach((n) => ro.observe(n));
-    return () => ro.disconnect();
-  }, [activities.length]);
 
   // the rows print makes: runs of small activities as two columns that end about level
   const items: PackItem[] = activities.map((a) => ({ id: a.item.id, half: fitsHalfWidth(a.plugin, draftFor(a).config), height: heights[a.item.id] ?? 1 }));
@@ -96,6 +76,40 @@ export function WorksheetCanvas({
       : list.map((i) => i.id);
     return { rows: rowsFor(list, 0), packed: order };
   }, [itemsKey]);
+  const rowsKey = JSON.stringify(rows);
+
+  // A hidden copy of the page is laid out at the real print width (182 mm), so it wraps like
+  // paper does; its per-activity heights say how full the 2 pages are. Re-measured whenever layout or size changes.
+  useEffect(() => {
+    const el = measureRef.current;
+    if (!el) return;
+    const measure = () => {
+      const w = el.clientWidth;
+      const next: Record<string, number> = {};
+      el.querySelectorAll<HTMLElement>("[data-ws-item]").forEach((n) => (next[n.dataset.wsItem!] = n.getBoundingClientRect().height));
+      setMeasureWidth((prev) => (prev === w ? prev : w));
+      setHeights((h) => (JSON.stringify(h) === JSON.stringify(next) ? h : next));
+    };
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    el.querySelectorAll("[data-ws-item]").forEach((n) => ro.observe(n));
+    return () => ro.disconnect();
+  }, [rowsKey]);
+
+  const fillItemsKey = JSON.stringify(
+    activities.map((a) => {
+      const config = draftFor(a).config;
+      return {
+        heightPx: heights[a.item.id] ?? 0,
+        min: activityMinScale(a.plugin.type, config),
+        half: fitsHalfWidth(a.plugin, config),
+      };
+    }),
+  );
+  const fill = useMemo(
+    () => pageFill(JSON.parse(fillItemsKey), HEADER_MM * PX_PER_MM, measureWidth),
+    [fillItemsKey, measureWidth],
+  );
 
   if (activities.length === 0) return <>{emptyState}</>;
 
@@ -277,7 +291,6 @@ export function WorksheetCanvas({
         <PageFillMeter
           pages={fill.pages}
           level={fill.level}
-          scale={fill.scale}
         />
         {onArrange && canArrange && (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-2">
@@ -295,29 +308,24 @@ export function WorksheetCanvas({
   );
 }
 
-function PageFillMeter({
+export function PageFillMeter({
   pages,
   level,
-  scale,
 }: {
   pages: number;
   level: FillLevel;
-  scale: number;
 }) {
   if (pages <= 0) return null;
-  const warn = level === "tiny" || level === "overflow";
   const pct = Math.min(100, (pages / 2) * 100);
-  // an upper bound: print moves whole activities to the next page, which wastes some room, so it often goes smaller
-  const size = `${Math.round(scale * 100)}%`;
   const message =
     level === "fits"
       ? `About ${pages.toFixed(1)} of 2 pages (front & back) – prints at full size`
       : level === "overflow"
         ? `Needs about ${pages.toFixed(1)} pages – too much for one sheet even at the smallest size`
-        : `Needs about ${pages.toFixed(1)} pages – prints at ${size} size or smaller to fit one sheet`;
+        : `Needs about ${pages.toFixed(1)} pages – activities shrink to fit one sheet; the header stays full size`;
   return (
     <div
-      className={`rounded-xl border px-3 py-2 ${level === "overflow" ? "border-red-300 bg-red-50" : warn ? "border-amber-300 bg-amber-50" : "border-slate-200 bg-white"}`}
+      className={`rounded-xl border px-3 py-2 ${level === "overflow" ? "border-red-300 bg-red-50" : "border-slate-200 bg-white"}`}
     >
       <div className="mb-1.5 flex items-baseline justify-between gap-2 text-xs">
         <span className="font-semibold text-slate-700">Page space</span>
@@ -343,7 +351,7 @@ function PageFillMeter({
         aria-valuetext={message}
       >
         <div
-          className={`h-full rounded-full ${level === "overflow" ? "bg-red-500" : level === "tiny" ? "bg-amber-500" : level === "shrinks" ? "bg-amber-400" : "bg-emerald-500"}`}
+          className={`h-full rounded-full ${level === "overflow" ? "bg-red-500" : level === "shrinks" ? "bg-amber-400" : "bg-emerald-500"}`}
           style={{ width: `${pct}%` }}
         />
         <span
@@ -351,12 +359,6 @@ function PageFillMeter({
           aria-hidden
         />
       </div>
-      {level === "tiny" && (
-        <p className="mt-1.5 text-[11px] text-amber-900">
-          Letters and boxes get small for little hands. Removing an activity or
-          two keeps print big – Print preview shows the exact size.
-        </p>
-      )}
       {level === "overflow" && (
         <p className="mt-1.5 text-[11px] text-red-900">
           This would run onto a third page. Remove a few activities, or fewer
