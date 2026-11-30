@@ -75,6 +75,9 @@ export function CountMatchBody({ config: given, showKey }: { config: CountMatchC
   const config: CountMatchConfig = { ...given, rows: given.rows.map((r) => ({ ...r, count: clampCount(r.count) })) };
   const edit = useEditOnPage<CountMatchConfig>();
   const order = answerOrder(config);
+  // one picture box size for every row, wide enough for the biggest group, so the dots line up and nothing spills
+  const pictureSize = config.rows.some((r) => r.count > 6) ? 22 : 28;
+  const boxWidth = Math.max(...config.rows.map((r) => clusterColumns(r.count))) * (pictureSize + 4) + 12;
   const setRow = (i: number, next: CountMatchRow) => edit?.update({ ...config, rows: config.rows.map((r, k) => (k === i ? next : r)) });
   return (
     <div>
@@ -91,17 +94,18 @@ export function CountMatchBody({ config: given, showKey }: { config: CountMatchC
                   <RowNumber n={i + 1} />
                   <EditablePicture onPick={(p) => setRow(i, { ...r, clipartId: p.clipartId ?? p.customUrl ?? r.clipartId })}>
                     <div
-                      className="grid min-w-0 gap-1 rounded-lg border border-slate-200 bg-slate-50 p-1.5"
-                      style={{ gridTemplateColumns: `repeat(${clusterColumns(r.count)}, max-content)` }}
+                      data-count-box
+                      className="grid shrink-0 content-center justify-center gap-1 rounded-lg border border-slate-200 bg-slate-50 p-1.5"
+                      style={{ width: `${boxWidth}px`, gridTemplateColumns: `repeat(${clusterColumns(r.count)}, max-content)` }}
                     >
                       {Array.from({ length: r.count }, (_, k) => (
                         <span key={k} data-count-picture className="inline-flex">
-                          <Art id={r.clipartId} size={28} />
+                          <Art id={r.clipartId} size={pictureSize} />
                         </span>
                       ))}
                     </div>
                   </EditablePicture>
-                  <span className="ml-auto pl-3 pr-1"><Dot /></span>
+                  <span className="ml-3"><Dot /></span>
                 </div>
                 <div className="w-10 shrink-0 sm:w-14" />
                 <div className="flex min-w-0 flex-1 items-center justify-end gap-2">
@@ -116,7 +120,9 @@ export function CountMatchBody({ config: given, showKey }: { config: CountMatchC
                   >
                     <span
                       data-count-answer
-                      className="flex min-h-12 min-w-14 items-center justify-center rounded-lg border-2 border-slate-900 bg-slate-50 px-2 text-2xl font-black text-slate-950"
+                      className={`flex h-11 items-center justify-center rounded-lg border-2 border-slate-900 bg-slate-50 font-black text-slate-950 ${
+                        config.useWords ? "min-w-12 px-2 text-lg" : "w-12 text-2xl"
+                      }`}
                     >
                       {answerText(answerRow.count, config.useWords)}
                     </span>

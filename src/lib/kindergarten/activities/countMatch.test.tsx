@@ -88,3 +88,41 @@ describe("Match pictures with their count", () => {
     expect(countMatchPlugin.validateConfig({ ...cfg, rows: cfg.rows.map((r) => ({ ...r, count: 11 })) }).valid).toBe(false);
   });
 });
+
+describe("count & match layout", () => {
+  const boxWidths = (html: string) => [...html.matchAll(/data-count-box[^>]*style="width:(\d+)px/g)].map((m) => Number(m[1]));
+
+  it("gives every picture box the same width, wide enough for its largest group", () => {
+    const html = print({
+      ...countMatchDefaultConfig(),
+      rows: [
+        { clipartId: "apple", count: 1 },
+        { clipartId: "star", count: 10 },
+        { clipartId: "fish", count: 4 },
+      ],
+    });
+    const widths = boxWidths(html);
+    expect(widths).toHaveLength(3);
+    expect(new Set(widths).size).toBe(1);
+    // 10 pictures sit 4 to a row at the smaller size
+    expect(widths[0]).toBeGreaterThanOrEqual(4 * (22 + 4));
+  });
+
+  it("uses the larger pictures when no group is above 6", () => {
+    const widths = boxWidths(print(countMatchDefaultConfig()));
+    expect(widths[0]).toBeGreaterThanOrEqual(3 * (28 + 4));
+  });
+
+  it("never lets a picture box be squeezed", () => {
+    const html = print(countMatchDefaultConfig());
+    expect(html).toMatch(/data-count-box[^>]*class="[^"]*shrink-0/);
+    expect(html).not.toMatch(/data-count-box[^>]*class="[^"]*min-w-0/);
+  });
+
+  it("gives every number box the same size", () => {
+    const html = print(countMatchDefaultConfig());
+    const boxes = [...html.matchAll(/data-count-answer[^>]*class="([^"]*)"/g)].map((m) => m[1]);
+    expect(boxes.length).toBe(countMatchDefaultConfig().rows.length);
+    for (const c of boxes) expect(c).toMatch(/\bw-12\b.*\bh-11\b|\bh-11\b.*\bw-12\b/);
+  });
+});
