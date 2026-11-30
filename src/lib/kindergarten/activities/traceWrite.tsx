@@ -1,6 +1,6 @@
 "use client";
 
-import { ChoiceChips, EditorShell, InstructionField, MoreChoices, NumberStepper, PictureChoice, TextListField, ToggleRow, joinPrompt, splitPrompt } from "../editor-kit";
+import { ChoiceChips, EditorShell, Field, InstructionField, MoreChoices, NumberStepper, PictureChip, PictureChoice, PicturePicker, TextListField, ToggleRow, joinPrompt, splitPrompt } from "../editor-kit";
 import { AddItemTile, canRemove, EditableInstruction, EditableText, RemovableItem, useEditOnPage } from "../edit-on-page";
 
 import { PreviewBox } from "./_shared";
@@ -93,6 +93,7 @@ function TraceWriteEditor({ config, onChange, instructionText, onInstructionChan
               onChange={(v) => updateLine({ promptText: joinPrompt(v) })}
               placeholder="A B C or Apple Ball"
             />
+            <PicturePicker label="Picture beside the word (optional)" clipartId={line.clipartId} onChange={(clipartId) => updateLine({ clipartId })} />
             <NumberStepper label="Writing rows" value={line.repeatCount} min={1} max={6} onChange={(n) => updateLine({ repeatCount: n })} />
           </>
         }
@@ -170,6 +171,9 @@ function TraceWritePrint({
             ? (guide, i) => (
                 <RemovableItem onRemove={canRemove(lines.length) ? () => edit.update(removeTraceLine(config, i)) : undefined}>
                   <div>
+                    {!lines[i].clipartId && (
+                      <PictureChip label="Add a picture" onPick={(clipartId) => edit.update({ ...config, lines: lines.map((l, k) => (k === i ? { ...l, clipartId } : l)) })} />
+                    )}
                     <EditableText
                       value={lines[i].promptText}
                       label="Text to trace"
@@ -231,6 +235,20 @@ function TraceWritePanel({ config, onChange, instructionText, onInstructionChang
           onChange({ ...config, instruction: instruction(traceDotted, config.rulingType), lines: lines.map((l) => ({ ...l, traceDotted })) });
         }}
       />
+      {(config.lines?.length ?? 0) > 0 && (
+        <Field label="Pictures beside the words">
+          <div className="flex flex-wrap gap-2">
+            {lines.map((l, i) => (
+              <PictureChip
+                key={i}
+                clipartId={l.clipartId}
+                label={`Picture for line ${i + 1}`}
+                onPick={(clipartId) => onChange({ ...config, lines: lines.map((x, k) => (k === i ? { ...x, clipartId } : x)) })}
+              />
+            ))}
+          </div>
+        </Field>
+      )}
       <MoreChoices>
         <ChoiceChips<number>
           label="Letter size"
@@ -269,4 +287,24 @@ export const traceWritePlugin: KindergartenActivityPlugin<TraceWriteConfig> = {
     const more = (config.lines?.length ?? 0) > 1 ? ` (+${config.lines.length - 1} more)` : "";
     return `${kind}: ${text}${more}`;
   },
+};
+
+const copyWordLine = (promptText: string, clipartId: string) => ({ promptText, traceDotted: false, repeatCount: 2, clipartId });
+
+export const copyWordDefaultConfig = (): TraceWriteConfig => ({
+  rulingType: "FOUR_LINE",
+  fontSizePt: 24,
+  instruction: "Look at the word and copy it:",
+  lines: [copyWordLine("cat", "cat"), copyWordLine("sun", "sun"), copyWordLine("pen", "pencil")],
+});
+
+/** Copy the spelling: a picture and its word printed solid, with empty lines below to copy it on. */
+export const copyWordPlugin: KindergartenActivityPlugin<TraceWriteConfig> = {
+  ...traceWritePlugin,
+  type: "KDG_COPY_WORD",
+  label: "Copy the spelling",
+  shortLabel: "Copy the Word",
+  category: "english",
+  description: "A picture with its word printed beside it; the child copies the spelling on the lines below.",
+  defaultConfig: copyWordDefaultConfig,
 };

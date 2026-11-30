@@ -206,6 +206,12 @@ function formatFor(type: string, language: string): TypeFormat {
         fontSizePt: 24,
         lines: [{ promptText: "<letters or word to trace>", traceDotted: true, repeatCount: 2 }],
       });
+    case "KDG_COPY_WORD":
+      return activityFormat(type, "pictures with their words printed solid, for the child to copy on ruled lines.", {
+        rulingType: "<FOUR_LINE | TWO_LINE | SINGLE_LINE | BOXES>",
+        fontSizePt: 24,
+        lines: [{ promptText: "<the word to copy>", traceDotted: false, repeatCount: 2, clipartId: "<clipart id of the picture, optional>" }],
+      });
     case "KDG_NUMBER_GRID":
       return activityFormat(type, "a number grid with some numbers left blank for the child to write.", {
         startNumber: 1,

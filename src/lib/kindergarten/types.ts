@@ -77,6 +77,7 @@ export interface TraceWriteLineItem {
   promptText: string; // e.g. "A B C D" or "Apple" or "क ख ग घ"
   traceDotted: boolean; // whether to show dotted tracing font or leave guide empty
   repeatCount: number; // how many lines / boxes to provide for student to write
+  clipartId?: string; // optional picture printed beside the model word (clipart id or upload URL)
 }
 
 export interface TraceWriteConfig {

@@ -1,4 +1,4 @@
-import { traceWritePlugin } from "./activities/traceWrite";
+import { copyWordPlugin, traceWritePlugin } from "./activities/traceWrite";
 import { numberGridPlugin } from "./activities/numberGrid";
 import { pictureMatchPlugin } from "./activities/pictureMatch";
 import { countItemsPlugin } from "./activities/countItems";
@@ -69,6 +69,7 @@ const REGISTRY = new Map<string, AnyActivityPlugin>();
   sentenceBlankPlugin,
   answerLinesPlugin,
   wordSearchPlugin,
+  copyWordPlugin,
   // Maths
   numberNeighboursPlugin,
   numberCompareSignPlugin,

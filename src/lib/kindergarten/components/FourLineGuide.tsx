@@ -1,5 +1,6 @@
 import React from "react";
 import type { RulingType, TraceWriteLineItem } from "../types";
+import { Art } from "../activities/_shared";
 
 /*
  * Handwriting rulings for pre-primary sheets, drawn as SVG so the printed letters sit exactly on the lines.
@@ -302,7 +303,7 @@ export function TraceWriteLines({
   rulingType: RulingType;
   fontSizePt: number;
   lines: TraceWriteLineItem[];
-  /** Wraps each line (the studio makes it editable); left out, lines print as they are. */
+  /** Wraps each line (the studio makes it editable); left out, lines print as they are. A line's picture sits beside what this returns. */
   wrapLine?: (line: React.ReactElement<{ className?: string; children?: React.ReactNode }>, index: number) => React.ReactNode;
   /** Shown after the last line (the studio's "+ Add one more"). */
   after?: React.ReactNode;
@@ -322,7 +323,14 @@ export function TraceWriteLines({
           />
         );
         // keyed by content too, so an open text box stays with its line when a line above is removed
-        return wrapLine && lines.length ? <React.Fragment key={`${i}:${l.promptText}`}>{wrapLine(guide, i)}</React.Fragment> : guide;
+        const row = wrapLine && lines.length ? <React.Fragment key={`${i}:${l.promptText}`}>{wrapLine(guide, i)}</React.Fragment> : guide;
+        if (!l.clipartId) return row;
+        return (
+          <div key={`pic${i}:${l.promptText}`} data-line-picture className="flex items-start gap-3">
+            <Art id={l.clipartId} size={56} />
+            <div className="min-w-0 flex-1">{row}</div>
+          </div>
+        );
       })}
       {after}
     </div>
