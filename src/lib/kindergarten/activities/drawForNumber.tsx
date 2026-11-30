@@ -48,6 +48,9 @@ export const instructionForThing = (current: string, oldThing: string, thing: st
 
 const isLines = (thing: string) => /^(lines?|sticks?|strokes?)$/i.test(thing.trim() || "lines");
 
+/** Height of a box for drawing a named shape. */
+const SHAPE_BOX_HEIGHT = 64;
+
 /** One box size for every number: room for the biggest number of lines (or bigger drawn objects). */
 export function drawBoxSize(config: DrawForNumberConfig): { width: number; height: number } {
   if (!allNumbers(config)) return { width: 220, height: 80 };
@@ -58,16 +61,24 @@ export function drawBoxSize(config: DrawForNumberConfig): { width: number; heigh
 
 export function DrawForNumberBody({ config, showKey }: { config: DrawForNumberConfig; showKey?: boolean }) {
   const box = drawBoxSize(config);
+  // one grid: labels in the first column, boxes in the second, so every box starts at the same edge
   return (
-    <div className="space-y-3">
+    <div data-draw-grid className="grid items-center gap-x-3 gap-y-3" style={{ gridTemplateColumns: "max-content 1fr" }}>
       {promptsOf(config).map((p, i) => {
         const isNum = isNumberPrompt(p.text);
         return (
-          <div key={i} className="flex items-center gap-3 text-lg font-bold text-slate-900">
-            {isNum ? <span className="w-8 text-right">{p.text}</span> : <span>{p.text}</span>}
-            {p.clipartId && <Art id={p.clipartId} size={36} />}
-            <span>=</span>
-            <span style={{ width: box.width, height: box.height }} className="flex max-w-full items-center gap-2 rounded-sm border-2 border-slate-800 px-3 text-xl font-bold text-emerald-700">
+          <div key={i} className="contents">
+            <div className="flex items-center justify-end gap-2 text-lg font-bold text-slate-900">
+              {isNum ? <span className="w-8 text-right">{p.text}</span> : <span>{p.text}</span>}
+              {p.clipartId && <Art id={p.clipartId} size={36} />}
+              <span>=</span>
+            </div>
+            <span
+              data-draw-box
+              // a shape gets the whole column; a number gets one box size for all, so no box hints at its answer
+              style={isNum ? { width: box.width, height: box.height } : { width: "100%", height: SHAPE_BOX_HEIGHT }}
+              className="flex max-w-full items-center gap-2 rounded-sm border-2 border-slate-800 px-3 text-xl font-bold text-emerald-700"
+            >
               {showKey && isNum && Array.from({ length: Number(p.text) }, (_, k) => <span key={k}>|</span>)}
             </span>
           </div>

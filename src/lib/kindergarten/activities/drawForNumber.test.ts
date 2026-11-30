@@ -75,3 +75,28 @@ describe("draw what is named", () => {
     expect(drawForNumberPlugin.validateConfig({ ...drawForNumberDefaultConfig(), prompts: [{ text: "star" }] }).valid).toBe(true);
   });
 });
+
+describe("draw the shapes layout", () => {
+  const shapes = { ...drawForNumberDefaultConfig(), prompts: [{ text: "Circle" }, { text: "Rectangle" }, { text: "Cone" }] };
+  const html = renderToStaticMarkup(createElement(DrawForNumberBody, { config: shapes }));
+
+  it("lines every drawing box up in one column, whatever the label length", () => {
+    expect(html).toMatch(/data-draw-grid[^>]*style="[^"]*grid-template-columns:max-content 1fr/);
+    expect(html.match(/data-draw-box/g)).toHaveLength(3);
+  });
+
+  it("gives shape boxes the full column width and a shorter height", () => {
+    const styles = [...html.matchAll(/data-draw-box[^>]*style="([^"]*)"/g)].map((m) => m[1]);
+    expect(styles).toHaveLength(3);
+    for (const st of styles) {
+      expect(st).toContain("width:100%");
+      expect(st).toContain("height:64px");
+    }
+  });
+
+  it("keeps number boxes sized for the biggest number", () => {
+    const nums = renderToStaticMarkup(createElement(DrawForNumberBody, { config: drawForNumberDefaultConfig() }));
+    const w = drawBoxSize(drawForNumberDefaultConfig()).width;
+    expect(nums).toContain(`width:${w}px`);
+  });
+});
