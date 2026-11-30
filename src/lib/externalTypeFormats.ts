@@ -416,6 +416,11 @@ function formatFor(type: string, language: string): TypeFormat {
         rows: [{ a: 25, b: 13 }],
         placeValue: false,
       });
+    case "KDG_COUNT_MATCH":
+      return activityFormat(type, "rows of pictures to count, each joined to the matching number (or number name).", {
+        rows: [{ clipartId: "<picture id>", count: "<1-10>" }, { clipartId: "<picture id>", count: "<1-10>" }, { clipartId: "<picture id>", count: "<1-10>" }],
+        useWords: "<true to show number names instead of digits>",
+      });
     case "KDG_DRAW_FOR_NUMBER":
       return activityFormat(type, "numbers with an empty box where the child draws that many lines or objects.", {
         numbers: [3],

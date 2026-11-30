@@ -1,0 +1,78 @@
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+import { KINDERGARTEN_QUESTION_TYPES, QUESTION_TYPE_LABEL } from "../../constants";
+import { numberWord } from "../numberWords";
+import { getKindergartenActivity } from "../registry";
+import { clusterColumns, countMatchDefaultConfig, countMatchPlugin, type CountMatchConfig } from "./countMatch";
+
+const print = (config: CountMatchConfig) => {
+  const Print = countMatchPlugin.renderPrint;
+  return renderToStaticMarkup(React.createElement(Print, { config, instructionText: "" }));
+};
+
+describe("numberWord", () => {
+  it("spells numbers in English", () => {
+    expect(numberWord(3)).toBe("three");
+    expect(numberWord(21)).toBe("twenty-one");
+    expect(numberWord(0)).toBe("zero");
+    expect(numberWord(10)).toBe("ten");
+    expect(numberWord(40)).toBe("forty");
+    expect(numberWord(100)).toBe("one hundred");
+  });
+});
+
+describe("clusterColumns", () => {
+  it("widens the cluster as the count grows", () => {
+    expect([1, 2, 3, 4, 5, 6, 7, 10].map(clusterColumns)).toEqual([1, 2, 2, 2, 3, 3, 4, 4]);
+  });
+});
+
+describe("Match pictures with their count", () => {
+  const cfg = countMatchDefaultConfig();
+
+  it("starts with apple 3, ball 5, star 2, fish 4", () => {
+    expect(cfg.rows.map((r) => r.count)).toEqual([3, 5, 2, 4]);
+    expect(cfg.useWords).toBe(false);
+    expect(cfg.instruction).toBe("Count and match with the correct number:");
+  });
+
+  it("prints 14 pictures and 4 numbers", () => {
+    const html = print(cfg);
+    expect(html.match(/data-count-picture/g)).toHaveLength(14);
+    expect(html.match(/data-count-answer/g)).toHaveLength(4);
+  });
+
+  it("mixes the numbers so none sits across from its own row", () => {
+    const html = print(cfg);
+    const shown = [...html.matchAll(/data-count-answer[^>]*>([^<]*)</g)].map((m) => m[1]);
+    expect(shown).toHaveLength(4);
+    shown.forEach((s, i) => expect(s).not.toBe(String(cfg.rows[i].count)));
+    expect([...shown].sort()).toEqual(["2", "3", "4", "5"]);
+  });
+
+  it("shows number names when asked", () => {
+    expect(print({ ...cfg, useWords: true })).toContain("three");
+    expect(print(cfg)).not.toContain("three");
+  });
+
+  it("is half width only while every count is 6 or less", () => {
+    expect(countMatchPlugin.halfWidth?.(cfg)).toBe(true);
+    expect(countMatchPlugin.halfWidth?.({ ...cfg, rows: [...cfg.rows.slice(0, 3), { clipartId: "fish", count: 7 }] })).toBe(false);
+  });
+
+  it("is registered in Maths and listed as a kindergarten type", () => {
+    const p = getKindergartenActivity("KDG_COUNT_MATCH");
+    expect(p).toBeDefined();
+    expect(p!.category).toBe("math");
+    expect(p!.label).toBe("Match pictures with their count");
+    expect(KINDERGARTEN_QUESTION_TYPES).toContain("KDG_COUNT_MATCH");
+    expect(QUESTION_TYPE_LABEL.KDG_COUNT_MATCH).toBeTruthy();
+  });
+
+  it("validates the row count and the counts", () => {
+    expect(countMatchPlugin.validateConfig(cfg).valid).toBe(true);
+    expect(countMatchPlugin.validateConfig({ ...cfg, rows: cfg.rows.slice(0, 2) }).valid).toBe(false);
+    expect(countMatchPlugin.validateConfig({ ...cfg, rows: cfg.rows.map((r) => ({ ...r, count: 11 })) }).valid).toBe(false);
+  });
+});
