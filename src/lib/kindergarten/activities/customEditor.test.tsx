@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 // the app reaches the custom activity through the registry; load it first, as the app does
 import "../registry";
 import { BLOCK_KINDS, BLOCK_LABEL, newBlock, type CustomActivityConfig } from "../customActivity";
-import { CustomActivityEditor, saveFigure } from "./customEditor";
+import { CustomActivityEditor } from "./customEditor";
 
 const render = (config: CustomActivityConfig) =>
   renderToStaticMarkup(<CustomActivityEditor config={config} onChange={() => {}} instructionText={config.instruction} onInstructionChange={() => {}} />);
@@ -31,10 +31,5 @@ describe("custom activity editor", () => {
     expect(empty).not.toContain("Edit figure");
     const filled = render({ instruction: "x", perRow: 1, cells: [{ blocks: [{ kind: "IMAGE_ANSWER", imageUrl: "/api/uploads/f.png", answerSpace: "NONE", heightMm: 50 }] }] });
     expect(filled).toContain("Edit figure");
-  });
-
-  it("saveFigure returns the uploaded URL, and rethrows a failed upload", async () => {
-    await expect(saveFigure(new Blob(), async () => "f.png")).resolves.toBe("/api/uploads/f.png");
-    await expect(saveFigure(new Blob(), async () => { throw new Error("boom"); })).rejects.toThrow("boom");
   });
 });

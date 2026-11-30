@@ -2,11 +2,10 @@
 
 /** Editor for the custom activity: cells of blocks, with "Add another like this" for repeated units. */
 import { useState } from "react";
-import dynamic from "next/dynamic";
-import { ArrowDown, ArrowUp, Copy, ImagePlus, PenTool, X } from "lucide-react";
-import { imageUrl, uploadImage } from "@/lib/client";
+import { ArrowDown, ArrowUp, Copy, ImagePlus, X } from "lucide-react";
 import { getClipartById } from "../clipartLibrary";
 import { ClipartPickerModal } from "../components/ClipartPickerModal";
+import { FigureButton } from "../components/FigureButton";
 import {
   BLOCK_KINDS,
   BLOCK_LABEL,
@@ -26,48 +25,6 @@ import { ChoiceChips, EditorShell, Field, InstructionField, NumberStepper, RowLi
 import type { KindergartenEditorProps, RulingType } from "../types";
 import { PreviewBox } from "./_shared";
 import { CustomActivityBody } from "./custom";
-
-// the studio is large and browser-only: load it when a teacher first opens it
-const FigureStudio = dynamic(() => import("@/components/figure-studio").then((m) => m.FigureStudio), { ssr: false });
-
-/** Uploads a figure drawn in Figure Studio and returns its URL. The drawing itself rides inside the PNG. */
-export async function saveFigure(png: Blob, upload: (b: Blob) => Promise<string> = uploadImage): Promise<string> {
-  return imageUrl(await upload(png));
-}
-
-/** "Draw in Figure Studio", or "Edit figure" once the block has a picture; reopens with the drawing still editable. */
-function FigureButton({ url, onSaved }: { url?: string; onSaved: (url: string) => void }) {
-  const [open, setOpen] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  return (
-    <div>
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        className="flex h-11 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-semibold text-slate-700 hover:border-indigo-500"
-      >
-        <PenTool size={14} />
-        {url ? "Edit figure" : "Draw in Figure Studio"}
-      </button>
-      {error && <p className="mt-1 text-xs font-semibold text-red-600">{error}</p>}
-      {open && (
-        <FigureStudio
-          initialImageUrl={url || null}
-          onCancel={() => setOpen(false)}
-          onDone={async (png) => {
-            setOpen(false);
-            setError(null);
-            try {
-              onSaved(await saveFigure(png));
-            } catch (e) {
-              setError(`Could not save the figure: ${(e as Error).message}`);
-            }
-          }}
-        />
-      )}
-    </div>
-  );
-}
 
 const input = "rounded-md border border-slate-300 px-2 py-1 text-sm";
 const iconBtn = "flex h-6 w-6 items-center justify-center rounded text-slate-400 hover:bg-slate-100 hover:text-slate-700 disabled:opacity-30";

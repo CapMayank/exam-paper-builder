@@ -21,6 +21,7 @@ import { BLOCK_KINDS, BLOCK_LABEL, type CustomBlockKind } from "../customActivit
 import { getKindergartenActivity } from "../registry";
 import { customMinScale, customSummary, embeddedConfig, isCustomHalfWidth, newActivityBlock } from "../customEmbed";
 import { ActivityPickerModal } from "../components/ActivityPickerModal";
+import { FigureButton } from "../components/FigureButton";
 import { addItem, addPiece, MAX_ITEMS, removeItem, removePiece, startWithShape } from "../customShapes";
 import { AddItemTile, canRemove, EditablePicture, EditableText, EditOnPageContext, itemKey, RemovableItem, useEditOnPage, type EditOnPage } from "../edit-on-page";
 import { CustomActivityEditor } from "./customEditor";
@@ -172,7 +173,19 @@ function Block({ block, showKey, onChange = () => {} }: { block: CustomBlock; sh
         </span>
       );
     case "IMAGE_ANSWER":
-      return (
+      return <OwnPicture block={block} onChange={onChange} />;
+    case "ACTIVITY":
+      return <EmbeddedActivity block={block} onChange={onChange} />;
+  }
+}
+
+/**
+ * An own picture with its answer space. While edited on the page it also offers Figure Studio, to draw the
+ * picture or change the drawing; printed, it is just the picture.
+ */
+function OwnPicture({ block, onChange }: { block: Extract<CustomBlock, { kind: "IMAGE_ANSWER" }>; onChange: (b: CustomBlock) => void }) {
+  const edit = useEditOnPage();
+  const picture = (
         <EditablePicture uploadsOnly onPick={(p) => p.customUrl && onChange({ ...block, imageUrl: p.customUrl })}>
         <span className="block w-full min-w-0 space-y-2">
           {block.imageUrl && (
@@ -183,10 +196,17 @@ function Block({ block, showKey, onChange = () => {} }: { block: CustomBlock; sh
           {block.answerSpace === "BOX" && <span className="block h-16 w-full rounded-md border-2 border-dashed border-slate-500" />}
         </span>
         </EditablePicture>
-      );
-    case "ACTIVITY":
-      return <EmbeddedActivity block={block} onChange={onChange} />;
-  }
+  );
+  if (!edit) return picture;
+  const button = <FigureButton compact url={block.imageUrl || undefined} onSaved={(imageUrl) => onChange({ ...block, imageUrl })} />;
+  // over the picture's corner once there is one; before that, above the answer space so it covers nothing
+  return (
+    <span className="relative block w-full min-w-0">
+      {!block.imageUrl && <span className="no-print mb-1 block">{button}</span>}
+      {picture}
+      {block.imageUrl && <span className="no-print absolute top-1 right-1 z-10">{button}</span>}
+    </span>
+  );
 }
 
 /** "+ piece": adds a kind of block, or a picked activity, to every item (opens a small menu of the kinds). */
