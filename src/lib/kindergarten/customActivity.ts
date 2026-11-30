@@ -3,6 +3,9 @@
  * (picture, text, answer box, writing lines…), printed `perRow` side by side. Pure helpers only, so the
  * editor, the print and the library API can share them.
  */
+// Only called inside functions: registry → custom.tsx → this file is a cycle, harmless while nothing here
+// touches the registry while the modules are still loading.
+import { getKindergartenActivity, parseKindergartenConfig } from "./registry";
 import type { RulingType } from "./types";
 
 export type BlockSize = "S" | "M" | "L";
@@ -17,7 +20,9 @@ export type CustomBlock =
   | { kind: "LINES"; ruling: RulingType; count: number; answer?: string }
   | { kind: "TICK"; answer?: boolean }
   | { kind: "CHOICES"; options: string[]; style: "CIRCLE" | "TICK"; correctIndex?: number }
-  | { kind: "IMAGE_ANSWER"; imageUrl: string; answerSpace: "LINES" | "BOX" | "NONE"; heightMm: number };
+  | { kind: "IMAGE_ANSWER"; imageUrl: string; answerSpace: "LINES" | "BOX" | "NONE"; heightMm: number }
+  /** Any built-in activity (never a custom one) printed as a block, with its own config. */
+  | { kind: "ACTIVITY"; type: string; config: unknown };
 
 export type CustomBlockKind = CustomBlock["kind"];
 
@@ -36,7 +41,7 @@ export interface CustomActivityConfig {
   shape?: string;
 }
 
-export const CUSTOM_CONFIG_MAX_CHARS = 20000;
+export const CUSTOM_CONFIG_MAX_CHARS = 60000;
 export const MAX_PICTURE_COPIES = 10;
 export const CUSTOM_TOO_LARGE = "This activity is too large — split it into two activities.";
 
@@ -49,8 +54,10 @@ export const BLOCK_LABEL: Record<CustomBlockKind, string> = {
   TICK: "Tick box",
   CHOICES: "Choices",
   IMAGE_ANSWER: "Own picture",
+  ACTIVITY: "Activity",
 };
-export const BLOCK_KINDS = Object.keys(BLOCK_LABEL) as CustomBlockKind[];
+/** The kinds added as they are; an ACTIVITY block needs its activity picked first, so it is offered on its own. */
+export const BLOCK_KINDS = (Object.keys(BLOCK_LABEL) as CustomBlockKind[]).filter((k) => k !== "ACTIVITY");
 
 const SIZES: BlockSize[] = ["S", "M", "L"];
 const RULINGS: RulingType[] = ["FOUR_LINE", "TWO_LINE", "SINGLE_LINE", "BOXES"];
@@ -61,6 +68,18 @@ const clamp = (n: unknown, min: number, max: number, fallback: number) => {
 };
 const str = (v: unknown, fallback = "") => (typeof v === "string" ? v : fallback);
 const oneOf = <T extends string>(v: unknown, list: readonly T[], fallback: T): T => (list.includes(v as T) ? (v as T) : fallback);
+
+/** The registered activity that may sit in a custom one as a block; none for the custom activity itself. */
+function embeddable(type: unknown) {
+  if (typeof type !== "string" || type === "KDG_CUSTOM") return undefined;
+  return getKindergartenActivity(type);
+}
+
+/** An ACTIVITY block of this type with its default config; null for KDG_CUSTOM or an unknown type. */
+export function newActivityBlock(type: string, subject?: string): CustomBlock | null {
+  const plugin = embeddable(type);
+  return plugin ? { kind: "ACTIVITY", type, config: plugin.defaultConfig(subject) } : null;
+}
 
 export function newBlock(kind: CustomBlockKind): CustomBlock {
   switch (kind) {
@@ -80,6 +99,8 @@ export function newBlock(kind: CustomBlockKind): CustomBlock {
       return { kind, options: ["a", "b", "c"], style: "CIRCLE" };
     case "IMAGE_ANSWER":
       return { kind, imageUrl: "", answerSpace: "LINES", heightMm: 50 };
+    case "ACTIVITY":
+      return newActivityBlock("KDG_SEQUENCE_CHAIN")!;
   }
 }
 
@@ -129,6 +150,13 @@ function normalizeBlock(raw: unknown): CustomBlock | null {
         answerSpace: oneOf(b.answerSpace, ["LINES", "BOX", "NONE"] as const, "LINES"),
         heightMm: clamp(b.heightMm, 20, 150, 50),
       };
+    case "ACTIVITY": {
+      if (!embeddable(b.type)) return null;
+      const type = b.type as string;
+      // the same merge a saved activity gets: defaults, then legacy defaults, then what was saved
+      const config = b.config && typeof b.config === "object" ? parseKindergartenConfig(type, JSON.stringify(b.config)) : parseKindergartenConfig(type);
+      return { kind: "ACTIVITY", type, config };
+    }
     default:
       return null;
   }
@@ -173,11 +201,18 @@ export function moveItem<T>(list: T[], from: number, to: number): T[] {
 
 /** Short enough to share a row with another half-width activity: one per row, few cells, small blocks. */
 export function isCustomHalfWidth(c: CustomActivityConfig): boolean {
+  if (c.cells.some((cell) => cell.blocks.some((b) => b.kind === "ACTIVITY"))) {
+    // an embedded activity: only when it is all there is, and it fits half the page itself
+    const only = c.cells.length === 1 && c.cells[0].blocks.length === 1 ? c.cells[0].blocks[0] : undefined;
+    if (only?.kind !== "ACTIVITY") return false;
+    return embeddable(only.type)?.halfWidth?.(only.config) === true;
+  }
   if (c.perRow !== 1 || c.cells.length > 4) return false;
   return c.cells.every((cell) => cell.blocks.length <= 3 && cell.blocks.every((b) => b.kind !== "LINES" && b.kind !== "IMAGE_ANSWER" && b.kind !== "TRACE"));
 }
 
 export function customSummary(c: CustomActivityConfig): string {
-  const kinds = [...new Set(c.cells.flatMap((cell) => cell.blocks.map((b) => b.kind.toLowerCase().replace("_", " "))))];
+  const name = (b: CustomBlock) => (b.kind === "ACTIVITY" ? (getKindergartenActivity(b.type)?.shortLabel ?? b.type) : b.kind.toLowerCase().replace("_", " "));
+  const kinds = [...new Set(c.cells.flatMap((cell) => cell.blocks.map(name)))];
   return `${c.cells.length} ${c.cells.length === 1 ? "cell" : "cells"} · ${kinds.join(", ")}`;
 }

@@ -21,7 +21,7 @@ export const GET = route(async () => {
 const activitySchema = z.object({
   type: z.string().max(60),
   text: z.string().max(500).optional(),
-  options: z.array(z.string().max(20000)).max(4).optional(),
+  options: z.array(z.string().max(60000)).max(4).optional(),
   marks: z.number().int().min(1).max(50),
 });
 

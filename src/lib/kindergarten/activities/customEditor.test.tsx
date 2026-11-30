@@ -12,7 +12,7 @@ describe("custom activity editor", () => {
     const html = render({ instruction: "x", perRow: 1, cells: BLOCK_KINDS.map((k) => ({ blocks: [newBlock(k)] })) });
     for (const k of BLOCK_KINDS) expect(html, k).toContain(`data-block="${k}"`);
     for (const label of ["Picture", "Text", "Trace", "Answer box", "Writing lines", "Tick box", "Choices", "Own picture"]) expect(html).toContain(label);
-    expect(Object.values(BLOCK_LABEL)).toHaveLength(8);
+    expect(Object.values(BLOCK_LABEL)).toHaveLength(9);
   });
 
   it('offers "Add another like this"', () => {
@@ -20,7 +20,7 @@ describe("custom activity editor", () => {
   });
 
   it("shows the size error", () => {
-    const html = render({ instruction: "x", perRow: 1, cells: [{ blocks: [{ kind: "TEXT", text: "a".repeat(20001), size: "M" }] }] });
+    const html = render({ instruction: "x", perRow: 1, cells: [{ blocks: [{ kind: "TEXT", text: "a".repeat(61000), size: "M" }] }] });
     expect(html).toContain("too large");
   });
 });

@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
   copyCell,
+  BLOCK_LABEL,
   customDefaultConfig,
   customSummary,
   isCustomHalfWidth,
+  newActivityBlock,
+  newBlock,
   normalizeCustomConfig,
   validateCustomConfig,
   type CustomActivityConfig,
@@ -47,7 +50,7 @@ describe("custom activity config", () => {
   });
 
   it("validateCustomConfig refuses an oversized config", () => {
-    const r = validateCustomConfig(cfg([[{ kind: "TEXT", text: "a".repeat(20001), size: "M" }]]));
+    const r = validateCustomConfig(cfg([[{ kind: "TEXT", text: "a".repeat(61000), size: "M" }]]));
     expect(r.valid).toBe(false);
     expect(r.error).toContain("too large");
   });
@@ -83,5 +86,50 @@ describe("custom activity config", () => {
     const box = (big: unknown) => normalizeCustomConfig({ cells: [{ blocks: [{ kind: "BOX", count: 1, big }] }] }).cells[0].blocks[0];
     expect(box(true)).toMatchObject({ big: true });
     expect("big" in box("yes")).toBe(false);
+  });
+
+  describe("ACTIVITY block", () => {
+    const act = (type: string, config: unknown = {}): CustomBlock => ({ kind: "ACTIVITY", type, config });
+
+    it("an ACTIVITY block of a registered type survives normalizing, with defaults filled", () => {
+      const c = normalizeCustomConfig({ cells: [{ blocks: [act("KDG_NUMBER_NEIGHBOURS", { mode: "BEFORE" })] }] });
+      const b = c.cells[0].blocks[0];
+      expect(b).toMatchObject({ kind: "ACTIVITY", type: "KDG_NUMBER_NEIGHBOURS", config: { mode: "BEFORE" } });
+      // filled from the plugin's defaults
+      expect((b as { config: { rows: unknown[] } }).config.rows.length).toBeGreaterThan(0);
+    });
+
+    it("drops an embedded custom activity and an unknown type", () => {
+      const c = normalizeCustomConfig({ cells: [{ blocks: [act("KDG_CUSTOM"), act("KDG_NOPE"), { kind: "BOX", count: 1 }] }] });
+      expect(c.cells[0].blocks.map((b) => b.kind)).toEqual(["BOX"]);
+    });
+
+    it("newBlock / newActivityBlock / label", () => {
+      expect(BLOCK_LABEL.ACTIVITY).toBe("Activity");
+      expect(newBlock("ACTIVITY")).toMatchObject({ kind: "ACTIVITY", type: "KDG_SEQUENCE_CHAIN", config: { theme: "CATERPILLAR" } });
+      expect(newActivityBlock("KDG_NUMBER_NEIGHBOURS")).toMatchObject({ kind: "ACTIVITY", type: "KDG_NUMBER_NEIGHBOURS", config: { mode: "AFTER" } });
+      expect(newActivityBlock("KDG_CUSTOM")).toBeNull();
+      expect(newActivityBlock("KDG_NOPE")).toBeNull();
+    });
+
+    it("the size limit is 60,000 characters", () => {
+      const sized = (n: number) => cfg([[{ kind: "TEXT", text: "a".repeat(n), size: "M" }]]);
+      expect(validateCustomConfig(sized(50000)).valid).toBe(true);
+      expect(validateCustomConfig(sized(61000)).valid).toBe(false);
+    });
+
+    it("isCustomHalfWidth with an embedded activity follows that activity, alone in one cell", () => {
+      const neighbours = act("KDG_NUMBER_NEIGHBOURS", { mode: "AFTER", rows: [{ a: 1 }], instruction: "" }); // halfWidth: always
+      const chain = act("KDG_SEQUENCE_CHAIN", { theme: "CATERPILLAR", items: [], instruction: "" }); // no halfWidth
+      expect(isCustomHalfWidth(cfg([[neighbours]], 1))).toBe(true);
+      expect(isCustomHalfWidth(cfg([[chain]], 1))).toBe(false);
+      expect(isCustomHalfWidth(cfg([[neighbours, box]], 1))).toBe(false);
+      expect(isCustomHalfWidth(cfg([[neighbours], [pic]], 1))).toBe(false);
+      expect(isCustomHalfWidth(cfg([[neighbours]], 3))).toBe(true);
+    });
+
+    it("customSummary names embedded activities by their short label", () => {
+      expect(customSummary(cfg([[pic, act("KDG_NUMBER_NEIGHBOURS")]]))).toBe("1 cell · picture, Number Neighbours");
+    });
   });
 });

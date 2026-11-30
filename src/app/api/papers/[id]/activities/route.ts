@@ -6,7 +6,7 @@ import { addWorksheetActivity, reorderWorksheet } from "@/lib/worksheet";
 const addSchema = z.object({
   type: z.enum(KINDERGARTEN_QUESTION_TYPES),
   text: z.string().trim().min(1).max(500),
-  options: z.array(z.string().max(20000)).max(4).default([]),
+  options: z.array(z.string().max(60000)).max(4).default([]),
   answer: z.string().max(5000).default(""),
   marks: z.number().int().min(1).max(50).default(2),
   insertAt: z.number().int().min(0).max(200).optional(),

@@ -158,7 +158,7 @@ export const questionSchema = z
     chapterId: z.string().min(1),
     type: z.enum(QUESTION_TYPES),
     text: text(5000),
-    options: z.array(z.string().max(20000)).default([]),
+    options: z.array(z.string().max(60000)).default([]),
     subparts: z.array(subPartSchema).optional().default([]),
     attemptCount: z.number().int().min(1).max(100).optional(),
     answer: z.string().max(5000).default(""),
@@ -191,7 +191,7 @@ export const questionSchema = z
 
 export const questionPatchSchema = z.object({
   text: text(5000).optional(),
-  options: z.array(z.string().max(20000)).optional(),
+  options: z.array(z.string().max(60000)).optional(),
   subparts: z.array(subPartSchema).optional(),
   attemptCount: z.number().int().min(1).max(100).optional(),
   answer: z.string().max(5000).optional(),

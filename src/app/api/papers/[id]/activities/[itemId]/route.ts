@@ -4,7 +4,7 @@ import { removeWorksheetActivity, updateWorksheetActivity } from "@/lib/workshee
 
 const patchSchema = z.object({
   text: z.string().trim().min(1).max(500).optional(),
-  options: z.array(z.string().max(20000)).max(4).optional(),
+  options: z.array(z.string().max(60000)).max(4).optional(),
   answer: z.string().max(5000).optional(),
   marks: z.number().int().min(1).max(50).optional(),
   move: z.enum(["up", "down"]).optional(),
