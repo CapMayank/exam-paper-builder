@@ -2,6 +2,9 @@ import type { AnyActivityPlugin } from "./types";
 
 /** Whether this activity, with these settings, prints well in half the page width. */
 export function fitsHalfWidth(plugin: AnyActivityPlugin | undefined, config: unknown): boolean {
+  const width = config && typeof config === "object" && !Array.isArray(config) ? (config as { width?: unknown }).width : undefined;
+  if (width === "HALF") return true;
+  if (width === "FULL") return false;
   if (!plugin?.halfWidth) return false;
   try {
     return plugin.halfWidth(config);

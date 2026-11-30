@@ -8,6 +8,7 @@
 import { getKindergartenActivity, parseKindergartenConfig } from "./registry";
 import { isEmbeddableType, type CustomActivityConfig, type CustomBlock } from "./customActivity";
 import { activityMinScale, DEFAULT_MIN_SCALE } from "./minScale";
+import { fitsHalfWidth } from "./pairing";
 
 type ActivityBlock = Extract<CustomBlock, { kind: "ACTIVITY" }>;
 const MAX_CUSTOM_MIN_SCALE_DEPTH = 4;
@@ -34,7 +35,7 @@ export function isCustomHalfWidth(c: CustomActivityConfig): boolean {
     // an embedded activity: only when it is all there is, and it fits half the page itself
     const only = c.cells.length === 1 && c.cells[0].blocks.length === 1 ? c.cells[0].blocks[0] : undefined;
     if (only?.kind !== "ACTIVITY") return false;
-    return getKindergartenActivity(only.type)?.halfWidth?.(embeddedConfig(only)) === true;
+    return fitsHalfWidth(getKindergartenActivity(only.type), embeddedConfig(only));
   }
   if (c.perRow !== 1 || c.cells.length > 4) return false;
   return c.cells.every((cell) => cell.blocks.length <= 3 && cell.blocks.every((b) => b.kind !== "LINES" && b.kind !== "IMAGE_ANSWER" && b.kind !== "TRACE"));

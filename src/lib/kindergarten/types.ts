@@ -2,6 +2,9 @@ import type { ReactNode } from "react";
 
 export type KindergartenCategory = "english" | "math" | "hindi" | "gk" | "general";
 
+/** Worksheet row width override stored optionally on an activity config; absent means Auto. */
+export type ActivityWidth = "AUTO" | "HALF" | "FULL";
+
 export interface ClipartItem {
   id: string;
   name: string;

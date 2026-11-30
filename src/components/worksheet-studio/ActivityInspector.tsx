@@ -2,9 +2,31 @@
 
 import { ArrowDown, ArrowUp, Copy, Trash2, X } from "lucide-react";
 import { EditorPreviewContext } from "@/lib/kindergarten/activities/_shared";
-import { NumberStepper } from "@/lib/kindergarten/editor-kit";
+import { ChoiceChips, NumberStepper } from "@/lib/kindergarten/editor-kit";
+import type { ActivityWidth } from "@/lib/kindergarten/types";
 import type { Draft } from "./useActivityDrafts";
 import type { Activity } from "./types";
+
+const WIDTH_OPTIONS: { value: ActivityWidth; label: string }[] = [
+  { value: "AUTO", label: "Auto" },
+  { value: "HALF", label: "Half page" },
+  { value: "FULL", label: "Full page" },
+];
+
+function currentWidth(config: unknown): ActivityWidth {
+  const w = config && typeof config === "object" && !Array.isArray(config) ? (config as { width?: unknown }).width : undefined;
+  return w === "HALF" || w === "FULL" ? w : "AUTO";
+}
+
+function withWidth(config: unknown, width: ActivityWidth): Record<string, unknown> {
+  const base = config && typeof config === "object" && !Array.isArray(config) ? (config as Record<string, unknown>) : {};
+  if (width === "AUTO") {
+    const { width: _removed, ...rest } = base;
+    void _removed;
+    return rest;
+  }
+  return { ...base, width };
+}
 
 export function ActivityInspector({
   activity,
@@ -66,6 +88,12 @@ export function ActivityInspector({
       <div className="space-y-2.5 border-t border-slate-100 px-4 py-3">
         {extra}
         <NumberStepper label="Marks" value={activity.section.marksEach} min={1} max={20} onChange={onMarks} />
+        <ChoiceChips<ActivityWidth>
+          label="Width"
+          value={currentWidth(draft.config)}
+          options={WIDTH_OPTIONS}
+          onChange={(w) => onEdit({ config: withWidth(draft.config, w) })}
+        />
         <div className="flex items-center gap-1.5">
           <button type="button" className="btn btn-sm" disabled={index === 0} onClick={() => onMove("up")}>
             <ArrowUp size={13} /> Up

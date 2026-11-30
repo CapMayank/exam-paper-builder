@@ -10,6 +10,8 @@ import {
   type CustomBlock,
 } from "./customActivity";
 import { customSummary, embeddedConfig, isCustomHalfWidth, newActivityBlock } from "./customEmbed";
+import { addPiece, applyShape, setBlockSize, startWithShape } from "./customShapes";
+import { parseKindergartenConfig } from "./registry";
 
 const cfg = (blocks: CustomBlock[][], perRow = 3): CustomActivityConfig => ({
   instruction: "Do it.",
@@ -140,6 +142,31 @@ describe("custom activity config", () => {
       expect(isCustomHalfWidth(cfg([[neighbours, box]], 1))).toBe(false);
       expect(isCustomHalfWidth(cfg([[neighbours], [pic]], 1))).toBe(false);
       expect(isCustomHalfWidth(cfg([[neighbours]], 3))).toBe(true);
+      expect(isCustomHalfWidth(cfg([[act("KDG_SEQUENCE_CHAIN", { theme: "CATERPILLAR", items: [], instruction: "", width: "HALF" })]], 1))).toBe(true);
+      expect(isCustomHalfWidth(cfg([[act("KDG_NUMBER_NEIGHBOURS", { mode: "AFTER", rows: [{ a: 1 }], instruction: "", width: "FULL" })]], 1))).toBe(false);
+    });
+
+    it("normalizeCustomConfig preserves HALF/FULL width and omits AUTO or invalid width", () => {
+      expect(normalizeCustomConfig({ cells: [], width: "HALF" }).width).toBe("HALF");
+      expect(normalizeCustomConfig({ cells: [], width: "FULL" }).width).toBe("FULL");
+      expect(normalizeCustomConfig({ cells: [], width: "AUTO" })).not.toHaveProperty("width");
+      expect(normalizeCustomConfig({ cells: [], width: "WIDE" })).not.toHaveProperty("width");
+      expect(normalizeCustomConfig({ cells: [] })).not.toHaveProperty("width");
+    });
+
+    it("width survives shape edits and parseKindergartenConfig round-trip on KDG_CUSTOM and regular activities", () => {
+      const customWithHalf = { ...startWithShape("PICTURE_BOX"), width: "HALF" as const };
+      const editedCustom = setBlockSize(addPiece(applyShape(customWithHalf, "WORD_LINE"), "BOX"), "L");
+      expect(normalizeCustomConfig(editedCustom).width).toBe("HALF");
+
+      const parsedCustom = parseKindergartenConfig<CustomActivityConfig>("KDG_CUSTOM", JSON.stringify(customWithHalf));
+      expect(parsedCustom.width).toBe("HALF");
+
+      const parsedRegular = parseKindergartenConfig<{ width?: string }>(
+        "KDG_SEQUENCE_CHAIN",
+        JSON.stringify({ theme: "CATERPILLAR", items: [], instruction: "", width: "HALF" }),
+      );
+      expect(parsedRegular.width).toBe("HALF");
     });
 
     it("customSummary names embedded activities by their short label", () => {

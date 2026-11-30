@@ -7,7 +7,7 @@
  * available. Helpers that need a plugin (defaults, half width, labels) live in customEmbed.ts.
  */
 import { KINDERGARTEN_QUESTION_TYPES } from "../constants";
-import type { RulingType } from "./types";
+import type { ActivityWidth, RulingType } from "./types";
 
 export type ItemLabels = "NONE" | "LETTERS" | "NUMBERS";
 
@@ -46,6 +46,8 @@ export interface CustomActivityConfig {
   itemLabels?: ItemLabels;
   /** Each item sits in a bordered box; absent = no box. */
   itemBox?: boolean;
+  /** Worksheet width override; absent means Auto. */
+  width?: ActivityWidth;
 }
 
 export const CUSTOM_CONFIG_MAX_CHARS = 60000;
@@ -178,6 +180,7 @@ export function normalizeCustomConfig(raw: unknown): CustomActivityConfig {
   const libraryId = str(c.libraryId);
   const shape = str(c.shape);
   const itemLabels = oneOf(c.itemLabels, ["NONE", "LETTERS", "NUMBERS"] as const, "NONE");
+  const width = c.width === "HALF" || c.width === "FULL" ? c.width : undefined;
   return {
     instruction: str(c.instruction),
     cells,
@@ -186,6 +189,7 @@ export function normalizeCustomConfig(raw: unknown): CustomActivityConfig {
     ...(shape ? { shape } : {}),
     ...(itemLabels !== "NONE" ? { itemLabels } : {}),
     ...(c.itemBox === true ? { itemBox: true } : {}),
+    ...(width ? { width } : {}),
   };
 }
 
