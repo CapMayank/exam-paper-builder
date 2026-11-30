@@ -20,6 +20,33 @@ export async function saveFigure(
   return imageUrl(await upload(png));
 }
 
+/**
+ * Saves a finished drawing, then closes the studio. The studio covers the page, so closing it only after the
+ * upload means the teacher can't change the activity meanwhile and have that change overwritten by the save.
+ * A failed upload keeps the old picture and shows why.
+ */
+export async function finishFigure(
+  png: Blob,
+  {
+    upload = uploadImage,
+    onSaved,
+    close,
+    setError,
+  }: { upload?: (b: Blob) => Promise<string>; onSaved: (url: string) => void; close: () => void; setError: (e: string | null) => void },
+): Promise<void> {
+  setError(null);
+  let url: string;
+  try {
+    url = await saveFigure(png, upload);
+  } catch (e) {
+    close();
+    setError(`Could not save the figure: ${(e as Error).message}`);
+    return;
+  }
+  onSaved(url);
+  close();
+}
+
 /** "Draw in Figure Studio", or "Edit figure" once the block has a picture; reopens with the drawing still editable. */
 export function FigureButton({
   url,
@@ -58,15 +85,7 @@ export function FigureButton({
         <FigureStudio
           initialImageUrl={url || null}
           onCancel={() => setOpen(false)}
-          onDone={async (png) => {
-            setOpen(false);
-            setError(null);
-            try {
-              onSaved(await saveFigure(png));
-            } catch (e) {
-              setError(`Could not save the figure: ${(e as Error).message}`);
-            }
-          }}
+          onDone={(png) => finishFigure(png, { onSaved, close: () => setOpen(false), setError })}
         />
       )}
     </span>
