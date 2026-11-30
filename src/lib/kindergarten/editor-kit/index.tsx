@@ -9,6 +9,8 @@ import React, { useContext, useState } from "react";
 import { ArrowDown, ArrowUp, ChevronDown, ImagePlus, Minus, Plus, RotateCcw, X } from "lucide-react";
 import { ClipartPickerModal } from "../components/ClipartPickerModal";
 import { getClipartById } from "../clipartLibrary";
+import { isUploadRef } from "../pictureRef";
+import { PictureArt } from "../activities/_shared";
 import { joinPrompt, splitList, splitPrompt } from "./splitList";
 
 export { joinPrompt, splitList, splitPrompt };
@@ -299,22 +301,23 @@ export function TextListField({
 export function PictureChip({ clipartId, onPick, size = 28, label }: { clipartId?: string; onPick: (id: string) => void; size?: number; label?: string }) {
   const [open, setOpen] = useState(false);
   const art = clipartId ? getClipartById(clipartId) : undefined;
+  const has = !!art || isUploadRef(clipartId);
   return (
     <>
       <button
         type="button"
         onClick={() => setOpen(true)}
-        title={art ? `${art.name} – click to change` : "Choose a picture"}
-        aria-label={label ?? (art ? `Change picture (${art.name})` : "Choose picture")}
+        title={art ? `${art.name} – click to change` : has ? "Uploaded picture – click to change" : "Choose a picture"}
+        aria-label={label ?? (art ? `Change picture (${art.name})` : has ? "Change picture" : "Choose picture")}
         className="flex h-11 min-w-11 items-center justify-center gap-1 rounded-lg border border-slate-300 bg-white px-1.5 text-slate-900 hover:border-indigo-500"
       >
-        {art ? art.renderSvg(size) : <ImagePlus size={16} className="text-slate-400" />}
+        {has ? <PictureArt id={clipartId} size={size} /> : <ImagePlus size={16} className="text-slate-400" />}
       </button>
       <ClipartPickerModal
         isOpen={open}
         onClose={() => setOpen(false)}
         onSelect={(item) => {
-          if ("id" in item) onPick(item.id);
+          onPick("id" in item ? item.id : item.customUrl);
           setOpen(false);
         }}
       />
@@ -326,14 +329,15 @@ export function PictureChip({ clipartId, onPick, size = 28, label }: { clipartId
 export function PicturePicker({ label, clipartId, onChange }: { label: string; clipartId?: string; onChange: (id: string) => void }) {
   const [open, setOpen] = useState(false);
   const art = clipartId ? getClipartById(clipartId) : undefined;
+  const has = !!art || isUploadRef(clipartId);
   return (
     <div>
       <span className={labelCls}>{label}</span>
       <div className="flex items-center gap-3 rounded-lg border border-slate-300 bg-white p-2">
         <span className="flex h-12 w-12 items-center justify-center rounded-md bg-slate-50 text-slate-900">
-          {art ? art.renderSvg(40) : <ImagePlus size={18} className="text-slate-400" />}
+          {has ? <PictureArt id={clipartId} size={40} /> : <ImagePlus size={18} className="text-slate-400" />}
         </span>
-        <span className="flex-1 text-sm font-semibold text-slate-800">{art?.name ?? "No picture"}</span>
+        <span className="flex-1 text-sm font-semibold text-slate-800">{art?.name ?? (has ? "Uploaded picture" : "No picture")}</span>
         <button type="button" className="btn btn-sm" onClick={() => setOpen(true)}>
           Change
         </button>
@@ -342,7 +346,7 @@ export function PicturePicker({ label, clipartId, onChange }: { label: string; c
         isOpen={open}
         onClose={() => setOpen(false)}
         onSelect={(item) => {
-          if ("id" in item) onChange(item.id);
+          onChange("id" in item ? item.id : item.customUrl);
           setOpen(false);
         }}
       />

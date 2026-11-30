@@ -3,11 +3,12 @@
 import { ChoiceChips, EditorShell, Field, InstructionField, MoreChoices, NumberStepper, PictureChip, PictureChoice, RowList, TextListField } from "../editor-kit";
 import { AddItemTile, EditableInstruction, EditablePicture, itemKey, RemovableItem, useEditOnPage } from "../edit-on-page";
 
-import { PreviewBox } from "./_shared";
+import { PictureArt, PreviewBox } from "./_shared";
 import React, { useState } from "react";
 import { ImagePlus } from "lucide-react";
 import { ClipartPickerModal } from "../components/ClipartPickerModal";
 import { getClipartById } from "../clipartLibrary";
+import { isUploadRef } from "../pictureRef";
 import { hashText, seededRandom } from "../seeded";
 import type {
   CountItemsConfig,
@@ -74,6 +75,8 @@ function CountPicture({ config, clipartId, size, custom }: { config: CountItemsC
   return custom ? (
     // eslint-disable-next-line @next/next/no-img-element
     <img data-count-item src={custom} alt="" className="max-h-full max-w-full object-contain" />
+  ) : isUploadRef(clipartId) ? (
+    <span data-count-item className="inline-flex"><PictureArt id={clipartId} size={size} /></span>
   ) : art ? (
     <span data-count-item className="inline-flex">{art.renderSvg(size)}</span>
   ) : (

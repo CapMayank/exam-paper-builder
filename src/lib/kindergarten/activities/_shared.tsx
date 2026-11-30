@@ -3,6 +3,7 @@
 import React from "react";
 import { getClipartById } from "../clipartLibrary";
 import { EditableInstruction } from "../edit-on-page/primitives";
+import { isUploadRef } from "../pictureRef";
 
 /** Bordered activity block with the question number, instruction and marks – same look as the other activities. */
 export function ActivityFrame({
@@ -53,9 +54,28 @@ export function PreviewBox({ children }: { children: React.ReactNode }) {
   );
 }
 
-export function Art({ id, size = 36 }: { id?: string; size?: number }) {
+/**
+ * A picture field holds a clipart id or an uploaded picture's URL. An upload always sits in a
+ * fixed size x size box, and a file that is missing leaves that box empty.
+ */
+export function PictureArt({ id, size = 36 }: { id?: string; size?: number }) {
+  const [failed, setFailed] = React.useState(false);
+  if (isUploadRef(id)) {
+    return (
+      <span className="inline-flex shrink-0 items-center justify-center" style={{ width: size, height: size }}>
+        {!failed && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={id} alt="" className="max-h-full max-w-full object-contain" onError={() => setFailed(true)} />
+        )}
+      </span>
+    );
+  }
   const art = id ? getClipartById(id) : undefined;
   return <span className="inline-flex items-center justify-center text-slate-900">{art ? art.renderSvg(size) : null}</span>;
+}
+
+export function Art({ id, size = 36 }: { id?: string; size?: number }) {
+  return <PictureArt id={id} size={size} />;
 }
 
 /** Basic outline shapes used by pattern activities. */

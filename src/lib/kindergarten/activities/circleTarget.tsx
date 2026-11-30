@@ -2,10 +2,11 @@
 
 import { ChoiceChips, EditorShell, Field, InstructionField, PictureChip, RowList } from "../editor-kit";
 
-import { PreviewBox } from "./_shared";
+import { PictureArt, PreviewBox } from "./_shared";
 import React from "react";
 import { X } from "lucide-react";
 import { getClipartById } from "../clipartLibrary";
+import { isUploadRef } from "../pictureRef";
 import type {
   CircleTargetConfig,
   CircleTargetRow,
@@ -198,13 +199,14 @@ function CircleTargetPrint({
             <div className={`grid min-w-0 flex-1 justify-items-center gap-2 px-2 ${twoUp ? "grid-flow-col auto-cols-fr" : "grid-cols-[repeat(auto-fit,minmax(5.5rem,1fr))]"}`}>
               {row.items.map((item, iIdx) => {
                 const clipart = item.clipartId ? getClipartById(item.clipartId) : null;
+                const upload = isUploadRef(item.clipartId);
 
                 return (
                   <div
                     key={iIdx}
                     className={`${twoUp ? "aspect-square w-full max-w-14 p-1 [&_svg]:max-h-full [&_svg]:max-w-full" : "w-16 h-16 sm:w-20 sm:h-20 p-2"} shrink-0 flex items-center justify-center border-2 border-slate-800 rounded-2xl bg-white text-slate-950 shadow-2xs`}
                   >
-                    {clipart ? clipart.renderSvg(twoUp ? 40 : 48) : <span className="font-bold">{item.text || "★"}</span>}
+                    {clipart || upload ? <PictureArt id={item.clipartId} size={twoUp ? 40 : 48} /> : <span className="font-bold">{item.text || "★"}</span>}
                   </div>
                 );
               })}

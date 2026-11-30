@@ -8,6 +8,7 @@ import { ImagePlus } from "lucide-react";
 import { ClipartPickerModal } from "../components/ClipartPickerModal";
 import { MatchingCanvas } from "../components/MatchingCanvas";
 import { getClipartById } from "../clipartLibrary";
+import { pictureName } from "../pictureRef";
 import type {
   KindergartenActivityPlugin,
   KindergartenEditorProps,
@@ -37,7 +38,7 @@ export const pictureMatchDefaultConfig = (): PictureMatchConfig => {
  * first letter. A word answer ("Water" for a fish) is left alone.
  */
 export function afterPicturePick(pair: PictureMatchPair, item: { id: string; name: string }): PictureMatchPair {
-  const oldName = pair.clipartId ? getClipartById(pair.clipartId)?.name : undefined;
+  const oldName = pictureName(pair.clipartId) || undefined;
   const autoNamed = !pair.label || pair.label === oldName;
   const letterMatch = !pair.matchLabel || pair.matchLabel.toUpperCase() === (pair.label?.[0] ?? "").toUpperCase();
   return {
