@@ -5,6 +5,12 @@ import { getClipartById } from "../clipartLibrary";
 import { EditableInstruction } from "../edit-on-page/primitives";
 import { isUploadRef } from "../pictureRef";
 
+/**
+ * When true, an activity draws only its body: no border, question number, instruction or marks.
+ * Used to embed an activity inside another one (a custom activity's block).
+ */
+export const BareFrameContext = React.createContext(false);
+
 /** Bordered activity block with the question number, instruction and marks – same look as the other activities. */
 export function ActivityFrame({
   numberLabel,
@@ -17,6 +23,8 @@ export function ActivityFrame({
   marks?: number;
   children: React.ReactNode;
 }) {
+  const bare = React.useContext(BareFrameContext);
+  if (bare) return <>{children}</>;
   return (
     <div className="my-2 rounded-xl border-2 border-slate-800 bg-white p-3">
       <div className="mb-2 flex items-start justify-between">

@@ -2,7 +2,7 @@
 
 import { ChoiceChips, EditorShell, Field, InstructionField, PictureChip, RowList } from "../editor-kit";
 
-import { PictureArt, PreviewBox } from "./_shared";
+import { BareFrameContext, PictureArt, PreviewBox } from "./_shared";
 import React from "react";
 import { X } from "lucide-react";
 import { getClipartById } from "../clipartLibrary";
@@ -167,23 +167,26 @@ function CircleTargetPrint({
 }: KindergartenPrintProps<CircleTargetConfig>) {
   // with the full width, rows of up to 4 pictures sit two to a line (slightly smaller boxes) instead of one row each
   const twoUp = config.rows.length > 1 && config.rows.every((r) => r.items.length <= 4);
+  const bare = React.useContext(BareFrameContext);
   return (
-    <div className="@container my-2 border-2 border-slate-800 rounded-xl p-3 bg-white">
-      <div className="flex justify-between items-start mb-2">
-        <div className="flex items-start gap-2">
-          {numberLabel && (
-            <span className="font-black text-base text-slate-950 min-w-6">{numberLabel}</span>
+    <div className={bare ? "@container" : "@container my-2 border-2 border-slate-800 rounded-xl p-3 bg-white"}>
+      {!bare && (
+        <div className="flex justify-between items-start mb-2">
+          <div className="flex items-start gap-2">
+            {numberLabel && (
+              <span className="font-black text-base text-slate-950 min-w-6">{numberLabel}</span>
+            )}
+            <span className="font-bold text-sm text-slate-900 leading-snug">
+              {instructionText || config.instruction}
+            </span>
+          </div>
+          {marks !== undefined && (
+            <span className="font-black text-xs text-slate-700 bg-slate-100 px-2 py-0.5 rounded-sm shrink-0">
+              [{marks} {marks === 1 ? "Mark" : "Marks"}]
+            </span>
           )}
-          <span className="font-bold text-sm text-slate-900 leading-snug">
-            {instructionText || config.instruction}
-          </span>
         </div>
-        {marks !== undefined && (
-          <span className="font-black text-xs text-slate-700 bg-slate-100 px-2 py-0.5 rounded-sm shrink-0">
-            [{marks} {marks === 1 ? "Mark" : "Marks"}]
-          </span>
-        )}
-      </div>
+      )}
 
       {config.targetDescription && <p className="mb-2 text-xs font-semibold text-slate-700">{config.targetDescription}</p>}
 

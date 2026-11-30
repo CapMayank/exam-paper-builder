@@ -3,7 +3,7 @@
 import { ChoiceChips, EditorShell, Field, InstructionField, MoreChoices, NumberStepper, PictureChip, PictureChoice, PicturePicker, TextListField, ToggleRow, joinPrompt, splitPrompt } from "../editor-kit";
 import { AddItemTile, canRemove, EditableInstruction, EditableText, RemovableItem, useEditOnPage } from "../edit-on-page";
 
-import { PreviewBox } from "./_shared";
+import { BareFrameContext, PreviewBox } from "./_shared";
 import React from "react";
 import { TraceWriteLines } from "../components/FourLineGuide";
 import type {
@@ -142,25 +142,28 @@ function TraceWritePrint({
 }: KindergartenPrintProps<TraceWriteConfig>) {
   const edit = useEditOnPage<TraceWriteConfig>();
   const lines = Array.isArray(config.lines) ? config.lines : [];
+  const bare = React.useContext(BareFrameContext);
   return (
-    <div className="my-2 border-2 border-slate-800 rounded-xl p-3 bg-white">
-      <div className="flex justify-between items-start mb-2">
-        <div className="flex items-start gap-2">
-          {numberLabel && (
-            <span className="font-black text-base text-slate-950 min-w-6">{numberLabel}</span>
-          )}
-          <EditableInstruction>
-            <span className="font-bold text-sm text-slate-900 leading-snug">
-              {instructionText || config.instruction}
+    <div className={bare ? undefined : "my-2 border-2 border-slate-800 rounded-xl p-3 bg-white"}>
+      {!bare && (
+        <div className="flex justify-between items-start mb-2">
+          <div className="flex items-start gap-2">
+            {numberLabel && (
+              <span className="font-black text-base text-slate-950 min-w-6">{numberLabel}</span>
+            )}
+            <EditableInstruction>
+              <span className="font-bold text-sm text-slate-900 leading-snug">
+                {instructionText || config.instruction}
+              </span>
+            </EditableInstruction>
+          </div>
+          {marks !== undefined && (
+            <span className="font-black text-xs text-slate-700 bg-slate-100 px-2 py-0.5 rounded-sm shrink-0">
+              [{marks} {marks === 1 ? "Mark" : "Marks"}]
             </span>
-          </EditableInstruction>
+          )}
         </div>
-        {marks !== undefined && (
-          <span className="font-black text-xs text-slate-700 bg-slate-100 px-2 py-0.5 rounded-sm shrink-0">
-            [{marks} {marks === 1 ? "Mark" : "Marks"}]
-          </span>
-        )}
-      </div>
+      )}
 
       <TraceWriteLines
         rulingType={config.rulingType}
