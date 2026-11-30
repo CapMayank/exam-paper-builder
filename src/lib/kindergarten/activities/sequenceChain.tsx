@@ -8,7 +8,7 @@ import {
   TextListField,
 } from "../editor-kit";
 
-import { PreviewBox } from "./_shared";
+import { ActivityFrame, PreviewBox } from "./_shared";
 import React from "react";
 import type {
   KindergartenActivityPlugin,
@@ -107,6 +107,11 @@ function SequenceChainEditor({
               { value: "TRAIN", label: "Train" },
               { value: "BUBBLES", label: "Bubbles" },
               { value: "APPLES", label: "Apples on a branch" },
+              { value: "ICE_CREAM", label: "Ice cream cone" },
+              { value: "WORM", label: "Worm" },
+              { value: "FLOWER", label: "Flower" },
+              { value: "BALLOONS", label: "Balloons" },
+              { value: "STAIRS", label: "Stairs" },
             ]}
           />
         }
@@ -118,133 +123,301 @@ function SequenceChainEditor({
   );
 }
 
+const MAX_FIGURE_PARTS = 8;
+
+type Entry = { item: SequenceChainItem; idx: number };
+
+/** What a figure part shows: the value, nothing when blank (the child writes it), or the value faintly in the key. */
+function partText(item: SequenceChainItem, showKey?: boolean) {
+  if (!item.isBlank) return item.value;
+  return showKey ? <span className="text-slate-400">{item.value}</span> : null;
+}
+
+const partAttrs = (item: SequenceChainItem) => ({
+  "data-chain-item": "",
+  "data-blank": item.isBlank ? "" : undefined,
+});
+
+const outline = (item: SequenceChainItem) =>
+  `border-3 bg-white border-slate-900 ${item.isBlank ? "border-dashed" : ""}`;
+
+function chunks(entries: Entry[], size: number): Entry[][] {
+  const out: Entry[][] = [];
+  for (let i = 0; i < entries.length; i += size) out.push(entries.slice(i, i + size));
+  return out;
+}
+
+function IceCreamFigure({ entries, showKey }: { entries: Entry[]; showKey?: boolean }) {
+  return (
+    <div className="flex flex-wrap items-end justify-center gap-8 px-2 py-4">
+      {chunks(entries, MAX_FIGURE_PARTS).map((cone, c) => (
+        <div key={c} data-cone="" className="flex w-24 flex-col-reverse items-center">
+          <svg viewBox="0 0 60 70" className="h-20 w-16 shrink-0" aria-hidden>
+            <polygon points="4,2 56,2 30,68" fill="white" stroke="#0f172a" strokeWidth="3" strokeLinejoin="round" />
+            <g stroke="#0f172a" strokeWidth="1.5">
+              <line x1="14" y1="2" x2="38" y2="40" />
+              <line x1="30" y1="2" x2="46" y2="26" />
+              <line x1="46" y1="2" x2="22" y2="40" />
+              <line x1="30" y1="2" x2="14" y2="26" />
+              <line x1="9" y1="22" x2="51" y2="22" />
+              <line x1="18" y1="42" x2="42" y2="42" />
+            </g>
+          </svg>
+          {cone.map(({ item, idx }) => (
+            <div
+              key={idx}
+              {...partAttrs(item)}
+              className={`relative z-10 -mb-2 flex h-11 w-20 items-center justify-center rounded-full text-2xl font-black text-slate-950 ${outline(item)}`}
+            >
+              {partText(item, showKey)}
+            </div>
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function FlowerFigure({ entries, showKey }: { entries: Entry[]; showKey?: boolean }) {
+  const size = 11.5; // rem
+  const petal = 3.6;
+  const radius = 3.9;
+  return (
+    <div className="flex flex-wrap items-center justify-center gap-6 px-2 py-4">
+      {chunks(entries, MAX_FIGURE_PARTS).map((flower, f) => (
+        <div key={f} className="relative shrink-0" style={{ width: `${size}rem`, height: `${size}rem` }}>
+          <div
+            aria-hidden
+            className="absolute rounded-full border-3 border-slate-900 bg-white"
+            style={{ width: "3rem", height: "3rem", left: `${size / 2 - 1.5}rem`, top: `${size / 2 - 1.5}rem` }}
+          />
+          {flower.map(({ item, idx }, k) => {
+            const a = (k / flower.length) * 2 * Math.PI;
+            const cx = size / 2 + radius * Math.sin(a);
+            const cy = size / 2 - radius * Math.cos(a);
+            return (
+              <div
+                key={idx}
+                {...partAttrs(item)}
+                className={`absolute flex items-center justify-center rounded-full text-2xl font-black text-slate-950 ${outline(item)}`}
+                style={{ width: `${petal}rem`, height: `${petal}rem`, left: `${cx - petal / 2}rem`, top: `${cy - petal / 2}rem` }}
+              >
+                {partText(item, showKey)}
+              </div>
+            );
+          })}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function BalloonsFigure({ entries, showKey }: { entries: Entry[]; showKey?: boolean }) {
+  return (
+    <div className="flex flex-wrap items-end justify-center gap-6 px-2 py-4">
+      {chunks(entries, MAX_FIGURE_PARTS).map((bunch, b) => {
+        const k = bunch.length;
+        return (
+          <div key={b} className="shrink-0" style={{ width: `${k * 4.25}rem` }}>
+            <div className="flex">
+              {bunch.map(({ item, idx }) => (
+                <div key={idx} className="flex flex-1 justify-center">
+                  <div
+                    {...partAttrs(item)}
+                    className={`flex h-[4.5rem] w-14 items-center justify-center rounded-[50%_50%_50%_50%/45%_45%_55%_55%] text-2xl font-black text-slate-950 ${outline(item)}`}
+                  >
+                    {partText(item, showKey)}
+                  </div>
+                </div>
+              ))}
+            </div>
+            <svg viewBox={`0 0 ${k * 100} 60`} preserveAspectRatio="none" className="block h-14 w-full" aria-hidden>
+              {bunch.map(({ idx }, i) => (
+                <line
+                  key={idx}
+                  x1={i * 100 + 50}
+                  y1="0"
+                  x2={k * 50}
+                  y2="60"
+                  stroke="#0f172a"
+                  strokeWidth="2"
+                  vectorEffect="non-scaling-stroke"
+                />
+              ))}
+            </svg>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function StairsFigure({ entries, showKey }: { entries: Entry[]; showKey?: boolean }) {
+  return (
+    <div className="space-y-4 px-2 py-4">
+      {chunks(entries, 10).map((flight, f) => (
+        <div key={f} className="flex items-end">
+          {flight.map(({ item, idx }, i) => (
+            <div
+              key={idx}
+              {...partAttrs(item)}
+              className={`-ml-[3px] flex max-w-[4.75rem] flex-1 items-start justify-center pt-1 text-2xl font-black text-slate-950 first:ml-0 ${outline(item)}`}
+              style={{ height: `${3 + i * 1.4}rem` }}
+            >
+              {partText(item, showKey)}
+            </div>
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function SequenceChainBody({ config, showKey }: { config: SequenceChainConfig; showKey?: boolean }) {
+  const n = config.items.length;
+  const entries: Entry[] = config.items.map((item, idx) => ({ item, idx }));
+  if (config.theme === "ICE_CREAM") return <IceCreamFigure entries={entries} showKey={showKey} />;
+  if (config.theme === "FLOWER") return <FlowerFigure entries={entries} showKey={showKey} />;
+  if (config.theme === "BALLOONS") return <BalloonsFigure entries={entries} showKey={showKey} />;
+  if (config.theme === "STAIRS") return <StairsFigure entries={entries} showKey={showKey} />;
+
+  const lines = Math.max(1, Math.ceil(n / 10));
+  const perRow = Math.max(1, Math.ceil(n / lines));
+  const apples = config.theme === "APPLES";
+  const worm = config.theme === "WORM";
+  const bubbleText = perRow <= 7 ? "text-2xl" : "text-xl";
+  // room the caterpillar head / engine takes at the start of the first line; later lines are indented to match
+  const headRem =
+    config.theme === "CATERPILLAR" ? 4.25 : config.theme === "TRAIN" ? 5.25 : worm ? 4 : 0;
+  const rows = Array.from({ length: lines }, (_, r) => entries.slice(r * perRow, (r + 1) * perRow));
+  // Chain: up to 10 bubbles a line, shrunk to fit it; a longer chain is split into even lines, each bubble the same size
+  return (
+    <div className="space-y-4 px-2 py-4">
+      {rows.map((row, r) => (
+        <div key={r} className="flex items-center">
+          {r === 0 ? (
+            <>
+              {config.theme === "CATERPILLAR" && (
+                <div className="relative mr-1 shrink-0 w-16 h-16 rounded-full border-3 border-slate-900 bg-white flex flex-col items-center justify-center text-slate-900 shadow-xs">
+                  {/* Antennae */}
+                  <div className="absolute -top-3.5 left-2.5 w-3.5 h-3.5 border-t-2 border-r-2 border-slate-900 rounded-tr-full" />
+                  <div className="absolute -top-3.5 right-2.5 w-3.5 h-3.5 border-t-2 border-l-2 border-slate-900 rounded-tl-full" />
+                  {/* Eyes */}
+                  <div className="flex gap-2.5 mb-0.5">
+                    <div className="w-2 h-2 rounded-full bg-slate-900" />
+                    <div className="w-2 h-2 rounded-full bg-slate-900" />
+                  </div>
+                  {/* Smile */}
+                  <div className="w-5 h-2.5 border-b-2 border-slate-900 rounded-b-full" />
+                </div>
+              )}
+              {/* Worm head: a plain circle with eyes and a smile */}
+              {worm && (
+                <div
+                  data-worm-head=""
+                  className="mr-1 flex h-14 w-14 shrink-0 flex-col items-center justify-center rounded-full border-3 border-slate-900 bg-white"
+                >
+                  <div className="mb-0.5 flex gap-2.5">
+                    <div className="h-2 w-2 rounded-full bg-slate-900" />
+                    <div className="h-2 w-2 rounded-full bg-slate-900" />
+                  </div>
+                  <div className="h-2.5 w-5 rounded-b-full border-b-2 border-slate-900" />
+                </div>
+              )}
+              {/* Train Engine if theme is TRAIN */}
+              {config.theme === "TRAIN" && (
+                <div className="mr-1 shrink-0 w-20 h-16 border-3 border-slate-900 rounded-lg bg-white flex flex-col items-center justify-between p-1">
+                  <div className="flex justify-between w-full px-1">
+                    <div className="w-3 h-4 bg-slate-900" />
+                    <div className="w-5 h-4 border border-slate-900 rounded-xs" />
+                  </div>
+                  <span className="text-[10px] font-black tracking-widest text-slate-900">
+                    ENGINE
+                  </span>
+                  <div className="flex gap-2">
+                    <div className="w-3.5 h-3.5 rounded-full border-2 border-slate-900" />
+                    <div className="w-3.5 h-3.5 rounded-full border-2 border-slate-900" />
+                  </div>
+                </div>
+              )}
+            </>
+          ) : (
+            headRem > 0 && (
+              <div
+                className="shrink-0"
+                style={{ width: `${headRem}rem` }}
+                aria-hidden
+              />
+            )
+          )}
+          {row.map(({ item, idx }) => (
+            <div
+              key={idx}
+              className="flex max-w-[4.75rem] items-center"
+              style={{ width: `calc((100% - ${headRem}rem) / ${perRow})` }}
+            >
+              {/* Connecting link; on the apple theme it is the branch */}
+              <div className={`w-3 shrink-0 bg-slate-900 ${apples ? "h-1.5" : "h-1"}`} />
+
+              {/* Bubble (an apple with a stem when hanging from the branch) */}
+              <div
+                data-apple={apples ? "" : undefined}
+                {...(worm ? partAttrs(item) : {})}
+                className={`relative aspect-square min-w-0 flex-1 border-3 border-slate-900 flex items-center justify-center font-black ${
+                  apples ? "rounded-[50%_50%_45%_45%/40%_40%_60%_60%]" : "rounded-full"
+                } ${bubbleText} ${
+                  item.isBlank
+                    ? "bg-slate-50/60 border-dashed border-slate-400"
+                    : "bg-white text-slate-950"
+                }`}
+              >
+                {apples && <span aria-hidden className="absolute -top-2.5 left-1/2 h-2.5 w-0.5 bg-slate-900" />}
+                {item.isBlank ? (
+                  showKey && worm ? (
+                    <span className="text-slate-400">{item.value}</span>
+                  ) : (
+                    <span className="text-slate-300 text-xs font-mono select-none">
+                      •
+                    </span>
+                  )
+                ) : (
+                  item.value
+                )}
+              </div>
+              {/* The worm's tail tapers off the last circle */}
+              {worm && idx === n - 1 && (
+                <div
+                  data-worm-tail=""
+                  aria-hidden
+                  className="h-4 w-4 shrink-0 bg-slate-900"
+                  style={{ clipPath: "polygon(0 0, 100% 50%, 0 100%)" }}
+                />
+              )}
+            </div>
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function SequenceChainPrint({
   config,
   instructionText,
   numberLabel,
   marks,
 }: KindergartenPrintProps<SequenceChainConfig>) {
-  const n = config.items.length;
-  const lines = Math.max(1, Math.ceil(n / 10));
-  const perRow = Math.max(1, Math.ceil(n / lines));
-  const apples = config.theme === "APPLES";
-  const bubbleText = perRow <= 7 ? "text-2xl" : "text-xl";
-  // room the caterpillar head / engine takes at the start of the first line; later lines are indented to match
-  const headRem =
-    config.theme === "CATERPILLAR" ? 4.25 : config.theme === "TRAIN" ? 5.25 : 0;
-  const rows = Array.from({ length: lines }, (_, r) =>
-    config.items
-      .map((item, idx) => ({ item, idx }))
-      .slice(r * perRow, (r + 1) * perRow),
-  );
   return (
-    <div className="my-2 border-2 border-slate-800 rounded-xl p-3 bg-white">
-      <div className="flex justify-between items-start mb-2">
-        <div className="flex items-start gap-2">
-          {numberLabel && (
-            <span className="font-black text-base text-slate-950 min-w-6">
-              {numberLabel}
-            </span>
-          )}
-          <span className="font-bold text-sm text-slate-900 leading-snug">
-            {instructionText || config.instruction}
-          </span>
-        </div>
-        {marks !== undefined && (
-          <span className="font-black text-xs text-slate-700 bg-slate-100 px-2 py-0.5 rounded-sm shrink-0">
-            [{marks} {marks === 1 ? "Mark" : "Marks"}]
-          </span>
-        )}
-      </div>
-
-      {/* Chain: up to 10 bubbles a line, shrunk to fit it; a longer chain is split into even lines, each bubble the same size */}
-      <div className="space-y-4 px-2 py-4">
-        {rows.map((row, r) => (
-          <div key={r} className="flex items-center">
-            {r === 0 ? (
-              <>
-                {config.theme === "CATERPILLAR" && (
-                  <div className="relative mr-1 shrink-0 w-16 h-16 rounded-full border-3 border-slate-900 bg-white flex flex-col items-center justify-center text-slate-900 shadow-xs">
-                    {/* Antennae */}
-                    <div className="absolute -top-3.5 left-2.5 w-3.5 h-3.5 border-t-2 border-r-2 border-slate-900 rounded-tr-full" />
-                    <div className="absolute -top-3.5 right-2.5 w-3.5 h-3.5 border-t-2 border-l-2 border-slate-900 rounded-tl-full" />
-                    {/* Eyes */}
-                    <div className="flex gap-2.5 mb-0.5">
-                      <div className="w-2 h-2 rounded-full bg-slate-900" />
-                      <div className="w-2 h-2 rounded-full bg-slate-900" />
-                    </div>
-                    {/* Smile */}
-                    <div className="w-5 h-2.5 border-b-2 border-slate-900 rounded-b-full" />
-                  </div>
-                )}
-                {/* Train Engine if theme is TRAIN */}
-                {config.theme === "TRAIN" && (
-                  <div className="mr-1 shrink-0 w-20 h-16 border-3 border-slate-900 rounded-lg bg-white flex flex-col items-center justify-between p-1">
-                    <div className="flex justify-between w-full px-1">
-                      <div className="w-3 h-4 bg-slate-900" />
-                      <div className="w-5 h-4 border border-slate-900 rounded-xs" />
-                    </div>
-                    <span className="text-[10px] font-black tracking-widest text-slate-900">
-                      ENGINE
-                    </span>
-                    <div className="flex gap-2">
-                      <div className="w-3.5 h-3.5 rounded-full border-2 border-slate-900" />
-                      <div className="w-3.5 h-3.5 rounded-full border-2 border-slate-900" />
-                    </div>
-                  </div>
-                )}
-              </>
-            ) : (
-              headRem > 0 && (
-                <div
-                  className="shrink-0"
-                  style={{ width: `${headRem}rem` }}
-                  aria-hidden
-                />
-              )
-            )}
-            {row.map(({ item, idx }) => (
-              <div
-                key={idx}
-                className="flex max-w-[4.75rem] items-center"
-                style={{ width: `calc((100% - ${headRem}rem) / ${perRow})` }}
-              >
-                {/* Connecting link; on the apple theme it is the branch */}
-                <div className={`w-3 shrink-0 bg-slate-900 ${apples ? "h-1.5" : "h-1"}`} />
-
-                {/* Bubble (an apple with a stem when hanging from the branch) */}
-                <div
-                  data-apple={apples ? "" : undefined}
-                  className={`relative aspect-square min-w-0 flex-1 border-3 border-slate-900 flex items-center justify-center font-black ${
-                    apples ? "rounded-[50%_50%_45%_45%/40%_40%_60%_60%]" : "rounded-full"
-                  } ${bubbleText} ${
-                    item.isBlank
-                      ? "bg-slate-50/60 border-dashed border-slate-400"
-                      : "bg-white text-slate-950"
-                  }`}
-                >
-                  {apples && <span aria-hidden className="absolute -top-2.5 left-1/2 h-2.5 w-0.5 bg-slate-900" />}
-                  {item.isBlank ? (
-                    <span className="text-slate-300 text-xs font-mono select-none">
-                      •
-                    </span>
-                  ) : (
-                    item.value
-                  )}
-                </div>
-              </div>
-            ))}
-          </div>
-        ))}
-      </div>
-    </div>
+    <ActivityFrame numberLabel={numberLabel} instruction={instructionText || config.instruction} marks={marks}>
+      <SequenceChainBody config={config} />
+    </ActivityFrame>
   );
 }
 
 export const sequenceChainPlugin: KindergartenActivityPlugin<SequenceChainConfig> =
   {
     type: "KDG_SEQUENCE_CHAIN",
-    label: "Missing Sequence Chain (Caterpillar / Train)",
+    label: "Missing Sequence Chain (Caterpillar / Train / Cone / Flower)",
     shortLabel: "Missing Sequence",
     category: "general",
     description:

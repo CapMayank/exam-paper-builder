@@ -165,7 +165,7 @@ export interface SequenceChainItem {
 }
 
 export interface SequenceChainConfig {
-  theme: "CATERPILLAR" | "TRAIN" | "BUBBLES" | "APPLES";
+  theme: "CATERPILLAR" | "TRAIN" | "BUBBLES" | "APPLES" | "ICE_CREAM" | "WORM" | "FLOWER" | "BALLOONS" | "STAIRS";
   items: SequenceChainItem[];
   instruction: string;
 }
