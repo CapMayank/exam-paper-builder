@@ -45,6 +45,22 @@ const embeddedAt = (config: CustomActivityConfig, at: BlockAt) => {
   return b?.kind === "ACTIVITY" ? b : undefined;
 };
 
+/** An embedded activity picked for editing, with the line-up of blocks it was picked in. */
+export type Selection = { at: BlockAt; layout: string };
+
+/** Every item's blocks in order (kinds, and the activity type of each embedded one). */
+export const layoutOf = (config: CustomActivityConfig) =>
+  config.cells.map((cell) => cell.blocks.map((b) => (b.kind === "ACTIVITY" ? `ACTIVITY:${b.type}` : b.kind)).join(",")).join("|");
+
+/**
+ * Where the picked activity still is: none once an item or piece was added, removed or moved, as the position
+ * might then hold another block. Editing the activity itself keeps it picked.
+ */
+export function selectedBlock(config: CustomActivityConfig, selection: Selection | null): BlockAt | null {
+  if (!selection || selection.layout !== layoutOf(config) || !embeddedAt(config, selection.at)) return null;
+  return selection.at;
+}
+
 /** The panel of one embedded activity: its own side panel (or editor), without an instruction, which it doesn't print. */
 export function EmbeddedBlockPanel({ config, at, onChange, onBack }: { config: CustomActivityConfig; at: BlockAt; onChange: (c: CustomActivityConfig) => void; onBack: () => void }) {
   const block = embeddedAt(config, at);
@@ -71,12 +87,15 @@ export function EmbeddedBlockPanel({ config, at, onChange, onBack }: { config: C
 
 export function CustomPanel(props: KindergartenEditorProps<CustomActivityConfig>) {
   // the embedded activity being edited here; kept in the panel, as the studio selects whole activities only
-  const [selected, setSelected] = useState<BlockAt | null>(null);
+  const [selected, setSelected] = useState<Selection | null>(null);
   const config = normalizeCustomConfig(props.config);
-  if (selected && embeddedAt(config, selected)) {
-    return <EmbeddedBlockPanel config={config} at={selected} onChange={props.onChange} onBack={() => setSelected(null)} />;
+  const at = selectedBlock(config, selected);
+  // the blocks moved under the selection: back to the custom activity, and stay there
+  if (selected && !at) setSelected(null);
+  if (at) {
+    return <EmbeddedBlockPanel config={config} at={at} onChange={props.onChange} onBack={() => setSelected(null)} />;
   }
-  return <CustomShapePanel config={config} onChange={props.onChange} onEditBlock={setSelected} />;
+  return <CustomShapePanel config={config} onChange={props.onChange} onEditBlock={(pick) => setSelected({ at: pick, layout: layoutOf(config) })} />;
 }
 
 function CustomShapePanel({ config, onChange, onEditBlock }: { config: CustomActivityConfig; onChange: (c: CustomActivityConfig) => void; onEditBlock: (at: BlockAt) => void }) {

@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { addPiece, SHAPES, startWithShape } from "../customShapes";
+import { addItem, addPiece, SHAPES, startWithShape } from "../customShapes";
 import type { CustomActivityConfig, CustomBlock } from "../customActivity";
-import { CustomPanel, EmbeddedBlockPanel } from "./customPanel";
+import { CustomPanel, EmbeddedBlockPanel, layoutOf, selectedBlock } from "./customPanel";
 import { numberNeighboursDefaultConfig } from "./numberNeighbours";
 
 const render = (c: CustomActivityConfig) => renderToStaticMarkup(<CustomPanel config={c} onChange={() => {}} instructionText="" onInstructionChange={() => {}} />);
@@ -59,6 +59,24 @@ describe("custom activity panel", () => {
       expect(html.indexOf("Back to custom activity")).toBeLessThan(html.indexOf("Number Neighbours"));
       expect(html).not.toContain('aria-label="Instruction"');
       expect(html).toContain("Find the number"); // the neighbours editor's own choices
+    });
+
+    it("stays picked while the activity is edited, and lets go once the blocks move", () => {
+      const at = { cell: 0, block: 1 };
+      const sel = { at, layout: layoutOf(withActivity) };
+      expect(selectedBlock(withActivity, sel)).toEqual(at);
+      // its own config changed: still the same block
+      const edited = { ...withActivity, cells: [{ blocks: [withActivity.cells[0].blocks[0], { ...neighbours, config: { ...numberNeighboursDefaultConfig(), mode: "BEFORE" } }] }] };
+      expect(selectedBlock(edited, sel)).toEqual(at);
+      // a piece before it taken out: position 1 is gone or another block
+      expect(selectedBlock({ ...withActivity, cells: [{ blocks: [neighbours] }] }, sel)).toBeNull();
+      // pieces swapped: position 1 now holds the picture
+      expect(selectedBlock({ ...withActivity, cells: [{ blocks: [neighbours, withActivity.cells[0].blocks[0]] }] }, sel)).toBeNull();
+      // a second activity of another type put in its place
+      expect(selectedBlock({ ...withActivity, cells: [{ blocks: [withActivity.cells[0].blocks[0], { ...neighbours, type: "KDG_VERTICAL_SUM" }] }] }, sel)).toBeNull();
+      // an item added
+      expect(selectedBlock(addItem(withActivity), sel)).toBeNull();
+      expect(selectedBlock(withActivity, null)).toBeNull();
     });
   });
 });
