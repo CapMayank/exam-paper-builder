@@ -109,6 +109,16 @@ describe("ranges and rows of ten", () => {
     const c2 = { ...config, items: chainFromRange(50, 31) };
     expect(renderToStaticMarkup(<SequenceChainBody config={c2} />).match(/<div class="flex items-center">/g)).toHaveLength(2);
   });
+  it("gives the worm's tail its own room so every circle keeps the same width", () => {
+    const config: SequenceChainConfig = { theme: "WORM", instruction: "", rowBreak: "TENS", items: chainFromRange(50, 31) };
+    const html = renderToStaticMarkup(<SequenceChainBody config={config} />);
+    const widths = html.match(/style="width:calc\([^"]*\)"/g) ?? [];
+    expect(widths).toHaveLength(20);
+    expect(new Set(widths).size).toBe(1);
+    expect(html.match(/data-worm-tail/g)).toHaveLength(1);
+    const lastItem = html.slice(html.lastIndexOf('style="width:calc('));
+    expect(lastItem.indexOf("data-worm-tail")).toBeGreaterThan(lastItem.indexOf("</div></div>"));
+  });
   it("shows the range form and the cap hint in the editor", () => {
     const Editor = sequenceChainPlugin.renderEditor;
     const render = (cfg: SequenceChainConfig) =>

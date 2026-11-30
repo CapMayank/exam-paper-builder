@@ -101,7 +101,7 @@ export function CountMatchBody({ config: given, showKey }: { config: CountMatchC
                       ))}
                     </div>
                   </EditablePicture>
-                  <span className="ml-auto pr-1"><Dot /></span>
+                  <span className="ml-auto pl-3 pr-1"><Dot /></span>
                 </div>
                 <div className="w-10 shrink-0 sm:w-14" />
                 <div className="flex min-w-0 flex-1 items-center justify-end gap-2">

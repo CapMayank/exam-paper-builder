@@ -356,7 +356,6 @@ function StairsFigure({ entries, showKey }: { entries: Entry[]; showKey?: boolea
 }
 
 export function SequenceChainBody({ config, showKey }: { config: SequenceChainConfig; showKey?: boolean }) {
-  const n = config.items.length;
   const entries: Entry[] = config.items.map((item, idx) => ({ item, idx }));
   if (config.theme === "ICE_CREAM") return <IceCreamFigure entries={entries} showKey={showKey} />;
   if (config.theme === "FLOWER") return <FlowerFigure entries={entries} showKey={showKey} />;
@@ -368,6 +367,8 @@ export function SequenceChainBody({ config, showKey }: { config: SequenceChainCo
   // room the caterpillar head / engine takes at the start of the first line; later lines are indented to match
   const headRem =
     config.theme === "CATERPILLAR" ? 4.25 : config.theme === "TRAIN" ? 5.25 : worm ? 4 : 0;
+  // the worm's tail has its own fixed room after the last circle, so every circle stays the same size
+  const tailRem = worm ? 1 : 0;
   const split = config.rowBreak === "TENS" ? tensRows(entries.map((e) => e.item)) : evenRows(entries.map((e) => e.item));
   const rows = split.map((r, i) => {
     const offset = split.slice(0, i).reduce((sum, prev) => sum + prev.length, 0);
@@ -439,7 +440,7 @@ export function SequenceChainBody({ config, showKey }: { config: SequenceChainCo
             <div
               key={idx}
               className="flex max-w-[4.75rem] items-center"
-              style={{ width: `calc((100% - ${headRem}rem) / ${perRow})` }}
+              style={{ width: `calc((100% - ${headRem + tailRem}rem) / ${perRow})` }}
             >
               {/* Connecting link; on the apple theme it is the branch */}
               <div className={`w-3 shrink-0 bg-slate-900 ${apples ? "h-1.5" : "h-1"}`} />
@@ -469,17 +470,17 @@ export function SequenceChainBody({ config, showKey }: { config: SequenceChainCo
                   item.value
                 )}
               </div>
-              {/* The worm's tail tapers off the last circle */}
-              {worm && idx === n - 1 && (
-                <div
-                  data-worm-tail=""
-                  aria-hidden
-                  className="h-4 w-4 shrink-0 bg-slate-900"
-                  style={{ clipPath: "polygon(0 0, 100% 50%, 0 100%)" }}
-                />
-              )}
             </div>
           ))}
+          {/* The worm's tail tapers off the last circle, outside the items' widths */}
+          {worm && r === rows.length - 1 && (
+            <div
+              data-worm-tail=""
+              aria-hidden
+              className="h-4 w-4 shrink-0 bg-slate-900"
+              style={{ clipPath: "polygon(0 0, 100% 50%, 0 100%)" }}
+            />
+          )}
         </div>
       ))}
     </div>
