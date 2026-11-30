@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
-import { SequenceChainBody, sequenceChainDefaultConfig } from "./sequenceChain";
+import {
+  MAX_CHAIN_ITEMS,
+  SequenceChainBody,
+  chainFromRange,
+  sequenceChainDefaultConfig,
+  sequenceChainPlugin,
+  tensRows,
+} from "./sequenceChain";
 import type { SequenceChainConfig } from "../types";
 
 const six = (theme: SequenceChainConfig["theme"]): SequenceChainConfig => ({
@@ -36,5 +43,61 @@ describe("new figure themes", () => {
       'class="relative aspect-square min-w-0 flex-1 border-3 border-slate-900 flex items-center justify-center font-black rounded-full text-2xl bg-white text-slate-950"',
     );
     expect(html).toContain('class="flex max-w-[4.75rem] items-center"');
+  });
+});
+
+const rowLengths = (a: number, b: number) =>
+  tensRows(chainFromRange(a, b)).map((r) => r.length);
+
+describe("ranges and rows of ten", () => {
+  it("makes a countdown with only the first number written", () => {
+    const items = chainFromRange(50, 31);
+    expect(items).toHaveLength(20);
+    expect(items[0]).toEqual({ value: "50", isBlank: false });
+    expect(items.slice(1).every((i) => i.isBlank)).toBe(true);
+    expect(items[19].value).toBe("31");
+  });
+  it("counts up as well", () => {
+    expect(chainFromRange(3, 6).map((i) => i.value)).toEqual(["3", "4", "5", "6"]);
+  });
+  it("caps a long range at 60 items", () => {
+    expect(MAX_CHAIN_ITEMS).toBe(60);
+    expect(chainFromRange(100, 1)).toHaveLength(60);
+  });
+  it("ends each row at a number ending in 1 when counting down", () => {
+    expect(rowLengths(50, 31)).toEqual([10, 10]);
+    expect(rowLengths(47, 25)).toEqual([7, 10, 6]);
+    expect(rowLengths(47, 22)).toEqual([7, 10, 9]);
+  });
+  it("ends each row at a number ending in 0 when counting up", () => {
+    expect(rowLengths(1, 20)).toEqual([10, 10]);
+    expect(rowLengths(5, 23)).toEqual([6, 10, 3]);
+  });
+  it("falls back to the even split for non-numbers", () => {
+    const items = ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L"].map((value) => ({ value, isBlank: false }));
+    expect(tensRows(items).map((r) => r.length)).toEqual([6, 6]);
+  });
+  it("breaks rows by tens in the print, for worm, caterpillar and train", () => {
+    for (const theme of ["WORM", "CATERPILLAR", "TRAIN"] as const) {
+      const config: SequenceChainConfig = { theme, instruction: "", rowBreak: "TENS", items: chainFromRange(47, 25) };
+      const html = renderToStaticMarkup(<SequenceChainBody config={config} />);
+      expect(html.match(/<div class="flex items-center">/g)).toHaveLength(3);
+    }
+  });
+  it("keeps the even split without rowBreak", () => {
+    const config: SequenceChainConfig = { theme: "WORM", instruction: "", items: chainFromRange(47, 25) };
+    expect(renderToStaticMarkup(<SequenceChainBody config={config} />).match(/<div class="flex items-center">/g)).toHaveLength(3);
+    const c2 = { ...config, items: chainFromRange(50, 31) };
+    expect(renderToStaticMarkup(<SequenceChainBody config={c2} />).match(/<div class="flex items-center">/g)).toHaveLength(2);
+  });
+  it("shows the range form and the cap hint in the editor", () => {
+    const Editor = sequenceChainPlugin.renderEditor;
+    const render = (cfg: SequenceChainConfig) =>
+      renderToStaticMarkup(
+        <Editor config={cfg} onChange={() => {}} instructionText="" onInstructionChange={() => {}} />,
+      );
+    const html = render(sequenceChainDefaultConfig());
+    expect(html).toContain("Make from a range");
+    expect(html).toContain("at most 60");
   });
 });

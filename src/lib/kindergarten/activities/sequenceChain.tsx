@@ -34,6 +34,43 @@ export const sequenceChainDefaultConfig = (): SequenceChainConfig => {
   };
 };
 
+function RangeForm({ config, onChange }: { config: SequenceChainConfig; onChange: (c: SequenceChainConfig) => void }) {
+  const [start, setStart] = React.useState("50");
+  const [end, setEnd] = React.useState("31");
+  const a = Number(start);
+  const b = Number(end);
+  const valid = start.trim() !== "" && end.trim() !== "" && Number.isFinite(a) && Number.isFinite(b);
+  const capped = valid && Math.abs(Math.round(b) - Math.round(a)) + 1 > MAX_CHAIN_ITEMS;
+  const input = "h-9 w-20 rounded-lg border border-slate-300 px-2 text-sm font-bold text-slate-900";
+  return (
+    <Field label="Make from a range" hint={`A chain holds at most ${MAX_CHAIN_ITEMS} items`}>
+      <div className="flex flex-wrap items-end gap-2">
+        <label className="text-xs font-bold text-slate-600">
+          Start
+          <input type="number" value={start} onChange={(e) => setStart(e.target.value)} className={`${input} mt-1 block`} />
+        </label>
+        <label className="text-xs font-bold text-slate-600">
+          End
+          <input type="number" value={end} onChange={(e) => setEnd(e.target.value)} className={`${input} mt-1 block`} />
+        </label>
+        <button
+          type="button"
+          disabled={!valid}
+          onClick={() => onChange({ ...config, items: chainFromRange(a, b), rowBreak: "TENS" })}
+          className="h-9 rounded-lg bg-slate-900 px-4 text-sm font-bold text-white disabled:opacity-40"
+        >
+          Make
+        </button>
+      </div>
+      {capped && (
+        <p className="mt-1 text-xs font-bold text-amber-600">
+          That is more than {MAX_CHAIN_ITEMS}, so only the first {MAX_CHAIN_ITEMS} numbers are made.
+        </p>
+      )}
+    </Field>
+  );
+}
+
 function SequenceChainEditor({
   config,
   onChange,
@@ -67,6 +104,7 @@ function SequenceChainEditor({
               onChange={onInstructionChange}
               defaultValue={config.instruction}
             />
+            <RangeForm config={config} onChange={onChange} />
             <TextListField
               label="Items in order"
               values={config.items.map((i) => i.value)}
@@ -126,6 +164,48 @@ function SequenceChainEditor({
 const MAX_FIGURE_PARTS = 8;
 
 type Entry = { item: SequenceChainItem; idx: number };
+
+export const MAX_CHAIN_ITEMS = 60;
+
+/** Every number from start to end (either direction); only the first is written, the rest are blanks. */
+export function chainFromRange(start: number, end: number): SequenceChainItem[] {
+  if (!Number.isFinite(start) || !Number.isFinite(end)) return [];
+  const a = Math.round(start);
+  const b = Math.round(end);
+  const step = b >= a ? 1 : -1;
+  const count = Math.min(Math.abs(b - a) + 1, MAX_CHAIN_ITEMS);
+  return Array.from({ length: count }, (_, i) => ({ value: String(a + i * step), isBlank: i > 0 }));
+}
+
+/** Even lines of at most ten, as the chain has always been split. */
+function evenRows<T>(items: T[]): T[][] {
+  const lines = Math.max(1, Math.ceil(items.length / 10));
+  const perRow = Math.max(1, Math.ceil(items.length / lines));
+  return Array.from({ length: lines }, (_, r) => items.slice(r * perRow, (r + 1) * perRow));
+}
+
+/**
+ * Rows that end at a number ending in 1 when counting down (50..41 | 40..31) or in 0 when counting up
+ * (1..10 | 11..20). Judged from the values; a chain that is not all whole numbers splits evenly.
+ */
+export function tensRows<T extends SequenceChainItem>(items: T[]): T[][] {
+  const nums = items.map((i) => (/^\d+$/.test(i.value.trim()) ? Number(i.value) : NaN));
+  if (items.length === 0 || nums.some((x) => Number.isNaN(x))) return evenRows(items);
+  const down = nums.length > 1 && nums[1] < nums[0];
+  const endDigit = down ? 1 : 0;
+  const rows: T[][] = [];
+  let row: T[] = [];
+  items.forEach((item, i) => {
+    row.push(item);
+    if (nums[i] % 10 === endDigit && i < items.length - 1) {
+      rows.push(row);
+      row = [];
+    }
+  });
+  if (row.length) rows.push(row);
+  return rows;
+}
+
 
 /** What a figure part shows: the value, nothing when blank (the child writes it), or the value faintly in the key. */
 function partText(item: SequenceChainItem, showKey?: boolean) {
@@ -281,15 +361,18 @@ export function SequenceChainBody({ config, showKey }: { config: SequenceChainCo
   if (config.theme === "BALLOONS") return <BalloonsFigure entries={entries} showKey={showKey} />;
   if (config.theme === "STAIRS") return <StairsFigure entries={entries} showKey={showKey} />;
 
-  const lines = Math.max(1, Math.ceil(n / 10));
-  const perRow = Math.max(1, Math.ceil(n / lines));
   const apples = config.theme === "APPLES";
   const worm = config.theme === "WORM";
-  const bubbleText = perRow <= 7 ? "text-2xl" : "text-xl";
   // room the caterpillar head / engine takes at the start of the first line; later lines are indented to match
   const headRem =
     config.theme === "CATERPILLAR" ? 4.25 : config.theme === "TRAIN" ? 5.25 : worm ? 4 : 0;
-  const rows = Array.from({ length: lines }, (_, r) => entries.slice(r * perRow, (r + 1) * perRow));
+  const split = config.rowBreak === "TENS" ? tensRows(entries.map((e) => e.item)) : evenRows(entries.map((e) => e.item));
+  const rows = split.map((r, i) => {
+    const offset = split.slice(0, i).reduce((sum, prev) => sum + prev.length, 0);
+    return entries.slice(offset, offset + r.length);
+  });
+  const perRow = Math.max(1, ...rows.map((r) => r.length));
+  const bubbleText = perRow <= 7 ? "text-2xl" : "text-xl";
   // Chain: up to 10 bubbles a line, shrunk to fit it; a longer chain is split into even lines, each bubble the same size
   return (
     <div className="space-y-4 px-2 py-4">

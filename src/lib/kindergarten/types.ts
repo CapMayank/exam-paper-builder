@@ -167,6 +167,7 @@ export interface SequenceChainItem {
 export interface SequenceChainConfig {
   theme: "CATERPILLAR" | "TRAIN" | "BUBBLES" | "APPLES" | "ICE_CREAM" | "WORM" | "FLOWER" | "BALLOONS" | "STAIRS";
   items: SequenceChainItem[];
+  rowBreak?: "TENS"; // start a new row after each ten (…41 | 40…, or …10 | 11…)
   instruction: string;
 }
 
