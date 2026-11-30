@@ -5,6 +5,7 @@ import {
   EditorShell,
   Field,
   InstructionField,
+  NumberStepper,
   TextListField,
 } from "../editor-kit";
 
@@ -34,6 +35,24 @@ export const sequenceChainDefaultConfig = (): SequenceChainConfig => {
   };
 };
 
+const FIGURE_COUNT_LABEL: Partial<Record<SequenceChainConfig["theme"], string>> = {
+  ICE_CREAM: "How many cones",
+  FLOWER: "How many flowers",
+  BALLOONS: "How many bunches",
+  STAIRS: "How many staircases",
+};
+
+function figureStepperValue(figures?: number): number {
+  return figures !== undefined && Number.isInteger(figures)
+    ? Math.min(4, Math.max(1, figures))
+    : 1;
+}
+
+/** Generate items from a number range while preserving existing chain settings such as theme and figure count. */
+export function applyChainRange(config: SequenceChainConfig, start: number, end: number): SequenceChainConfig {
+  return { ...config, items: chainFromRange(start, end), rowBreak: "TENS" };
+}
+
 function RangeForm({ config, onChange }: { config: SequenceChainConfig; onChange: (c: SequenceChainConfig) => void }) {
   const [start, setStart] = React.useState("50");
   const [end, setEnd] = React.useState("31");
@@ -56,7 +75,7 @@ function RangeForm({ config, onChange }: { config: SequenceChainConfig; onChange
         <button
           type="button"
           disabled={!valid}
-          onClick={() => onChange({ ...config, items: chainFromRange(a, b), rowBreak: "TENS" })}
+          onClick={() => onChange(applyChainRange(config, a, b))}
           className="h-9 rounded-lg bg-slate-900 px-4 text-sm font-bold text-white disabled:opacity-40"
         >
           Make
@@ -92,6 +111,7 @@ function SequenceChainEditor({
         i === idx ? { ...it, isBlank: !it.isBlank } : it,
       ),
     });
+  const figureLabel = FIGURE_COUNT_LABEL[config.theme];
 
   return (
     <div className="space-y-4">
@@ -104,6 +124,15 @@ function SequenceChainEditor({
               onChange={onInstructionChange}
               defaultValue={config.instruction}
             />
+            {figureLabel && (
+              <NumberStepper
+                label={figureLabel}
+                value={figureStepperValue(config.figures)}
+                min={1}
+                max={4}
+                onChange={(figures) => onChange({ ...config, figures })}
+              />
+            )}
             <RangeForm config={config} onChange={onChange} />
             <TextListField
               label="Items in order"
@@ -164,6 +193,14 @@ function SequenceChainEditor({
 const MAX_FIGURE_PARTS = 8;
 /** A bunch of balloons stays narrow enough for a half-width column. */
 export const MAX_BALLOONS_PER_BUNCH = 4;
+const MAX_STAIRS_STEPS = 10;
+
+const FIGURE_CAPS: Partial<Record<SequenceChainConfig["theme"], number>> = {
+  ICE_CREAM: MAX_FIGURE_PARTS,
+  FLOWER: MAX_FIGURE_PARTS,
+  BALLOONS: MAX_BALLOONS_PER_BUNCH,
+  STAIRS: MAX_STAIRS_STEPS,
+};
 
 type Entry = { item: SequenceChainItem; idx: number };
 
@@ -241,16 +278,52 @@ const partAttrs = (item: SequenceChainItem) => ({
 const outline = (item: SequenceChainItem) =>
   `border-3 bg-white border-slate-900 ${item.isBlank ? "border-dashed" : ""}`;
 
-function chunks(entries: Entry[], size: number): Entry[][] {
-  const out: Entry[][] = [];
-  for (let i = 0; i < entries.length; i += size) out.push(entries.slice(i, i + size));
+function chunks<T>(items: readonly T[], size: number): T[][] {
+  const out: T[][] = [];
+  for (let i = 0; i < items.length; i += size) out.push(items.slice(i, i + size));
   return out;
 }
 
-function IceCreamFigure({ entries, showKey }: { entries: Entry[]; showKey?: boolean }) {
+/**
+ * Split items into consecutive groups for figure themes.
+ * Without a valid positive integer `figures`, keeps the legacy fixed-cap chunk split;
+ * with `figures`, distributes evenly across min(clamp(figures, 1..4), items.length) figures
+ * and splits any over-cap group into chunks of the theme's cap.
+ */
+export function figureGroups<T>(
+  items: readonly T[],
+  theme: SequenceChainConfig["theme"],
+  figures?: number,
+): T[][] {
+  if (items.length === 0) return [];
+  const cap = FIGURE_CAPS[theme];
+  if (cap === undefined) return [items.slice()];
+  if (figures === undefined || !Number.isInteger(figures) || figures < 1) {
+    return chunks(items, cap);
+  }
+  const n = Math.min(4, Math.max(1, figures));
+  const k = Math.min(n, items.length);
+  const base = Math.floor(items.length / k);
+  const extra = items.length % k;
+  const groups: T[][] = [];
+  let offset = 0;
+  for (let i = 0; i < k; i++) {
+    const size = base + (i < extra ? 1 : 0);
+    const group = items.slice(offset, offset + size);
+    offset += size;
+    if (group.length > cap) {
+      groups.push(...chunks(group, cap));
+    } else {
+      groups.push(group);
+    }
+  }
+  return groups;
+}
+
+function IceCreamFigure({ entries, figures, showKey }: { entries: Entry[]; figures?: number; showKey?: boolean }) {
   return (
     <div className="flex flex-wrap items-end justify-center gap-8 px-2 py-4">
-      {chunks(entries, MAX_FIGURE_PARTS).map((cone, c) => (
+      {figureGroups(entries, "ICE_CREAM", figures).map((cone, c) => (
         <div key={c} data-cone="" className="flex w-24 flex-col-reverse items-center">
           <svg viewBox="0 0 60 70" className="h-20 w-16 shrink-0" aria-hidden>
             <polygon points="4,2 56,2 30,68" fill="white" stroke="#0f172a" strokeWidth="3" strokeLinejoin="round" />
@@ -278,14 +351,14 @@ function IceCreamFigure({ entries, showKey }: { entries: Entry[]; showKey?: bool
   );
 }
 
-function FlowerFigure({ entries, showKey }: { entries: Entry[]; showKey?: boolean }) {
+function FlowerFigure({ entries, figures, showKey }: { entries: Entry[]; figures?: number; showKey?: boolean }) {
   const size = 11.5; // rem
   const petal = 3.6;
   const radius = 3.9;
   return (
     <div className="flex flex-wrap items-center justify-center gap-6 px-2 py-4">
-      {chunks(entries, MAX_FIGURE_PARTS).map((flower, f) => (
-        <div key={f} className="relative shrink-0" style={{ width: `${size}rem`, height: `${size}rem` }}>
+      {figureGroups(entries, "FLOWER", figures).map((flower, f) => (
+        <div key={f} data-flower="" className="relative shrink-0" style={{ width: `${size}rem`, height: `${size}rem` }}>
           <div
             aria-hidden
             className="absolute rounded-full border-3 border-slate-900 bg-white"
@@ -312,10 +385,10 @@ function FlowerFigure({ entries, showKey }: { entries: Entry[]; showKey?: boolea
   );
 }
 
-function BalloonsFigure({ entries, showKey }: { entries: Entry[]; showKey?: boolean }) {
+function BalloonsFigure({ entries, figures, showKey }: { entries: Entry[]; figures?: number; showKey?: boolean }) {
   return (
     <div className="flex flex-wrap items-end justify-center gap-6 px-2 py-4">
-      {chunks(entries, MAX_BALLOONS_PER_BUNCH).map((bunch, b) => {
+      {figureGroups(entries, "BALLOONS", figures).map((bunch, b) => {
         const k = bunch.length;
         return (
           <div key={b} data-bunch="" className="min-w-0 max-w-full shrink" style={{ width: `${k * 4.25}rem` }}>
@@ -352,16 +425,21 @@ function BalloonsFigure({ entries, showKey }: { entries: Entry[]; showKey?: bool
   );
 }
 
-function StairsFigure({ entries, showKey }: { entries: Entry[]; showKey?: boolean }) {
+function StairsFigure({ entries, figures, showKey }: { entries: Entry[]; figures?: number; showKey?: boolean }) {
   return (
-    <div className="space-y-4 px-2 py-4">
-      {chunks(entries, 10).map((flight, f) => (
-        <div key={f} className="flex items-end">
+    <div className="flex flex-wrap items-end justify-center gap-6 px-2 py-4">
+      {figureGroups(entries, "STAIRS", figures).map((flight, f) => (
+        <div
+          key={f}
+          data-stairs=""
+          className="flex min-w-0 max-w-full shrink items-end"
+          style={{ width: `${flight.length * 3.75}rem` }}
+        >
           {flight.map(({ item, idx }, i) => (
             <div
               key={idx}
               {...partAttrs(item)}
-              className={`-ml-[3px] flex max-w-[4.75rem] flex-1 items-start justify-center pt-1 text-2xl font-black text-slate-950 first:ml-0 ${outline(item)}`}
+              className={`-ml-[3px] flex min-w-0 max-w-[4.75rem] flex-1 items-start justify-center pt-1 text-2xl font-black text-slate-950 first:ml-0 ${outline(item)}`}
               style={{ height: `${3 + i * 1.4}rem` }}
             >
               {partText(item, showKey)}
@@ -375,10 +453,10 @@ function StairsFigure({ entries, showKey }: { entries: Entry[]; showKey?: boolea
 
 export function SequenceChainBody({ config, showKey }: { config: SequenceChainConfig; showKey?: boolean }) {
   const entries: Entry[] = config.items.map((item, idx) => ({ item, idx }));
-  if (config.theme === "ICE_CREAM") return <IceCreamFigure entries={entries} showKey={showKey} />;
-  if (config.theme === "FLOWER") return <FlowerFigure entries={entries} showKey={showKey} />;
-  if (config.theme === "BALLOONS") return <BalloonsFigure entries={entries} showKey={showKey} />;
-  if (config.theme === "STAIRS") return <StairsFigure entries={entries} showKey={showKey} />;
+  if (config.theme === "ICE_CREAM") return <IceCreamFigure entries={entries} figures={config.figures} showKey={showKey} />;
+  if (config.theme === "FLOWER") return <FlowerFigure entries={entries} figures={config.figures} showKey={showKey} />;
+  if (config.theme === "BALLOONS") return <BalloonsFigure entries={entries} figures={config.figures} showKey={showKey} />;
+  if (config.theme === "STAIRS") return <StairsFigure entries={entries} figures={config.figures} showKey={showKey} />;
 
   const apples = config.theme === "APPLES";
   const worm = config.theme === "WORM";

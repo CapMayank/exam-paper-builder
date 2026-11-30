@@ -4,7 +4,9 @@ import {
   MAX_BALLOONS_PER_BUNCH,
   MAX_CHAIN_ITEMS,
   SequenceChainBody,
+  applyChainRange,
   chainFromRange,
+  figureGroups,
   sequenceChainDefaultConfig,
   sequenceChainPlugin,
   tensRows,
@@ -154,5 +156,148 @@ describe("half width", () => {
 
   it("the older themes stay full width, so saved worksheets keep their layout", () => {
     for (const theme of ["CATERPILLAR", "TRAIN", "BUBBLES", "APPLES"] as const) expect(half(theme, 3)).toBe(false);
+  });
+});
+
+describe("several figures in the chain", () => {
+  const mkItems = (n: number) =>
+    Array.from({ length: n }, (_, i) => ({ value: String(i + 1), isBlank: i % 2 === 1 }));
+  const groupSizes = (n: number, theme: SequenceChainConfig["theme"], figures?: number) =>
+    figureGroups(mkItems(n), theme, figures).map((g) => g.length);
+
+  it("splits items into balanced consecutive groups when figures is set", () => {
+    expect(groupSizes(6, "ICE_CREAM", 2)).toEqual([3, 3]);
+    expect(groupSizes(7, "ICE_CREAM", 2)).toEqual([4, 3]);
+    expect(groupSizes(9, "ICE_CREAM", 4)).toEqual([3, 2, 2, 2]);
+    expect(figureGroups(mkItems(7), "ICE_CREAM", 2).map((g) => g.map((x) => x.value))).toEqual([
+      ["1", "2", "3", "4"],
+      ["5", "6", "7"],
+    ]);
+  });
+
+  it("splits over-cap groups further according to each theme's cap", () => {
+    expect(groupSizes(20, "ICE_CREAM", 1)).toEqual([8, 8, 4]);
+    expect(groupSizes(20, "FLOWER", 1)).toEqual([8, 8, 4]);
+    expect(groupSizes(10, "BALLOONS", 2)).toEqual([4, 1, 4, 1]);
+    expect(groupSizes(12, "STAIRS", 2)).toEqual([6, 6]);
+    expect(groupSizes(24, "STAIRS", 2)).toEqual([10, 2, 10, 2]);
+  });
+
+  it("keeps today's chunk split when figures is missing or non-positive/non-integer", () => {
+    expect(groupSizes(10, "ICE_CREAM")).toEqual([8, 2]);
+    expect(groupSizes(10, "FLOWER")).toEqual([8, 2]);
+    expect(groupSizes(10, "BALLOONS")).toEqual([4, 4, 2]);
+    expect(groupSizes(12, "STAIRS")).toEqual([10, 2]);
+    expect(groupSizes(10, "ICE_CREAM", 0)).toEqual([8, 2]);
+    expect(groupSizes(10, "ICE_CREAM", -2)).toEqual([8, 2]);
+    expect(groupSizes(10, "ICE_CREAM", 1.5)).toEqual([8, 2]);
+    expect(groupSizes(10, "ICE_CREAM", Number.NaN)).toEqual([8, 2]);
+  });
+
+  it("clamps figures to 1..4, avoids empty figures when items < figures, and handles empty or non-figure inputs", () => {
+    expect(groupSizes(10, "ICE_CREAM", 6)).toEqual([3, 3, 2, 2]);
+    expect(groupSizes(2, "ICE_CREAM", 4)).toEqual([1, 1]);
+    expect(figureGroups([], "ICE_CREAM", 2)).toEqual([]);
+    expect(groupSizes(5, "CATERPILLAR", 2)).toEqual([5]);
+  });
+
+  it("renders 2 cones for 6 ICE_CREAM items with figures: 2, keeping blanks and showKey", () => {
+    const cfg: SequenceChainConfig = { ...six("ICE_CREAM"), figures: 2 };
+    const html = renderToStaticMarkup(<SequenceChainBody config={cfg} />);
+    expect(count(html, "data-cone")).toBe(2);
+    expect(html).toContain("flex-wrap");
+    expect(html).toContain("justify-center");
+    const cones = html.split('data-cone=""').slice(1);
+    expect(cones).toHaveLength(2);
+    expect(count(cones[0], "data-chain-item")).toBe(3);
+    expect(count(cones[1], "data-chain-item")).toBe(3);
+    expect(count(html, "data-blank")).toBe(2);
+    expect(html).not.toContain(">2<");
+    const keyHtml = renderToStaticMarkup(<SequenceChainBody config={cfg} showKey />);
+    expect(keyHtml).toContain(">2<");
+    expect(keyHtml).toContain(">5<");
+  });
+
+  it("renders FLOWER, BALLOONS, and STAIRS side by side, wrapping and centred, for figures: 2", () => {
+    const cases = [
+      { theme: "FLOWER", attr: "data-flower" },
+      { theme: "BALLOONS", attr: "data-bunch" },
+      { theme: "STAIRS", attr: "data-stairs" },
+    ] as const;
+    for (const { theme, attr } of cases) {
+      const cfg: SequenceChainConfig = { ...six(theme), figures: 2 };
+      const html = renderToStaticMarkup(<SequenceChainBody config={cfg} />);
+      expect(count(html, attr)).toBe(2);
+      expect(html).toContain("flex-wrap");
+      expect(html).toContain("justify-center");
+      const figs = html.split(`${attr}=""`).slice(1);
+      expect(figs).toHaveLength(2);
+      expect(count(figs[0], "data-chain-item")).toBe(3);
+      expect(count(figs[1], "data-chain-item")).toBe(3);
+      expect(count(html, "data-blank")).toBe(2);
+      expect(renderToStaticMarkup(<SequenceChainBody config={cfg} showKey />)).toContain(">2<");
+    }
+    const stairsHtml = renderToStaticMarkup(<SequenceChainBody config={{ ...six("STAIRS"), figures: 2 }} />);
+    expect(stairsHtml).toMatch(/data-stairs=""[^>]*style="width:/);
+
+    const legacyStairs = renderToStaticMarkup(
+      <SequenceChainBody config={{ theme: "STAIRS", instruction: "", items: mkItems(12) }} />,
+    );
+    const legacyFlights = legacyStairs.split('data-stairs=""').slice(1);
+    expect(legacyFlights).toHaveLength(2);
+    expect(count(legacyFlights[0], "data-chain-item")).toBe(10);
+    expect(count(legacyFlights[1], "data-chain-item")).toBe(2);
+  });
+
+  it("shows the 1-4 figure stepper only for figure themes with theme-specific labels", () => {
+    const Editor = sequenceChainPlugin.renderEditor;
+    const render = (cfg: SequenceChainConfig) =>
+      renderToStaticMarkup(
+        <Editor config={cfg} onChange={() => {}} instructionText="" onInstructionChange={() => {}} />,
+      );
+
+    const expectedLabels = {
+      ICE_CREAM: "How many cones",
+      FLOWER: "How many flowers",
+      BALLOONS: "How many bunches",
+      STAIRS: "How many staircases",
+    } as const;
+    for (const [theme, label] of Object.entries(expectedLabels) as [keyof typeof expectedLabels, string][]) {
+      const html = render({ ...six(theme), figures: 3 });
+      expect(html).toContain(label);
+      expect(html).toContain(`aria-label="${label}"`);
+      expect(html).toContain('value="3"');
+      expect(html).toContain(`aria-label="Fewer ${label}"`);
+      expect(html).toContain(`aria-label="More ${label}"`);
+    }
+
+    expect(render(six("ICE_CREAM"))).toContain('aria-label="Fewer How many cones" disabled=""');
+    expect(render({ ...six("ICE_CREAM"), figures: 4 })).toContain('aria-label="More How many cones" disabled=""');
+    expect(render({ ...six("ICE_CREAM"), figures: 9 })).toContain('value="4"');
+
+    for (const theme of ["CATERPILLAR", "TRAIN", "BUBBLES", "APPLES", "WORM"] as const) {
+      const html = render(six(theme));
+      expect(html).not.toContain("How many");
+    }
+  });
+
+  it("preserves figures when generating a range and splits the range across the figures in print", () => {
+    const initial: SequenceChainConfig = {
+      theme: "ICE_CREAM",
+      instruction: "",
+      items: [],
+      figures: 2,
+    };
+    const next = applyChainRange(initial, 1, 10);
+    expect(next.figures).toBe(2);
+    expect(next.items).toHaveLength(10);
+    expect(next.rowBreak).toBe("TENS");
+    const html = renderToStaticMarkup(<SequenceChainBody config={next} />);
+    const cones = html.split('data-cone=""').slice(1);
+    expect(cones).toHaveLength(2);
+    expect(count(cones[0], "data-chain-item")).toBe(5);
+    expect(count(cones[1], "data-chain-item")).toBe(5);
+    expect(cones[0]).toContain(">1<");
+    expect(count(html, "data-blank")).toBe(9);
   });
 });
