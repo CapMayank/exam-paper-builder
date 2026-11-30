@@ -229,7 +229,7 @@ export const verticalSumPlugin: KindergartenActivityPlugin<VerticalSumConfig> = 
   description: "Add, subtract or multiply with the numbers stacked, and a box for the answer.",
   iconName: "Calculator",
   defaultConfig: verticalSumDefaultConfig,
-  legacyDefaults: { placeValue: false },
+  legacyDefaults: { placeValue: false, carryBoxes: "OFF" },
   validateConfig: (cfg) => {
     const c = cfg as VerticalSumConfig;
     if (!c || !Array.isArray(c.rows) || c.rows.length === 0) return { valid: false, error: "Add at least one sum" };

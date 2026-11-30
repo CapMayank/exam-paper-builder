@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { carryColumns, verticalSumDefaultConfig, verticalSumPlugin, VerticalSumBody } from "./verticalSum";
+import { carryColumns, verticalSumDefaultConfig, verticalSumPlugin, VerticalSumBody, type VerticalSumConfig } from "./verticalSum";
+import { parseKindergartenConfig } from "../registry";
 
 describe("vertical sums for KG", () => {
   it("refuses a take-away that goes below zero", () => {
@@ -50,10 +51,12 @@ describe("carry and borrow boxes", () => {
     );
     expect(add).toContain("Carry boxes");
   });
-  it("a legacy config (no carryBoxes) has no boxes", () => {
-    expect(boxes(render({ placeValue: false }))).toBe(0);
-    expect(render({ placeValue: true })).toBe(render({ placeValue: true, carryBoxes: "OFF" }));
-    expect(render({})).not.toContain("h-6 items-center justify-center");
+  it("a saved sum from before carry boxes prints none", () => {
+    const saved = JSON.stringify({ op: "ADD", rows: [{ a: 47, b: 38 }], placeValue: false, instruction: "Add:" });
+    const cfg = parseKindergartenConfig<VerticalSumConfig>("KDG_VERTICAL_SUM", saved);
+    expect(cfg.carryBoxes).toBe("OFF");
+    expect(boxes(renderToStaticMarkup(<VerticalSumBody config={cfg} />))).toBe(0);
+    expect(boxes(renderToStaticMarkup(<VerticalSumBody config={cfg} showKey />))).toBe(0);
   });
   it("defaults turn carry boxes and place value on", () => {
     expect(verticalSumDefaultConfig()).toMatchObject({ carryBoxes: "AUTO", placeValue: true });
