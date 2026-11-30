@@ -173,11 +173,11 @@ describe("worksheet print per-item zoom rendering", () => {
 
     expect(html).not.toMatch(/zoom\s*:/);
     expect(html).toContain('style="width:182mm"');
-    expect(itemTag(html, "ws_trace")).toContain('data-ws-min="0.85"');
-    expect(itemTag(html, "ws_match")).toContain('data-ws-min="0.65"');
-    expect(itemTag(html, "ws_colour")).toContain('data-ws-min="0.8"');
+    expect(itemTag(html, "ws_trace")).toContain('data-ws-min="0.4"');
+    expect(itemTag(html, "ws_match")).toContain('data-ws-min="0.4"');
+    expect(itemTag(html, "ws_colour")).toContain('data-ws-min="0.4"');
     expect(itemTag(html, "ws_colour")).toContain('data-ws-half="1"');
-    expect(itemTag(html, "ws_circle")).toContain('data-ws-min="0.65"');
+    expect(itemTag(html, "ws_circle")).toContain('data-ws-min="0.4"');
     expect(itemTag(html, "ws_circle")).toContain('data-ws-half="1"');
   });
 
@@ -198,12 +198,8 @@ describe("worksheet print per-item zoom rendering", () => {
     expect(beforeFirstItemTag).not.toMatch(/zoom\s*:/);
     expect(html).not.toContain(`${182 / (fit.layoutZoom ?? fit.zoom)}mm`);
 
-    // Each activity gets max(0.68, minScale)
-    expect(itemTag(html, "ws_trace")).toMatch(/zoom:\s*0\.85/);
-    expect(itemTag(html, "ws_match")).toMatch(/zoom:\s*0\.68/);
-    // Half-width pair with different floors (0.8 vs 0.65) zooms each item independently inside 2-column grid
-    expect(itemTag(html, "ws_colour")).toMatch(/zoom:\s*0\.8/);
-    expect(itemTag(html, "ws_circle")).toMatch(/zoom:\s*0\.68/);
+    // One shared size: every activity, full or half width, gets the fit zoom
+    for (const id of ["ws_trace", "ws_match", "ws_colour", "ws_circle"]) expect(itemTag(html, id)).toMatch(/zoom:\s*0\.68/);
     expect(html).toContain("grid-template-columns:minmax(0, 1fr) minmax(0, 1fr)");
   });
 
@@ -237,14 +233,14 @@ describe("worksheet print per-item zoom rendering", () => {
     expect(itemTag(html, "ws_match")).not.toMatch(/zoom\s*:/);
   });
 
-  it("balances half-width column runs using per-item scaled heights at the active fit level", () => {
+  it("with one shared size, shrinking keeps the same half-width columns", () => {
     const colourHalf = { ...colourDefaultConfig(), items: colourDefaultConfig().items.slice(0, 2) };
     const paper = makePaper({ worksheet: true });
     paper.items = [
-      makeItem("h1", 0, "KDG_COLOUR", colourHalf), // minScale 0.8
-      makeItem("h2", 1, "KDG_COLOUR", colourHalf), // minScale 0.8
-      makeItem("h3", 2, "KDG_COLOUR", colourHalf), // minScale 0.8
-      makeItem("h4", 3, "KDG_CIRCLE_NUMBER", circleNumberDefaultConfig()), // minScale 0.65
+      makeItem("h1", 0, "KDG_COLOUR", colourHalf),
+      makeItem("h2", 1, "KDG_COLOUR", colourHalf),
+      makeItem("h3", 2, "KDG_COLOUR", colourHalf),
+      makeItem("h4", 3, "KDG_CIRCLE_NUMBER", circleNumberDefaultConfig()),
     ];
     const activityHeights = { h1: 100, h2: 100, h3: 100, h4: 200 };
 
@@ -254,16 +250,12 @@ describe("worksheet print per-item zoom rendering", () => {
     );
     expect(html0.indexOf('data-ws-item="h3"')).toBeLessThan(html0.indexOf('data-ws-item="h4"'));
 
-    // At level 9 (fit.zoom = 0.64): scaled [80, 80, 80, 128] splits k=2 (160 vs 208), moving h3 into the right column
-    const blocks9 = buildBlocks(paper, false, false, false, getFit(9, WORKSHEET_FIT_LEVELS), activityHeights);
-    const html9 = renderToStaticMarkup(createElement(Page, { n: 1, total: 1, blocks: blocks9 }));
+    // At level 9 (fit.zoom = 0.64) every activity shrinks alike, so the columns split the same way
+    const html9 = renderToStaticMarkup(
+      createElement(Page, { n: 1, total: 1, blocks: buildBlocks(paper, false, false, false, getFit(9, WORKSHEET_FIT_LEVELS), activityHeights) }),
+    );
     const gridBody = html9.slice(html9.indexOf("grid-template-columns"));
-    // Two column wrappers inside the grid: first column contains h1,h2; second column contains h3,h4
-    const secondColAt = gridBody.indexOf('data-ws-item="h3"');
-    const colStartBeforeH3 = gridBody.lastIndexOf("<div style=\"min-width:0\">", secondColAt);
-    const colStartBeforeH1 = gridBody.indexOf("<div style=\"min-width:0\">");
-    expect(colStartBeforeH3).toBeGreaterThan(colStartBeforeH1);
-    expect(gridBody.slice(colStartBeforeH1, colStartBeforeH3)).not.toContain('data-ws-item="h3"');
-    expect(gridBody.slice(colStartBeforeH3)).toContain('data-ws-item="h4"');
+    const secondCol = gridBody.lastIndexOf('<div style="min-width:0">', gridBody.indexOf('data-ws-item="h4"'));
+    expect(gridBody.slice(0, secondCol)).toContain('data-ws-item="h3"');
   });
 });

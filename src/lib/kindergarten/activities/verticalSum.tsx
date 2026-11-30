@@ -244,6 +244,5 @@ export const verticalSumPlugin: KindergartenActivityPlugin<VerticalSumConfig> = 
     Array.isArray(config.rows) &&
     config.rows.length <= 2 &&
     config.rows.every((r) => withinDigits(r.a, 3) && withinDigits(r.b, 3)),
-  minScale: () => 0.75,
   getSummary: (config) => config.rows.map((r) => `${r.a}${SIGNS[config.op]}${r.b}`).join(", "),
 };

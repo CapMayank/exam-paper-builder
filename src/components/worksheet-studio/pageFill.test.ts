@@ -1,3 +1,4 @@
+import { WORKSHEET_MIN_SCALE } from "@/lib/kindergarten/minScale";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
@@ -197,5 +198,22 @@ describe("PageFillMeter", () => {
     const overflowHtml = renderToStaticMarkup(React.createElement(PageFillMeter, { pages: 3.4, level: "overflow" }));
     expect(overflowHtml).toContain("Needs about 3.4 pages – too much for one sheet even at the smallest size");
     expect(overflowHtml).toContain("This would run onto a third page.");
+  });
+  it("with the shared floor, a worksheet of old high-floor activities now shrinks below 0.8 to fit", () => {
+    // before, a 0.8 floor stopped this at 0.8 and it ran onto a third page
+    const r = pageFill(
+      [
+        { heightPx: 1.3 * PAGE, min: WORKSHEET_MIN_SCALE, half: false },
+        { heightPx: 1.3 * PAGE, min: WORKSHEET_MIN_SCALE, half: false },
+      ],
+      0.2 * PAGE,
+      WIDTH,
+    );
+    expect(r.level).toBe("shrinks");
+    expect(r.scale).toBeLessThan(0.8);
+  });
+
+  it("with the shared floor, a worksheet that fits stays full size", () => {
+    expect(pageFill([{ heightPx: 1.5 * PAGE, min: WORKSHEET_MIN_SCALE, half: false }], 0.2 * PAGE, WIDTH)).toMatchObject({ level: "fits", scale: 1 });
   });
 });

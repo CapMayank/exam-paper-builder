@@ -163,6 +163,5 @@ export const hindiBarakhadiPlugin: KindergartenActivityPlugin<HindiBarakhadiConf
       : { valid: false, error: "Add at least one consonant" },
   renderEditor: HindiBarakhadiEditor,
   renderPrint: HindiBarakhadiPrint,
-  minScale: () => 0.85,
   getSummary: (config) => config.consonants.join(" "),
 };

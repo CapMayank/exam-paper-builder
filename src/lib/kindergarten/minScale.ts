@@ -1,27 +1,20 @@
-import { getKindergartenActivity } from "./registry";
-
-/** Default smallest print scale for worksheet activities without an explicit floor. */
-export const DEFAULT_MIN_SCALE = 0.65;
-
-const MIN_SCALE_FLOOR = 0.4;
-const MAX_SCALE_CEILING = 1;
-
-function clampMinScale(value: unknown): number {
-  if (typeof value !== "number" || !Number.isFinite(value)) return DEFAULT_MIN_SCALE;
-  return Math.min(MAX_SCALE_CEILING, Math.max(MIN_SCALE_FLOOR, value));
-}
+import { WORKSHEET_FIT_LEVELS } from "../printFit";
 
 /**
- * Smallest print scale for an activity of `type` with `config` (worksheets only).
- * Uses `plugin.minScale?.(config)`, wraps in try/catch, falls back to DEFAULT_MIN_SCALE,
- * and clamps to [0.4, 1].
+ * The smallest size a worksheet prints at: the last step print shrinks to. Every activity on a worksheet
+ * shares this floor, so they all shrink together and print at one even size.
  */
-export function activityMinScale(type: string, config: unknown): number {
-  const plugin = getKindergartenActivity(type);
-  if (!plugin?.minScale) return DEFAULT_MIN_SCALE;
-  try {
-    return clampMinScale(plugin.minScale(config));
-  } catch {
-    return DEFAULT_MIN_SCALE;
-  }
+export const WORKSHEET_MIN_SCALE = WORKSHEET_FIT_LEVELS[WORKSHEET_FIT_LEVELS.length - 1].zoom;
+
+/** Kept for callers that predate the shared floor. */
+export const DEFAULT_MIN_SCALE = WORKSHEET_MIN_SCALE;
+
+/**
+ * Smallest print scale for an activity on a worksheet. The same for every activity (see WORKSHEET_MIN_SCALE);
+ * the arguments stay so callers can pass what they have.
+ */
+export function activityMinScale(_type: string, _config: unknown): number {
+  void _type;
+  void _config;
+  return WORKSHEET_MIN_SCALE;
 }

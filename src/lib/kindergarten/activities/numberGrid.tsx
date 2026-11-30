@@ -343,7 +343,6 @@ export const numberGridPlugin: KindergartenActivityPlugin<NumberGridConfig> = {
     const { columns } = gridShape(config.cells.length, config.columns, direction, lead);
     return columns >= 1 && columns <= 5;
   },
-  minScale: () => 0.75,
   getSummary: (config) => {
     return `Numbers ${config.startNumber} to ${config.endNumber} (${config.columns} cols)`;
   },

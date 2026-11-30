@@ -195,7 +195,6 @@ export const answerLinesPlugin: KindergartenActivityPlugin<AnswerLinesConfig> = 
   renderPrint: AnswerLinesPrint,
   // beside-style short prompts (a letter or number) fit in half the page
   halfWidth: (config) => config.style === "BESIDE" && config.rows.every((r) => r.prompt.length <= 6 && !r.clipartId),
-  minScale: () => 0.85,
   getSummary: (config) => config.rows.map((r) => r.prompt).join(", "),
 };
 

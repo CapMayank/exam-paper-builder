@@ -19,7 +19,7 @@ import {
 import type { KindergartenActivityPlugin, KindergartenPrintProps } from "../types";
 import { BLOCK_KINDS, BLOCK_LABEL, type CustomBlockKind } from "../customActivity";
 import { getKindergartenActivity } from "../registry";
-import { customMinScale, customSummary, embeddedConfig, isCustomHalfWidth, newActivityBlock } from "../customEmbed";
+import { customSummary, embeddedConfig, isCustomHalfWidth, newActivityBlock } from "../customEmbed";
 import { ActivityPickerModal } from "../components/ActivityPickerModal";
 import { FigureButton } from "../components/FigureButton";
 import { addItem, addPiece, MAX_ITEMS, removeItem, removePiece, startWithShape } from "../customShapes";
@@ -364,5 +364,4 @@ export const customActivityPlugin: KindergartenActivityPlugin<CustomActivityConf
   renderPrint: CustomActivityPrint,
   getSummary: (config) => customSummary(normalizeCustomConfig(config)),
   halfWidth: (config) => isCustomHalfWidth(normalizeCustomConfig(config)),
-  minScale: (config) => customMinScale(config),
 };

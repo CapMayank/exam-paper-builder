@@ -271,8 +271,8 @@ describe("per-item minScale packing", () => {
       ...withoutMin,
       min: { A: DEFAULT_MIN_SCALE, B: DEFAULT_MIN_SCALE, C: DEFAULT_MIN_SCALE },
     };
-    // floor 0.65 is reached at level 9 (0.64)
-    expect(printZoomFor(withoutMin)).toBe(0.64);
+    // with the shared floor (the smallest size) nothing stops shrinking at 0.65 any more
+    expect(printZoomFor(withoutMin)).toBeLessThan(0.65);
     expect(printZoomFor(withoutMin)).toBe(printZoomFor(withDefault));
     expect(arrangeForPrint(withoutMin, 0.5)).toEqual(arrangeForPrint(withDefault, 0.5));
   });
