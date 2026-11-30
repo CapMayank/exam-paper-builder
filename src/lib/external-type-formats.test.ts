@@ -62,6 +62,27 @@ describe("external type format catalogue", () => {
     for (const c of CLIPART_LIBRARY) expect(rule).toContain(c.id);
   });
 
+  test("kindergarten rules document optional activity width override", () => {
+    for (const t of TYPES.filter(isKindergartenType)) {
+      const rule = typeFormat(t, "en").rule;
+      expect(rule, t).toContain('"width"');
+      expect(rule, t).toContain('"AUTO"');
+      expect(rule, t).toContain('"HALF"');
+      expect(rule, t).toContain('"FULL"');
+    }
+    expect(typeFormat("SHORT", "en").rule).not.toContain('"width"');
+  });
+
+  test("sequence chain rule documents optional figures count and per-figure caps", () => {
+    const rule = typeFormat("KDG_SEQUENCE_CHAIN", "en").rule;
+    expect(rule).toContain('"figures"');
+    expect(rule).toMatch(/1–4/);
+    expect(rule).toContain("8 scoops");
+    expect(rule).toContain("8 petals");
+    expect(rule).toContain("4 balloons");
+    expect(rule).toContain("10 stairs");
+  });
+
   test("the external clipart ids are exactly the library's", () => {
     expect([...CLIPART_IDS].sort()).toEqual(CLIPART_LIBRARY.map((c) => c.id).sort());
   });

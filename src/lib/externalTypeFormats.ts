@@ -76,7 +76,7 @@ const CLIPART_RULE = `Pictures come only from this picture set; use these ids ex
 /** Kindergarten activities: the "activity" object is the activity's settings, printed by the app. */
 function activityFormat(type: string, what: string, activity: Record<string, unknown>): TypeFormat {
   return {
-    rule: `${type}: ${what} "text" is the instruction for the child (short, simple words). "activity" holds the activity's settings in exactly the shape shown; replace every <...> and keep every key; write numbers and true/false without quotes. ${CLIPART_RULE} "options" is [].`,
+    rule: `${type}: ${what} "text" is the instruction for the child (short, simple words). "activity" holds the activity's settings in exactly the shape shown; replace every <...> and keep every key; write numbers and true/false without quotes. Optional "width" inside "activity" ("AUTO" | "HALF" | "FULL"; omit for Auto) sets the worksheet row width ("HALF" forces half page, "FULL" forces full page). ${CLIPART_RULE} "options" is [].`,
     example: { ...base(type, "<instruction for the child>"), options: [], activity },
     needsFigure: false,
   };
@@ -264,10 +264,14 @@ function formatFor(type: string, language: string): TypeFormat {
         ],
       });
     case "KDG_SEQUENCE_CHAIN":
-      return activityFormat(type, "a chain of letters or numbers with some missing (at most 60 items). ICE_CREAM, FLOWER and BALLOONS draw the items as scoops, petals or balloons; STAIRS as steps. Add \"rowBreak\": \"TENS\" to start a new row after each ten when counting (…41 | 40… down, …10 | 11… up); without it long chains split into even rows.", {
-        theme: "<CATERPILLAR | TRAIN | BUBBLES | APPLES | ICE_CREAM | WORM | FLOWER | BALLOONS | STAIRS>",
-        items: [{ value: "<letter or number>", isBlank: false }, { value: "<letter or number>", isBlank: true }],
-      });
+      return activityFormat(
+        type,
+        "a chain of letters or numbers with some missing (at most 60 items). ICE_CREAM, FLOWER and BALLOONS draw the items as scoops, petals or balloons; STAIRS as steps; for these four themes, optional \"figures\" (1–4, integer) splits items evenly across that many side-by-side figures (obeying per-figure caps: 8 scoops, 8 petals, 4 balloons, 10 stairs). Add \"rowBreak\": \"TENS\" to start a new row after each ten when counting (…41 | 40… down, …10 | 11… up); without it long chains split into even rows.",
+        {
+          theme: "<CATERPILLAR | TRAIN | BUBBLES | APPLES | ICE_CREAM | WORM | FLOWER | BALLOONS | STAIRS>",
+          items: [{ value: "<letter or number>", isBlank: false }, { value: "<letter or number>", isBlank: true }],
+        },
+      );
     case "KDG_MISSING_LETTERS":
       return activityFormat(type, "short words, optionally beside a picture, with letters missing; \"blanks\" are 0-based letter positions. \"hints\" (optional) are letters printed in a \"Use these letters\" box, e.g. the vowels.", {
         items: [{ word: "<word>", blanks: ["<position>"], clipartId: "<picture id, optional>" }],
