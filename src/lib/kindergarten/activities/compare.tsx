@@ -191,7 +191,7 @@ function HeightGroup({ row, showKey, onEdit, onRemove }: { row: CompareRow; show
         <div key={i} className="flex flex-col items-center gap-1">
           {withNudge(
             <span className="flex items-end" style={{ height: 96 }}>
-              <EditablePicture onPick={(p) => p.clipartId && onEdit?.({ ...row, clipartId: p.clipartId })}>
+              <EditablePicture onPick={(p) => onEdit?.({ ...row, clipartId: p.clipartId ?? p.customUrl ?? row.clipartId })}>
                 <Art id={row.clipartId} size={24 + v * 14} />
               </EditablePicture>
             </span>,
@@ -311,7 +311,7 @@ function ComparePrint({ config, instructionText, numberLabel, marks, showKey }: 
   const side = (r: CompareRow, i: number, which: 0 | 1, className: string) =>
     withNudge(
       <div className={className}>
-        <EditablePicture onPick={(p) => p.clipartId && setRow(i, { ...r, clipartId: p.clipartId })}>
+        <EditablePicture onPick={(p) => setRow(i, { ...r, clipartId: p.clipartId ?? p.customUrl ?? r.clipartId })}>
           <Side mode={config.mode} clipartId={r.clipartId} value={which === 0 ? r.left : r.right} />
         </EditablePicture>
       </div>,

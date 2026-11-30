@@ -263,8 +263,9 @@ function GroupRows({ config, showKey }: { config: CountItemsConfig; showKey?: bo
   const edit = useEditOnPage<CountItemsConfig>();
   const pick = (i: number, p: { clipartId?: string; customUrl?: string }) => {
     if (i === 0) return edit?.update(pickMain(config, p));
-    // extra rows hold clipart only
-    if (p.clipartId) edit?.update({ ...config, groups: (config.groups ?? []).map((g, k) => (k === i - 1 ? { ...g, clipartId: p.clipartId! } : g)) });
+    // extra rows keep a clipart id or an upload url in clipartId
+    const id = p.clipartId ?? p.customUrl;
+    if (id) edit?.update({ ...config, groups: (config.groups ?? []).map((g, k) => (k === i - 1 ? { ...g, clipartId: id } : g)) });
   };
   const main: CountGroup = { clipartId: config.clipartId, count: config.count };
   const rows = [main, ...(config.groups ?? [])];

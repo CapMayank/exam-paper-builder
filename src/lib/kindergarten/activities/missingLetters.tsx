@@ -145,12 +145,12 @@ function MissingLettersPrint({ config, instructionText, numberLabel, marks }: Ki
           <RemovableItem key={itemKey(i, it)} onRemove={edit && canRemove(config.items.length) ? () => edit.update(removeMissingItem(config, i)) : undefined}>
             <div className="flex items-center gap-3">
               {it.clipartId ? (
-                <EditablePicture onPick={(p) => p.clipartId && edit?.update(mapItem(config, i, (x) => ({ ...x, clipartId: p.clipartId })))}>
+                <EditablePicture onPick={(p) => edit?.update(mapItem(config, i, (x) => ({ ...x, clipartId: p.clipartId ?? p.customUrl ?? x.clipartId })))}>
                   <Art id={it.clipartId} size={46} />
                 </EditablePicture>
               ) : (
                 edit && (
-                  <EditablePicture onPick={(p) => p.clipartId && edit.update(mapItem(config, i, (x) => ({ ...x, clipartId: p.clipartId })))}>
+                  <EditablePicture onPick={(p) => edit.update(mapItem(config, i, (x) => ({ ...x, clipartId: p.clipartId ?? p.customUrl ?? x.clipartId })))}>
                     <span className="flex h-11 w-11 items-center justify-center rounded-md border-2 border-dashed border-indigo-300 text-center text-[10px] font-bold leading-tight text-indigo-500">Add picture</span>
                   </EditablePicture>
                 )
