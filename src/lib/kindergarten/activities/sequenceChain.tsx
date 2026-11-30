@@ -169,6 +169,24 @@ type Entry = { item: SequenceChainItem; idx: number };
 
 export const MAX_CHAIN_ITEMS = 60;
 
+/** Most items a short chain may hold to print in half the page: one cone, flower or bunch; a few stairs or worm circles. */
+const HALF_WIDTH_MAX: Partial<Record<SequenceChainConfig["theme"], number>> = {
+  ICE_CREAM: MAX_FIGURE_PARTS,
+  FLOWER: MAX_FIGURE_PARTS,
+  BALLOONS: MAX_BALLOONS_PER_BUNCH,
+  STAIRS: 5,
+  WORM: 5,
+};
+
+/**
+ * Short enough to share a row with another half-width activity. Only the newer themes: a caterpillar, train,
+ * bubbles or apples chain has always printed full width, and saved worksheets must not re-pair.
+ */
+export function sequenceChainHalfWidth(config: SequenceChainConfig): boolean {
+  const max = HALF_WIDTH_MAX[config.theme];
+  return max !== undefined && config.items.length >= 1 && config.items.length <= max;
+}
+
 /** Every number from start to end (either direction); only the first is written, the rest are blanks. */
 export function chainFromRange(start: number, end: number): SequenceChainItem[] {
   if (!Number.isFinite(start) || !Number.isFinite(end)) return [];
@@ -517,6 +535,7 @@ export const sequenceChainPlugin: KindergartenActivityPlugin<SequenceChainConfig
     },
     renderEditor: SequenceChainEditor,
     renderPrint: SequenceChainPrint,
+    halfWidth: sequenceChainHalfWidth,
     getSummary: (config) => {
       return `${config.theme} (${config.items.length} bubbles, ${config.items.filter((i) => i.isBlank).length} missing)`;
     },

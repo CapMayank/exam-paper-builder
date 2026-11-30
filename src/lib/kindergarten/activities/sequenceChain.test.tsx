@@ -130,3 +130,29 @@ describe("ranges and rows of ten", () => {
     expect(html).toContain("at most 60");
   });
 });
+
+describe("half width", () => {
+  const chain = (theme: SequenceChainConfig["theme"], n: number): SequenceChainConfig => ({ theme, instruction: "", items: chainFromRange(1, n) });
+  const half = (theme: SequenceChainConfig["theme"], n: number) => sequenceChainPlugin.halfWidth?.(chain(theme, n));
+
+  it("one cone, flower or bunch fits half the page; a second one does not", () => {
+    expect(half("ICE_CREAM", 8)).toBe(true);
+    expect(half("ICE_CREAM", 9)).toBe(false);
+    expect(half("FLOWER", 8)).toBe(true);
+    expect(half("FLOWER", 9)).toBe(false);
+    expect(half("BALLOONS", MAX_BALLOONS_PER_BUNCH)).toBe(true);
+    expect(half("BALLOONS", MAX_BALLOONS_PER_BUNCH + 1)).toBe(false);
+  });
+
+  it("a few stairs or worm circles fit half the page", () => {
+    expect(half("STAIRS", 5)).toBe(true);
+    expect(half("STAIRS", 6)).toBe(false);
+    expect(half("WORM", 5)).toBe(true);
+    expect(half("WORM", 6)).toBe(false);
+    expect(sequenceChainPlugin.halfWidth?.({ theme: "WORM", instruction: "", items: [] })).toBe(false);
+  });
+
+  it("the older themes stay full width, so saved worksheets keep their layout", () => {
+    for (const theme of ["CATERPILLAR", "TRAIN", "BUBBLES", "APPLES"] as const) expect(half(theme, 3)).toBe(false);
+  });
+});
