@@ -8,7 +8,7 @@ export const CLIPART_CATEGORIES: { id: string; label: string }[] = [
   { id: "toys", label: "Toys & Play" },
   { id: "animals", label: "Animals" },
   { id: "fruits", label: "Fruits & Veg" },
-  { id: "shapes", label: "Shapes" },
+  { id: "shapes", label: "Shapes & Nature" },
   { id: "vehicles", label: "Vehicles" },
   { id: "body", label: "Body" },
   { id: "weather", label: "Weather" },
@@ -540,7 +540,7 @@ const BASE_CLIPART: ClipartItem[] = [
     id: "icecream",
     name: "Ice Cream",
     category: "fruits",
-    tags: ["icecream", "i", "cone", "sweet", "summer", "treat"],
+    tags: ["icecream", "ice cream", "kulfi", "i", "cone", "sweet", "summer", "treat"],
     svgViewBox: "0 0 90 120",
     renderSvg: (size = 64, className = "") => (
       <svg

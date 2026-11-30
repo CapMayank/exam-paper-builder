@@ -51,7 +51,7 @@ export const EXTRA_CLIPART: ClipartItem[] = [
     "shapes",
     ["crescent", "moon", "shape", "half moon"],
     V,
-    <path d="M62 12 C30 14 14 40 20 62 C28 88 62 94 84 74 C56 78 38 56 46 32 C50 22 56 16 62 12 Z" />,
+    <path d="M62 10 A42 42 0 1 0 62 90 A60 60 0 0 1 62 10 Z" />,
   ),
   mk("hexagon", "Hexagon", "shapes", ["hexagon", "shape", "six sides", "h"], V, <polygon points="50,10 85,30 85,70 50,90 15,70 15,30" />),
   mk("pentagon", "Pentagon", "shapes", ["pentagon", "shape", "five sides", "p"], V, <polygon points="50,10 90,40 75,86 25,86 10,40" />),
@@ -237,21 +237,9 @@ export const EXTRA_CLIPART: ClipartItem[] = [
     </>,
   ),
   mk(
-    "ice-cream",
-    "Ice Cream Cone",
-    "fruits",
-    ["ice cream", "icecream", "cone", "sweet", "summer", "treat", "kulfi"],
-    V,
-    <>
-      <path d="M26 46 L74 46 L50 92 Z" />
-      <path d="M32 58 L62 64 M68 58 L38 72" strokeWidth="2" />
-      <path d="M24 46 C14 46 14 32 24 30 C24 16 40 10 50 16 C60 10 76 16 76 30 C86 32 86 46 76 46 Z" />
-    </>,
-  ),
-  mk(
     "cake",
     "Cake",
-    "fruits",
+    "objects",
     ["cake", "birthday", "party", "sweet", "treat", "c"],
     V,
     <>

@@ -1,3 +1,4 @@
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { CLIPART_CATEGORIES, CLIPART_LIBRARY, getClipartById } from "./clipartLibrary";
 
@@ -13,7 +14,7 @@ describe("clipart library", () => {
   });
 
   it("contains the required pictures", () => {
-    const required = "oval crescent hexagon pentagon cone cylinder cube sphere ice-cream bus aeroplane parrot ant hand eye chair umbrella cloud".split(" ");
+    const required = "oval crescent hexagon pentagon cone cylinder cube sphere icecream bus aeroplane parrot ant hand eye chair umbrella cloud".split(" ");
     for (const id of required) expect(getClipartById(id), id).toBeDefined();
   });
 
@@ -23,6 +24,11 @@ describe("clipart library", () => {
   });
 
   it("renders every item as an outline svg", () => {
-    for (const item of CLIPART_LIBRARY) expect(item.renderSvg(40)).toBeTruthy();
+    for (const item of CLIPART_LIBRARY) {
+      const html = renderToStaticMarkup(<>{item.renderSvg(40)}</>);
+      expect(html, item.id).toContain("<svg");
+      expect(html, item.id).toContain("viewBox=");
+      expect(html, item.id).toContain('stroke="currentColor"');
+    }
   });
 });
