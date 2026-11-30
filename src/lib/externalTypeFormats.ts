@@ -369,6 +369,11 @@ function formatFor(type: string, language: string): TypeFormat {
         pairs: [{ left: "<left item>", right: "<its match>" }],
         mixRight: true,
       });
+    case "KDG_HINDI_MATRA_MATCH":
+      return activityFormat(type, "Hindi matra signs on the left, each joined to a word that uses it on the right; write each pair in its matching order, the printer mixes the words.", {
+        pairs: [{ left: "<matra sign alone, e.g. ि>", right: "<word using that matra, e.g. किताब>" }],
+        mixRight: true,
+      });
     case "KDG_MARK_LETTERS":
       return activityFormat(type, "words in which the child underlines or circles the given letters (usually the vowels).", {
         words: ["<word>"],

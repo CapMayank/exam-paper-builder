@@ -34,6 +34,7 @@ describe("libraryGroups", () => {
       "KDG_HINDI_LETTER_MATCH",
       "KDG_HINDI_BARAKHADI",
       "KDG_HINDI_TEXT_MATCH",
+      "KDG_HINDI_MATRA_MATCH",
       "KDG_HINDI_JOIN_LETTERS",
       "KDG_HINDI_SENTENCE_BLANK",
       "KDG_HINDI_UNJUMBLE",

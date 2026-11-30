@@ -19,6 +19,7 @@ import { evsSortPlugin } from "./activities/evsSort";
 import { evsNamePlugin } from "./activities/evsName";
 import { englishFirstLetterPlugin, evsHomePlugin, evsOddOnePlugin, hindiLetterMatchPlugin } from "./activities/subjectVariants";
 import { hindiTextMatchPlugin, numberNameMatchPlugin, textMatchPlugin } from "./activities/textMatch";
+import { hindiMatraMatchPlugin } from "./activities/hindiMatraMatch";
 import { answerLinesPlugin, hindiAnswerLinesPlugin, numberNamesPlugin } from "./activities/answerLines";
 import { hindiJoinLettersPlugin, joinLettersPlugin } from "./activities/joinLetters";
 import { hindiSentenceBlankPlugin, sentenceBlankPlugin, shapeSentencePlugin } from "./activities/sentenceBlank";
@@ -86,6 +87,7 @@ const REGISTRY = new Map<string, AnyActivityPlugin>();
   // Hindi
   hindiBarakhadiPlugin,
   hindiTextMatchPlugin,
+  hindiMatraMatchPlugin,
   hindiJoinLettersPlugin,
   hindiSentenceBlankPlugin,
   hindiUnjumblePlugin,

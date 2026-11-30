@@ -265,6 +265,7 @@ describe("Activities from the 2025-26 Nursery–KG II annual papers", () => {
     KDG_SHAPE_SENTENCE: "math",
     KDG_HINDI_BARAKHADI: "hindi",
     KDG_HINDI_TEXT_MATCH: "hindi",
+    KDG_HINDI_MATRA_MATCH: "hindi",
     KDG_HINDI_JOIN_LETTERS: "hindi",
     KDG_HINDI_SENTENCE_BLANK: "hindi",
     KDG_HINDI_UNJUMBLE: "hindi",

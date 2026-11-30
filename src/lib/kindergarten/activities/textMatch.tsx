@@ -54,7 +54,8 @@ function Cell({ text, clipartId, align }: { text: string; clipartId?: string; al
 
 const Dot = () => <span className="h-3 w-3 shrink-0 rounded-full bg-slate-900" aria-hidden />;
 
-export function TextMatchColumns({ config, showKey }: { config: TextMatchConfig; showKey?: boolean }) {
+/** `leftDisplay` changes how a left item prints (मात्रा मिलाओ draws a bare sign on a dotted circle). */
+export function TextMatchColumns({ config, showKey, leftDisplay }: { config: TextMatchConfig; showKey?: boolean; leftDisplay?: (text: string) => string }) {
   const order = rightColumnOrder(config);
   return (
     <div>
@@ -70,7 +71,7 @@ export function TextMatchColumns({ config, showKey }: { config: TextMatchConfig;
           const right = config.pairs[order[i]] ?? pair;
           return (
             <div key={i} className="contents">
-              <Cell text={pair.left} clipartId={pair.leftClipartId} align="left" />
+              <Cell text={leftDisplay ? leftDisplay(pair.left) : pair.left} clipartId={pair.leftClipartId} align="left" />
               <Dot />
               {showKey ? (
                 <span className="truncate text-center text-[11px] font-semibold text-emerald-700">→ {pair.right}</span>
