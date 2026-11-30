@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { QUESTION_TYPE_LABEL } from "./constants";
-import { PICTORIAL_TYPES, typeFormat } from "./externalTypeFormats";
+import { CLIPART_IDS, PICTORIAL_TYPES, typeFormat } from "./externalTypeFormats";
 import { parsePaperJson } from "./paperImport";
 import { getKindergartenActivity, isKindergartenType } from "./kindergarten/registry";
 import { CLIPART_LIBRARY } from "./kindergarten/clipartLibrary";
@@ -60,6 +60,10 @@ describe("external type format catalogue", () => {
   test("kindergarten rules list the clipart library", () => {
     const rule = typeFormat("KDG_COUNT_ITEMS", "en").rule;
     for (const c of CLIPART_LIBRARY) expect(rule).toContain(c.id);
+  });
+
+  test("the external clipart ids are exactly the library's", () => {
+    expect([...CLIPART_IDS].sort()).toEqual(CLIPART_LIBRARY.map((c) => c.id).sort());
   });
 
   test("pictorial types require figure", () => {

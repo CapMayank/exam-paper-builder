@@ -6,7 +6,7 @@
  * subjects, so never put any here.
  *
  * Pure and server-safe: no React or kindergarten plugin imports (those are client modules). The clipart ids below
- * mirror `kindergarten/clipartLibrary.tsx`; a test keeps the two in step.
+ * mirror `kindergarten/clipartLibrary.tsx` and `clipartExtra.tsx` (CLIPART_LIBRARY); a test keeps the two in step.
  */
 
 export interface TypeFormat {
@@ -22,6 +22,14 @@ export const PICTORIAL_TYPES: ReadonlySet<string> = new Set(["MAP_WORK"]);
 export const CLIPART_IDS = [
   "balloon", "ball", "kite", "car", "teddy", "drum", "cat", "dog", "elephant", "fish", "duck", "butterfly", "apple",
   "mango", "icecream", "grapes", "star", "sun", "flower", "tree", "umbrella", "pencil", "clock", "house", "cup", "fan", "coin", "chessboard", "envelope", "cow", "monkey",
+  // kindergarten/clipartExtra.tsx
+  "circle", "square", "rectangle", "triangle", "oval", "crescent", "hexagon", "pentagon", "diamond", "heart", "cone",
+  "cylinder", "cube", "sphere", "banana", "orange", "strawberry", "pineapple", "watermelon", "pear", "cherry",
+  "carrot", "tomato", "brinjal", "cake", "parrot", "hen", "owl", "ant", "bee", "ladybug", "snail", "spider",
+  "rabbit", "frog", "turtle", "pig", "lion", "bus", "aeroplane", "helicopter", "boat", "bicycle", "train", "truck",
+  "rocket", "hand", "eye", "ear", "nose", "mouth", "foot", "tooth", "chair", "table", "bed", "book", "schoolbag",
+  "key", "bell", "spoon", "shoe", "hat", "glasses", "lamp", "scissors", "cloud", "rain", "raindrop", "moon",
+  "rainbow", "snowflake",
 ] as const;
 
 const SHAPE_IDS = ["circle", "square", "triangle", "star", "heart", "diamond", "rectangle"];
