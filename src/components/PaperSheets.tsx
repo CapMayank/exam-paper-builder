@@ -3,7 +3,7 @@ import { isDraftPaper } from "@/lib/preflightChecks";
 import { questionSlotMarks } from "@/lib/blueprint";
 import { sectionItemsFormula } from "@/lib/flexibleMarksPrint";
 import { groupedItemInstruction, questionInstruction } from "@/lib/sectionTypes";
-import { BOOKLET_MAX_PAGES, chooseFitLevel, describeFit, FIT_LEVELS, fitMm, getFit, MIN_QUESTION_GAP_MM, nextFitLevel, sheetCost, WORKSHEET_FIT_LEVELS, WORKSHEET_MAX_PAGES, type FitStatus, type PrintFit } from "@/lib/printFit";
+import { allAtFloor, BOOKLET_MAX_PAGES, chooseFitLevel, describeFit, FIT_LEVELS, fitMm, getFit, MIN_QUESTION_GAP_MM, nextFitLevel, sheetCost, WORKSHEET_FIT_LEVELS, WORKSHEET_MAX_PAGES, worksheetItemZoom, type FitStatus, type PrintFit } from "@/lib/printFit";
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AnswerSpace, ContinuationBanner, OptionFlow, QuestionView, questionStemText } from "@/components/QuestionView";
@@ -38,6 +38,7 @@ import { normalizeNumberingStyle,
 import { decomposeForSlot } from "@/lib/subpartExtractor";
 import { WorkbookHeader } from "@/lib/kindergarten/components/WorkbookHeader";
 import { fitsHalfWidth } from "@/lib/kindergarten/pairing";
+import { activityMinScale } from "@/lib/kindergarten/minScale";
 import { splitColumns, type WorksheetMeasure } from "@/lib/kindergarten/worksheetPack";
 import { getKindergartenActivity, parseKindergartenConfig } from "@/lib/kindergarten/registry";
 import {
@@ -144,7 +145,7 @@ function blockCuts(el: HTMLElement): number[] {
  * whole block drawn in a window, so its lines wrap exactly as measured; the part that opens a page is headed
  * "Q. N (Continued)".
  */
-function sliceBlock(b: Block | undefined, sl: PageSlice, zoom: number, lang: PaperLanguage, isA5?: boolean): Block | null {
+export function sliceBlock(b: Block | undefined, sl: PageSlice, zoom: number, lang: PaperLanguage, isA5?: boolean): Block | null {
   if (!b) return null;
   if (sl.from === 0 && sl.to === undefined) return b;
   return {
@@ -224,7 +225,7 @@ function extractSectionLetter(title: string, fallbackIndex: number): string {
   return sectionLetter(title) ?? String.fromCharCode(65 + (fallbackIndex % 26));
 }
 
-function buildBlocks(
+export function buildBlocks(
   rawPaper: PaperData,
   compact?: boolean,
   isA5?: boolean,
@@ -237,12 +238,13 @@ function buildBlocks(
   const paper: PaperData = { ...rawPaper, blueprint: { ...rawPaper.blueprint, sections: view.sections }, items: view.items };
   const g = (mm: number, floor?: number) => fitMm(mm, fit, floor);
   const { blueprint } = paper;
+  const isWorksheet = blueprint.curriculumMode === WORKSHEET_MODE;
   const paperLang = detectPaperLanguage(paper, paper.items);
   const locale = getPaperLocale(paperLang);
   const isHindi = paperLang === "hi";
   const total = paper.progress.totalMarks;
   const examType = resolvePaperExamType(paper);
-  const examHeading = blueprint.curriculumMode === WORKSHEET_MODE ? `${EXAM_TYPE_LABEL[examType]} · Activity Worksheet` : `${EXAM_TYPE_LABEL[examType]} Examination`;
+  const examHeading = isWorksheet ? `${EXAM_TYPE_LABEL[examType]} · Activity Worksheet` : `${EXAM_TYPE_LABEL[examType]} Examination`;
   const sessionText = paper.academicSession || blueprint.academicSession || "2025–26";
   const numbering = computeDisplayedPaperNumbering(
     blueprint.sections,
@@ -251,7 +253,7 @@ function buildBlocks(
     paperLang
   );
   const headingPlans = planSectionHeadings(blueprint.sections, paper.items, numbering, locale, {
-    worksheet: blueprint.curriculumMode === WORKSHEET_MODE,
+    worksheet: isWorksheet,
   });
   const resolvedBoardSubject = resolveBoardAndSubjectCode({
     subject: blueprint.book.subject,
@@ -912,11 +914,25 @@ function buildBlocks(
           // nursery–KG activities print whole, as designed. Two half-width ones in a row share a line, left then
           // right, so the numbers still read in order; nothing is reordered.
           const plugin = getKindergartenActivity(it.question.type);
-          const half =
-            !it.orQuestion && !instructionLine && fitsHalfWidth(plugin, parseKindergartenConfig(it.question.type, it.question.options?.[0] ?? ""));
+          const config = parseKindergartenConfig(it.question.type, it.question.options?.[0] ?? "");
+          const half = !it.orQuestion && !instructionLine && fitsHalfWidth(plugin, config);
+          const minScale = isWorksheet
+            ? it.orQuestion
+              ? Math.max(
+                  activityMinScale(it.question.type, config),
+                  activityMinScale(it.orQuestion.type, parseKindergartenConfig(it.orQuestion.type, it.orQuestion.options?.[0] ?? "")),
+                )
+              : activityMinScale(it.question.type, config)
+            : undefined;
+          const itemZoom = isWorksheet && minScale !== undefined ? worksheetItemZoom(fit.zoom, minScale) : 1;
           const renderActivity = () => (
             // tagged so the print preview can measure each activity on its own (worksheet packing)
-            <div style={{ paddingBottom: questionBottomPadding }} data-ws-item={it.id} data-ws-half={half ? "1" : "0"}>
+            <div
+              style={{ paddingBottom: questionBottomPadding, ...(itemZoom < 1 ? { zoom: itemZoom } : null) }}
+              data-ws-item={it.id}
+              data-ws-half={half ? "1" : "0"}
+              {...(minScale !== undefined ? { "data-ws-min": minScale } : null)}
+            >
               <QuestionView
                 q={it.question}
                 orQuestion={it.orQuestion}
@@ -994,7 +1010,7 @@ function buildBlocks(
   return blocks;
 }
 
-function Page({
+export function Page({
   n,
   total,
   blocks,
@@ -1299,7 +1315,12 @@ export function PaperSheets({
         blocks.map((b, i) => (b.cuttable && els[i] ? blockCuts(els[i]) : null))
       );
       if (fitActive && isWorksheet) {
-        const next = nextFitLevel(fitLevel, paged.length, fitMaxPages, fitLevels.length - 1);
+        const floors = Array.from(root.querySelectorAll<HTMLElement>("[data-ws-item]"))
+          .map((el) => Number(el.dataset.wsMin))
+          .filter(Number.isFinite);
+        const next = allAtFloor(fit.zoom, floors)
+          ? null
+          : nextFitLevel(fitLevel, paged.length, fitMaxPages, fitLevels.length - 1);
         if (next !== null) {
           // Still too long: re-measure with tighter spacing before showing anything.
           setFitState({ key: fitInputKey, level: next, measured: [], final: false });
@@ -1326,7 +1347,7 @@ export function PaperSheets({
     return () => {
       cancelled = true;
     };
-  }, [blocks, fitActive, fitLevel, fitCurrent, fitInputKey, fitMaxPages, fitLevels, fitTwoUp, isWorksheet, onMeasured]);
+  }, [blocks, fit.zoom, fitActive, fitLevel, fitCurrent, fitInputKey, fitMaxPages, fitLevels, fitTwoUp, isWorksheet, onMeasured]);
 
   const pageCount = pages?.length ?? 0;
   const isEligibleTwoUp = isA5 && pageCount > 0 && pageCount <= 2;
@@ -1359,9 +1380,10 @@ export function PaperSheets({
   }, [pageCount, sheets.length, isBookletPrint, includeRoughWork, isEffectiveTwoUp, fitStatus, onInfo]);
 
   // `pages` can be one render behind `blocks` (it is re-measured in an effect)
+  const sliceZoom = isWorksheet ? 1 : fit.zoom;
   const pageBlocks = useMemo(
-    () => pages?.map((pg) => pg.map((sl) => sliceBlock(blocks[sl.i], sl, fit.zoom, paperLang, isA5)).filter((b): b is Block => b !== null)) ?? null,
-    [pages, blocks, fit.zoom, paperLang, isA5]
+    () => pages?.map((pg) => pg.map((sl) => sliceBlock(blocks[sl.i], sl, sliceZoom, paperLang, isA5)).filter((b): b is Block => b !== null)) ?? null,
+    [pages, blocks, sliceZoom, paperLang, isA5]
   );
 
   const continuationKeys = useMemo(() => {
@@ -1401,8 +1423,8 @@ export function PaperSheets({
         watermarkText={effectiveWatermarkText}
         draft={isDraftPaper(paper)}
         lang={paperLang}
-        zoom={fit.zoom}
-        fit={fit}
+        zoom={isWorksheet ? 1 : fit.zoom}
+        fit={isWorksheet ? undefined : fit}
       />
     );
 
@@ -1483,7 +1505,11 @@ export function PaperSheets({
         <div
           ref={measureRef}
           className={`${isA5 ? "a5-measure" : "a4-measure"} paper-font`}
-          style={{ width: `${contentW / (fit.layoutZoom ?? fit.zoom)}mm`, ...(fit.zoom !== 1 ? { zoom: fit.zoom } : null) }}
+          style={
+            isWorksheet
+              ? { width: `${contentW}mm` }
+              : { width: `${contentW / (fit.layoutZoom ?? fit.zoom)}mm`, ...(fit.zoom !== 1 ? { zoom: fit.zoom } : null) }
+          }
         >
           {blocks.map((b) => (
             <div key={b.key} style={{ display: "flow-root" }}>

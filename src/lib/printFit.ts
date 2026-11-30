@@ -132,3 +132,13 @@ export type FitStatus = {
 export function describeFit(level: number, pages: number, maxPages = BOOKLET_MAX_PAGES, levels: readonly PrintFit[] = FIT_LEVELS): FitStatus {
   return { level, pages, maxPages, tightened: level > 0, overLimit: pages > maxPages, scale: getFit(level, levels).zoom };
 }
+
+/** Per-activity print zoom for worksheets: clamps the shared `fitZoom` to the activity's `minScale` floor. */
+export function worksheetItemZoom(fitZoom: number, minScale: number): number {
+  return +Math.max(fitZoom, minScale).toFixed(2);
+}
+
+/** True when the shared `fitZoom` is at or below every activity's floor, so further fit levels cannot shrink any item. */
+export function allAtFloor(fitZoom: number, floors: readonly number[]): boolean {
+  return floors.length > 0 && fitZoom <= Math.min(...floors);
+}
