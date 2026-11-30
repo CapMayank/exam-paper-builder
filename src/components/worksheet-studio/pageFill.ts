@@ -1,5 +1,5 @@
 import { DEFAULT_MIN_SCALE } from "@/lib/kindergarten/minScale";
-import { pairHalfWidth } from "@/lib/kindergarten/pairing";
+import { rowHeight, rowsFor, type PackItem } from "@/lib/kindergarten/worksheetPack";
 import { WORKSHEET_FIT_LEVELS, WORKSHEET_MAX_PAGES, worksheetItemZoom } from "@/lib/printFit";
 
 /** The print area of an A4 page: 182 mm wide, 267 mm tall (14 mm margins). */
@@ -25,20 +25,15 @@ export function pageFill(
     return { pages: 0, level: "fits", scale: 1 };
   }
   const safeHeader = Number.isFinite(headerPx) && headerPx > 0 ? headerPx : 0;
-  const rows = pairHalfWidth(items, (it) => it.half);
-  const contentAt = (zoom: number) =>
-    rows.reduce(
-      (sum, row) =>
-        sum +
-        Math.max(
-          ...row.map((it) => {
-            const h = Number.isFinite(it.heightPx) && it.heightPx > 0 ? it.heightPx : 0;
-            const floor = Number.isFinite(it.min) ? Math.min(1, Math.max(0, it.min)) : DEFAULT_MIN_SCALE;
-            return h * worksheetItemZoom(zoom, floor);
-          }),
-        ),
-      0,
-    );
+  const contentAt = (zoom: number) => {
+    const packed: PackItem[] = items.map((it, idx) => {
+      const h = Number.isFinite(it.heightPx) && it.heightPx > 0 ? it.heightPx : 0;
+      const floor = Number.isFinite(it.min) ? Math.min(1, Math.max(0, it.min)) : DEFAULT_MIN_SCALE;
+      return { id: String(idx), half: it.half, height: h * worksheetItemZoom(zoom, floor) };
+    });
+    const heightOf = new Map(packed.map((it) => [it.id, it.height]));
+    return rowsFor(packed, 0).reduce((sum, row) => sum + rowHeight(row, heightOf, 0), 0);
+  };
 
   const fullContent = contentAt(1);
   if (fullContent <= 0) return { pages: 0, level: "fits", scale: 1 };

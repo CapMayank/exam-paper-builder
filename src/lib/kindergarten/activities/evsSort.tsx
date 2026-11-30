@@ -1,6 +1,7 @@
 "use client";
 
 import { ChoiceChips, EditorShell, Field, InstructionField, PictureChip, RowList } from "../editor-kit";
+import { preserveWidth } from "../pairing";
 import type { EvsSortConfig, EvsSortItem, KindergartenActivityPlugin, KindergartenEditorProps, KindergartenPrintProps } from "../types";
 import { ActivityFrame, Art, PreviewBox } from "./_shared";
 
@@ -70,6 +71,14 @@ export const evsSortDefaultConfig = (): EvsSortConfig => ({
   instruction: instructionFor(PRESETS[0].config.groupA, PRESETS[0].config.groupB),
 });
 
+/** Builds an EvsSortConfig from a preset while preserving any explicit width override ("HALF" | "FULL"). */
+export function configForPreset(config: EvsSortConfig, preset: Omit<EvsSortConfig, "instruction">): EvsSortConfig {
+  return preserveWidth(config, {
+    ...structuredClone(preset),
+    instruction: instructionFor(preset.groupA, preset.groupB),
+  });
+}
+
 function SortGrid({ config, showKey }: { config: EvsSortConfig; showKey?: boolean }) {
   return (
     <div className="space-y-2">
@@ -111,9 +120,9 @@ function EvsSortEditor({ config, onChange, instructionText, onInstructionChange 
                   key={p.label}
                   type="button"
                   onClick={() => {
-                    const instruction = instructionFor(p.config.groupA, p.config.groupB);
-                    onChange({ ...structuredClone(p.config), instruction });
-                    onInstructionChange(instruction);
+                    const next = configForPreset(config, p.config);
+                    onChange(next);
+                    onInstructionChange(next.instruction);
                   }}
                   className="rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-800 hover:bg-slate-200"
                 >

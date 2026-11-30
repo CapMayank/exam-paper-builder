@@ -118,7 +118,7 @@ describe("pageFill", () => {
     );
     expect(separated).toEqual({ pages: 2.2, level: "shrinks", scale: 0.88 });
 
-    // Three consecutive half items: first two pair, third takes its own row
+    // Three consecutive half items: balanced 2-column split puts [0.7, 0.5] left (1.2) and [0.8] right (0.8) -> 1.2
     const threeHalves = pageFill(
       [
         { heightPx: 0.7 * PAGE, min: 0.65, half: true },
@@ -128,7 +128,49 @@ describe("pageFill", () => {
       0,
       WIDTH,
     );
-    expect(threeHalves).toEqual({ pages: 1.5, level: "fits", scale: 1 });
+    expect(threeHalves).toEqual({ pages: 1.2, level: "fits", scale: 1 });
+
+    // Four-item uneven half-width runs use 2-column balanced split (matching Studio & Print), not pairwise [0,1],[2,3]
+    // [0.6, 0.6, 0.9, 0.9] + 0.2 header: pairwise underestimated 1.7, balanced 2+2 is max(1.2, 1.8) + 0.2 = 2
+    const fourHalvesBalancedTwoTwo = pageFill(
+      [
+        { heightPx: 0.6 * PAGE, min: 0.65, half: true },
+        { heightPx: 0.6 * PAGE, min: 0.65, half: true },
+        { heightPx: 0.9 * PAGE, min: 0.65, half: true },
+        { heightPx: 0.9 * PAGE, min: 0.65, half: true },
+      ],
+      0.2 * PAGE,
+      WIDTH,
+    );
+    expect(fourHalvesBalancedTwoTwo).toEqual({ pages: 2, level: "fits", scale: 1 });
+
+    // [0.5, 0.5, 1.1, 1.1] + 0.2 header: pairwise underestimated 1.8 ("fits"), balanced 3+1 is max(2.1, 1.1) + 0.2 = 2.3 ("shrinks")
+    const fourHalvesUneven = pageFill(
+      [
+        { heightPx: 0.5 * PAGE, min: 0.65, half: true },
+        { heightPx: 0.5 * PAGE, min: 0.65, half: true },
+        { heightPx: 1.1 * PAGE, min: 0.65, half: true },
+        { heightPx: 1.1 * PAGE, min: 0.65, half: true },
+      ],
+      0.2 * PAGE,
+      WIDTH,
+    );
+    expect(fourHalvesUneven).toEqual({ pages: 2.3, level: "shrinks", scale: 0.84 });
+
+    // Re-balances half-width column split at each zoom when items have different min floors:
+    // At z=1: [0.25, 0.25, 0.25, 0.6] splits 3+1 -> 0.75 + 1.35 = 2.10; keeping 3+1 at floors would stay 2.0625 (false overflow).
+    // At z=0.68: [0.2375, 0.2375, 0.2375, 0.408] re-splits 2+2 -> max(0.475, 0.6455) + 1.35 = 1.9955 <= 2.
+    const rebalancedAtZoom = pageFill(
+      [
+        { heightPx: 0.25 * PAGE, min: 0.95, half: true },
+        { heightPx: 0.25 * PAGE, min: 0.95, half: true },
+        { heightPx: 0.25 * PAGE, min: 0.95, half: true },
+        { heightPx: 0.6 * PAGE, min: 0.65, half: true },
+      ],
+      1.35 * PAGE,
+      WIDTH,
+    );
+    expect(rebalancedAtZoom).toEqual({ pages: 2.1, level: "shrinks", scale: 0.68 });
   });
 
   it("handles empty items, unmeasured width, zero header, and zero-height items", () => {

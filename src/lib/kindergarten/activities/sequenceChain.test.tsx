@@ -149,8 +149,8 @@ describe("half width", () => {
     }
   });
 
-  it("allows up to 2 figures within per-figure caps for ICE_CREAM, FLOWER, BALLOONS, and STAIRS", () => {
-    // ICE_CREAM (cap 8)
+  it("allows half width only when figures fit side-by-side in half the print width", () => {
+    // ICE_CREAM (cap 8; 1 or 2 cones fit side-by-side, 3 cones do not)
     expect(half("ICE_CREAM", 8)).toBe(true);
     expect(half("ICE_CREAM", 9)).toBe(true);
     expect(half("ICE_CREAM", 16)).toBe(true);
@@ -158,27 +158,34 @@ describe("half width", () => {
     expect(half("ICE_CREAM", 17)).toBe(false);
     expect(half("ICE_CREAM", 6, { figures: 3 })).toBe(false);
 
-    // FLOWER (cap 8)
+    // FLOWER (cap 8; 1 flower fits, 2 flowers never fit side-by-side in a half-width column)
     expect(half("FLOWER", 8)).toBe(true);
-    expect(half("FLOWER", 9)).toBe(true);
-    expect(half("FLOWER", 16)).toBe(true);
-    expect(half("FLOWER", 6, { figures: 2 })).toBe(true);
+    expect(half("FLOWER", 9)).toBe(false);
+    expect(half("FLOWER", 16)).toBe(false);
+    expect(half("FLOWER", 6, { figures: 2 })).toBe(false);
+    expect(half("FLOWER", 2, { figures: 2 })).toBe(false);
     expect(half("FLOWER", 17)).toBe(false);
     expect(half("FLOWER", 6, { figures: 3 })).toBe(false);
 
-    // BALLOONS (cap MAX_BALLOONS_PER_BUNCH = 4)
+    // BALLOONS (cap MAX_BALLOONS_PER_BUNCH = 4; 1 bunch fits up to 4, 2 bunches fit only with <= 3 total balloons)
     expect(half("BALLOONS", MAX_BALLOONS_PER_BUNCH)).toBe(true);
-    expect(half("BALLOONS", MAX_BALLOONS_PER_BUNCH + 1)).toBe(true);
-    expect(half("BALLOONS", MAX_BALLOONS_PER_BUNCH * 2)).toBe(true);
-    expect(half("BALLOONS", 6, { figures: 2 })).toBe(true);
+    expect(half("BALLOONS", 2, { figures: 2 })).toBe(true);
+    expect(half("BALLOONS", 3, { figures: 2 })).toBe(true);
+    expect(half("BALLOONS", 4, { figures: 2 })).toBe(false);
+    expect(half("BALLOONS", MAX_BALLOONS_PER_BUNCH + 1)).toBe(false);
+    expect(half("BALLOONS", MAX_BALLOONS_PER_BUNCH * 2)).toBe(false);
+    expect(half("BALLOONS", 6, { figures: 2 })).toBe(false);
     expect(half("BALLOONS", MAX_BALLOONS_PER_BUNCH * 2 + 1)).toBe(false);
     expect(half("BALLOONS", 6, { figures: 3 })).toBe(false);
 
-    // STAIRS (half-width cap 5)
+    // STAIRS (cap 5 for 1 staircase; 2 staircases fit only with <= 4 total steps)
     expect(half("STAIRS", 5)).toBe(true);
     expect(half("STAIRS", 6)).toBe(false);
-    expect(half("STAIRS", 6, { figures: 2 })).toBe(true);
-    expect(half("STAIRS", 10, { figures: 2 })).toBe(true);
+    expect(half("STAIRS", 3, { figures: 2 })).toBe(true);
+    expect(half("STAIRS", 4, { figures: 2 })).toBe(true);
+    expect(half("STAIRS", 5, { figures: 2 })).toBe(false);
+    expect(half("STAIRS", 6, { figures: 2 })).toBe(false);
+    expect(half("STAIRS", 10, { figures: 2 })).toBe(false);
     expect(half("STAIRS", 11, { figures: 2 })).toBe(false);
     expect(half("STAIRS", 6, { figures: 3 })).toBe(false);
   });

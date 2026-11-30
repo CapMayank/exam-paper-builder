@@ -13,6 +13,12 @@ export function fitsHalfWidth(plugin: AnyActivityPlugin | undefined, config: unk
   }
 }
 
+/** Carries over an explicit width override ("HALF" | "FULL") when replacing a config from a preset or template. */
+export function preserveWidth<T extends object>(prev: T, next: T): T {
+  const width = !Array.isArray(prev) ? (prev as { width?: unknown }).width : undefined;
+  return width === "HALF" || width === "FULL" ? { ...next, width } : next;
+}
+
 /**
  * Rows of a worksheet: two half-width activities that come one after the other share a row
  * (left then right, so the numbers still read in order); everything else takes a row of its own.

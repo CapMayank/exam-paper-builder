@@ -2,6 +2,7 @@
 
 import { ChoiceChips, EditorShell, Field, InstructionField, PictureChip, RowList, TextListField } from "../editor-kit";
 import { wordTokens } from "../hindi";
+import { preserveWidth } from "../pairing";
 import type { HindiMissingConfig, HindiMissingRow, KindergartenActivityPlugin, KindergartenEditorProps, KindergartenPrintProps } from "../types";
 import { ActivityFrame, Art, PreviewBox } from "./_shared";
 import { followAuto } from "../autoInstruction";
@@ -76,7 +77,9 @@ export function addMatraInstruction(matra: string): string {
  */
 export function configForMode(config: HindiMissingConfig, mode: HindiMissingConfig["mode"]): HindiMissingConfig {
   const fromDefault = DEFAULTS[config.mode];
-  if (JSON.stringify(config.rows) === JSON.stringify(fromDefault.rows)) return structuredClone(DEFAULTS[mode]);
+  if (JSON.stringify(config.rows) === JSON.stringify(fromDefault.rows)) {
+    return preserveWidth(config, structuredClone(DEFAULTS[mode]));
+  }
   const instruction = DEFAULTS[mode].instruction;
   if (mode === "ADD_MATRA") {
     const words = config.rows.map((r) => r.answer ?? r.text);

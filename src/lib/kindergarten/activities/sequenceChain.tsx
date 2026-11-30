@@ -206,7 +206,7 @@ type Entry = { item: SequenceChainItem; idx: number };
 
 export const MAX_CHAIN_ITEMS = 60;
 
-/** Most items per figure when printing a figure chain in half the page (up to 2 figures). */
+/** Most items per single figure when printing a figure chain in half the page. */
 const HALF_WIDTH_CAP: Partial<Record<SequenceChainConfig["theme"], number>> = {
   ICE_CREAM: MAX_FIGURE_PARTS,
   FLOWER: MAX_FIGURE_PARTS,
@@ -214,9 +214,17 @@ const HALF_WIDTH_CAP: Partial<Record<SequenceChainConfig["theme"], number>> = {
   STAIRS: 5,
 };
 
+/** Most items across 2 side-by-side figures that fit half of the 182 mm print width without wrapping. */
+const HALF_WIDTH_TWO_CAP: Partial<Record<SequenceChainConfig["theme"], number>> = {
+  ICE_CREAM: MAX_FIGURE_PARTS * 2,
+  FLOWER: 0, // 2 flowers (392px) exceed the ~290px inner half-width body
+  BALLOONS: 3,
+  STAIRS: 4,
+};
+
 /**
  * Short enough to share a row with another half-width activity:
- * - Figure themes: 1–2 figures, each within its half-width cap.
+ * - Figure themes: 1 figure within its half-width cap, or 2 figures that fit side-by-side in half width.
  * - Row themes: longest printed row has at most 5 items.
  */
 export function sequenceChainHalfWidth(config: SequenceChainConfig): boolean {
@@ -224,7 +232,11 @@ export function sequenceChainHalfWidth(config: SequenceChainConfig): boolean {
   const cap = HALF_WIDTH_CAP[config.theme];
   if (cap !== undefined) {
     const groups = figureGroups(config.items, config.theme, config.figures);
-    return groups.length >= 1 && groups.length <= 2 && groups.every((g) => g.length <= cap);
+    if (groups.length === 1) return groups[0].length <= cap;
+    if (groups.length === 2) {
+      return groups.every((g) => g.length <= cap) && config.items.length <= (HALF_WIDTH_TWO_CAP[config.theme] ?? 0);
+    }
+    return false;
   }
   const rows = config.rowBreak === "TENS" ? tensRows(config.items) : evenRows(config.items);
   return rows.length >= 1 && Math.max(...rows.map((r) => r.length)) <= 5;

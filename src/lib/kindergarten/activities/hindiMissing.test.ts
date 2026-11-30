@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { wordTokens } from "../hindi";
+import type { ActivityWidth, HindiMissingConfig } from "../types";
 import { configForMode, hindiMissingDefaultConfig } from "./hindiMissing";
 
 const blanked = (rows: { text: string; blanks: number[] }[]) => rows.flatMap((r) => r.blanks.map((b) => wordTokens(r.text)[b]));
@@ -27,5 +28,19 @@ describe("hindi missing: switching what is missing", () => {
     const next = configForMode(own, "ADD_MATRA");
     expect(next.matra).toBe("ि");
     expect(next.rows[0]).toMatchObject({ answer: "किताब", text: "कताब" });
+  });
+
+  it("preserves explicit width (HALF / FULL) across mode switches even for untouched default rows, and omits width when absent", () => {
+    type WithWidth = HindiMissingConfig & { width?: ActivityWidth };
+    const withHalf: WithWidth = { ...hindiMissingDefaultConfig(), width: "HALF" };
+    const matra = configForMode(withHalf, "MATRA") as WithWidth;
+    expect(matra.width).toBe("HALF");
+
+    const withFull: WithWidth = { ...matra, width: "FULL" };
+    const addMatra = configForMode(withFull, "ADD_MATRA") as WithWidth;
+    expect(addMatra.width).toBe("FULL");
+
+    const plain = configForMode(hindiMissingDefaultConfig(), "MATRA");
+    expect("width" in plain).toBe(false);
   });
 });
