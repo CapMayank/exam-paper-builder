@@ -2,8 +2,8 @@ import React from "react";
 import { decadeLead, gridOrder, gridShape, type GridDirection } from "../gridPlacement";
 import type { NumberGridCell } from "../types";
 
-/** Largest box: room for a child to write a two-digit number. */
-const CELL_MAX_MM = 15;
+/** Largest box: room for a child to write a two-digit number, small enough that a 1–100 grid leaves room for other activities. */
+const CELL_MAX_MM = 12;
 
 interface MathSquareGridProps {
   cells: NumberGridCell[];
