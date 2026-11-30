@@ -77,19 +77,24 @@ type Block = {
    * A run of consecutive half-width activities printed as two columns side by side (see halfRunBlock).
    * The next half-width activity joins the run.
    */
-  halfRun?: { ids: string[]; renders: (() => ReactNode)[] };
+  halfRun?: { ids: string[]; zooms: number[]; renders: (() => ReactNode)[] };
 };
+
+const parseWsMin = (el: HTMLElement): number => (el.dataset.wsMin ? Number(el.dataset.wsMin) : NaN);
 
 /**
  * Two columns for a run of half-width activities: the left takes the first k, the right the rest, k chosen so
- * the columns end as level as possible (from the measured heights; without them, half each). Reading order,
- * and so numbering, stays left column top to bottom, then right column.
+ * the columns end as level as possible (from the measured heights scaled by each item's print zoom; without
+ * them, half each). Reading order, and so numbering, stays left column top to bottom, then right column.
  */
-function halfRunRender(run: { ids: string[]; renders: (() => ReactNode)[] }, heights?: Record<string, number>) {
+function halfRunRender(run: { ids: string[]; zooms: number[]; renders: (() => ReactNode)[] }, heights?: Record<string, number>) {
   return function HalfRunColumns() {
     const n = run.ids.length;
     // a lone one keeps to the left half too, so it is measured (and packed) at the width it prints alongside others
-    const hs = run.ids.map((id) => heights?.[id]);
+    const hs = run.ids.map((id, i) => {
+      const h = heights?.[id];
+      return typeof h === "number" ? h * run.zooms[i] : undefined;
+    });
     const k = hs.every((h): h is number => typeof h === "number") ? splitColumns(hs, 0) : Math.ceil(n / 2);
     const column = (from: number, to: number) => <div style={{ minWidth: 0 }}>{run.renders.slice(from, to).map((r, i) => <div key={run.ids[from + i]}>{r()}</div>)}</div>;
     return (
@@ -950,10 +955,14 @@ export function buildBlocks(
           );
           const prev = blocks[blocks.length - 1];
           if (half && prev?.halfRun && !breakBeforeQuestion) {
-            const run = { ids: [...prev.halfRun.ids, it.id], renders: [...prev.halfRun.renders, renderActivity] };
+            const run = {
+              ids: [...prev.halfRun.ids, it.id],
+              zooms: [...prev.halfRun.zooms, itemZoom],
+              renders: [...prev.halfRun.renders, renderActivity],
+            };
             blocks[blocks.length - 1] = { ...prev, key: `${prev.key}+${it.id}`, halfRun: run, render: halfRunRender(run, activityHeights) };
           } else {
-            const run = half ? { ids: [it.id], renders: [renderActivity] } : undefined;
+            const run = half ? { ids: [it.id], zooms: [itemZoom], renders: [renderActivity] } : undefined;
             blocks.push({
               key: it.id,
               keepWithNext: false,
@@ -1293,6 +1302,12 @@ export function PaperSheets({
           order: tagged.map((el) => el.dataset.wsItem!),
           heights: Object.fromEntries(tagged.map((el) => [el.dataset.wsItem!, el.getBoundingClientRect().height])),
           half: Object.fromEntries(tagged.map((el) => [el.dataset.wsItem!, el.dataset.wsHalf === "1"])),
+          min: Object.fromEntries(
+            tagged.flatMap((el) => {
+              const v = parseWsMin(el);
+              return Number.isFinite(v) ? [[el.dataset.wsItem!, v]] : [];
+            }),
+          ),
           headerPx: firstBlock > 0 ? heights.slice(0, firstBlock).reduce((a, b) => a + b, 0) : 0,
           pageHeightPx: pageH - 6,
           // the space between one activity block and the next (activity margins sit outside what is measured)
@@ -1316,7 +1331,7 @@ export function PaperSheets({
       );
       if (fitActive && isWorksheet) {
         const floors = Array.from(root.querySelectorAll<HTMLElement>("[data-ws-item]"))
-          .map((el) => Number(el.dataset.wsMin))
+          .map(parseWsMin)
           .filter(Number.isFinite);
         const next = allAtFloor(fit.zoom, floors)
           ? null

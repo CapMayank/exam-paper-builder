@@ -1,4 +1,5 @@
-import { arrangeForPrint, printZoomFor, type WorksheetMeasure } from "@/lib/kindergarten/worksheetPack";
+import { arrangeForPrint, itemFloor, printZoomFor, type WorksheetMeasure } from "@/lib/kindergarten/worksheetPack";
+import { allAtFloor } from "@/lib/printFit";
 
 const sameOrder = (a: string[], b: string[]) => a.length === b.length && a.every((id, i) => id === b[i]);
 
@@ -44,6 +45,8 @@ export function createArrangePlan() {
      */
     fitScale(scale: number): { order: string[] | null } | null {
       if (!base || stopped || corrected || !drawn || scale >= zoom - 0.001) return null;
+      const floors = base.order.map((id) => itemFloor(base!, id));
+      if (allAtFloor(zoom, floors)) return null;
       corrected = true;
       return { order: arrangeForPrint({ ...base, order: expected }, scale) };
     },

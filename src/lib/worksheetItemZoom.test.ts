@@ -236,4 +236,34 @@ describe("worksheet print per-item zoom rendering", () => {
     expect(itemTag(html, "ws_match")).not.toContain("data-ws-min");
     expect(itemTag(html, "ws_match")).not.toMatch(/zoom\s*:/);
   });
+
+  it("balances half-width column runs using per-item scaled heights at the active fit level", () => {
+    const colourHalf = { ...colourDefaultConfig(), items: colourDefaultConfig().items.slice(0, 2) };
+    const paper = makePaper({ worksheet: true });
+    paper.items = [
+      makeItem("h1", 0, "KDG_COLOUR", colourHalf), // minScale 0.8
+      makeItem("h2", 1, "KDG_COLOUR", colourHalf), // minScale 0.8
+      makeItem("h3", 2, "KDG_COLOUR", colourHalf), // minScale 0.8
+      makeItem("h4", 3, "KDG_CIRCLE_NUMBER", circleNumberDefaultConfig()), // minScale 0.65
+    ];
+    const activityHeights = { h1: 100, h2: 100, h3: 100, h4: 200 };
+
+    // At level 0 (zoom 1): [100, 100, 100, 200] tie-breaks splitColumns to k=3 (h1,h2,h3 left; h4 right)
+    const html0 = renderToStaticMarkup(
+      createElement(Page, { n: 1, total: 1, blocks: buildBlocks(paper, false, false, false, getFit(0, WORKSHEET_FIT_LEVELS), activityHeights) }),
+    );
+    expect(html0.indexOf('data-ws-item="h3"')).toBeLessThan(html0.indexOf('data-ws-item="h4"'));
+
+    // At level 9 (fit.zoom = 0.64): scaled [80, 80, 80, 128] splits k=2 (160 vs 208), moving h3 into the right column
+    const blocks9 = buildBlocks(paper, false, false, false, getFit(9, WORKSHEET_FIT_LEVELS), activityHeights);
+    const html9 = renderToStaticMarkup(createElement(Page, { n: 1, total: 1, blocks: blocks9 }));
+    const gridBody = html9.slice(html9.indexOf("grid-template-columns"));
+    // Two column wrappers inside the grid: first column contains h1,h2; second column contains h3,h4
+    const secondColAt = gridBody.indexOf('data-ws-item="h3"');
+    const colStartBeforeH3 = gridBody.lastIndexOf("<div style=\"min-width:0\">", secondColAt);
+    const colStartBeforeH1 = gridBody.indexOf("<div style=\"min-width:0\">");
+    expect(colStartBeforeH3).toBeGreaterThan(colStartBeforeH1);
+    expect(gridBody.slice(colStartBeforeH1, colStartBeforeH3)).not.toContain('data-ws-item="h3"');
+    expect(gridBody.slice(colStartBeforeH3)).toContain('data-ws-item="h4"');
+  });
 });

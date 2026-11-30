@@ -6,7 +6,8 @@
  * alone: every run of consecutive half-width activities becomes one columns row.
  */
 
-import { WORKSHEET_FIT_LEVELS, WORKSHEET_MAX_PAGES } from "../printFit";
+import { allAtFloor, WORKSHEET_FIT_LEVELS, WORKSHEET_MAX_PAGES } from "../printFit";
+import { DEFAULT_MIN_SCALE } from "./minScale";
 
 export type PackItem = { id: string; half: boolean; height: number };
 
@@ -80,7 +81,9 @@ function layOut(order: PackItem[], pages: PackPages): Laid {
   for (const row of rows) {
     const h = rowHeight(row, heightOf, pages.gap);
     const need = used > 0 ? used + pages.gap + h : h;
-    if (need > cap() && used > 0) {
+    // page 1 already carries the worksheet header when page1 < page2, so a row taller than page1 moves to page 2
+    const overflowsPage1 = count === 1 && pages.page1 < pages.page2 && h > pages.page1;
+    if (need > cap() && (used > 0 || overflowsPage1)) {
       blank += Math.max(0, cap() - used);
       count++;
       used = h;
@@ -152,7 +155,7 @@ function greedyFill(items: PackItem[], pages: PackPages): PackItem[] {
     let pick: { items: PackItem[]; h: number };
     if (fitting.length) {
       pick = fitting.reduce((best, u) => (u.h > best.h || (u.h === best.h && firstAt(u) < firstAt(best)) ? u : best));
-    } else if (used === 0) {
+    } else if (used === 0 && (room >= pages.page2 || pages.page1 >= pages.page2)) {
       pick = units.reduce((best, u) => (firstAt(u) < firstAt(best) ? u : best)); // too tall for any page: it goes alone
     } else {
       room = pages.page2;
@@ -241,6 +244,8 @@ export type WorksheetMeasure = {
   order: string[];
   heights: Record<string, number>;
   half: Record<string, boolean>;
+  /** Minimum print scale floor per activity id (missing entry falls back to DEFAULT_MIN_SCALE). */
+  min?: Record<string, number>;
   /** Height of the worksheet header (school name, student details) above the first activity on page 1. */
   headerPx: number;
   pageHeightPx: number;
@@ -252,28 +257,38 @@ export type WorksheetMeasure = {
 export const PACK_SAFETY = 0.97;
 
 /**
- * Page heights for packing when the worksheet prints at `zoom`, in full-size units: a smaller print holds more,
- * and the header shrinks with everything else, so it is taken off after scaling the page.
+ * Page heights for packing in real unscaled px: the worksheet header is never zoomed, so page 1 keeps its
+ * real unscaled height minus the unscaled header, and the gap between rows is unscaled.
  */
-export function packPagesAt(m: WorksheetMeasure, zoom: number): PackPages {
-  const page = (m.pageHeightPx * PACK_SAFETY) / zoom;
+export function packPagesAt(m: WorksheetMeasure, _zoom = 1): PackPages {
+  void _zoom;
+  const page = m.pageHeightPx * PACK_SAFETY;
   return { page1: page - m.headerPx, page2: page, gap: m.gapPx ?? 0 };
 }
 
+/** Per-item print floor from `m.min`, defaulting to DEFAULT_MIN_SCALE when missing or non-finite. */
+export const itemFloor = (m: WorksheetMeasure, id: string): number => {
+  const floor = m.min?.[id];
+  return typeof floor === "number" && Number.isFinite(floor) ? floor : DEFAULT_MIN_SCALE;
+};
+
 /**
  * The largest print size (one of the sizes print steps through) at which the worksheet can be arranged on
- * 2 pages — the size the arrangement is made for. A worksheet too long for 2 pages at full size prints
- * smaller, which moves every page break.
+ * 2 pages under per-item zoom floors — the size the arrangement is made for. Stops once every item has
+ * reached its floor, since further levels cannot shrink anything.
  */
 export function printZoomFor(m: WorksheetMeasure): number {
-  const items = itemsOf(m);
   const zooms = WORKSHEET_FIT_LEVELS.map((f) => f.zoom);
-  // even perfectly packed, the activities need about this much page (small ones count half)
-  const need = items.reduce((sum, it) => sum + (it.half ? it.height / 2 : it.height) + (m.gapPx ?? 0), 0);
+  const pages = packPagesAt(m, 1);
+  const floors = m.order.map((id) => itemFloor(m, id));
   for (const zoom of zooms) {
-    const pages = packPagesAt(m, zoom);
-    if (need > pages.page1 + pages.page2) continue;
-    if (pageCount(inOrderOf(items, packWorksheet(items, pages)), pages) <= WORKSHEET_MAX_PAGES) return zoom;
+    const items = itemsOf(m, zoom);
+    // even perfectly packed, the activities need at least this much page (small ones count half)
+    const need = items.reduce((sum, it) => sum + (it.half ? it.height / 2 : it.height), 0);
+    if (need <= pages.page1 + pages.page2 && pageCount(inOrderOf(items, packWorksheet(items, pages)), pages) <= WORKSHEET_MAX_PAGES) {
+      return zoom;
+    }
+    if (allAtFloor(zoom, floors)) return zoom;
   }
   return zooms[zooms.length - 1];
 }
@@ -284,11 +299,17 @@ export function printZoomFor(m: WorksheetMeasure): number {
  */
 export function arrangeForPrint(m: WorksheetMeasure, zoom?: number): string[] | null {
   if (m.order.length < 2 || m.order.some((id) => typeof m.heights[id] !== "number")) return null;
-  const next = packWorksheet(itemsOf(m), packPagesAt(m, zoom ?? printZoomFor(m)));
+  const targetZoom = zoom ?? printZoomFor(m);
+  const next = packWorksheet(itemsOf(m, targetZoom), packPagesAt(m, targetZoom));
   return next.every((id, i) => id === m.order[i]) ? null : next;
 }
 
-const itemsOf = (m: WorksheetMeasure): PackItem[] => m.order.map((id) => ({ id, half: Boolean(m.half[id]), height: m.heights[id] ?? 0 }));
+const itemsOf = (m: WorksheetMeasure, zoom: number): PackItem[] =>
+  m.order.map((id) => ({
+    id,
+    half: Boolean(m.half[id]),
+    height: (m.heights[id] ?? 0) * Math.max(zoom, itemFloor(m, id)),
+  }));
 
 const inOrderOf = (items: PackItem[], ids: string[]) => {
   const byId = new Map(items.map((i) => [i.id, i]));

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { DEFAULT_MIN_SCALE } from "./minScale";
 import { seededRandom } from "./seeded";
-import { arrangeForPrint, blankArea, packPagesAt, packWorksheet, pageCount, printZoomFor, rowHeight, rowsFor, splitColumns, type LayoutRow, type PackItem, type PackPages } from "./worksheetPack";
+import { arrangeForPrint, blankArea, packPagesAt, packWorksheet, pageCount, printZoomFor, rowHeight, rowsFor, splitColumns, type LayoutRow, type PackItem, type PackPages, type WorksheetMeasure } from "./worksheetPack";
 
 const full = (id: string, height: number): PackItem => ({ id, half: false, height });
 const half = (id: string, height: number): PackItem => ({ id, half: true, height });
@@ -144,8 +145,8 @@ describe("arrangeForPrint when the worksheet has to shrink", () => {
     const out = arrangeForPrint({ order: ["A", "B", "C", "D", "E"], heights, half: {}, headerPx: 100, pageHeightPx: 600 })!;
     const fitsAt = (z: number) =>
       pageCount(
-        out.map((id) => ({ id, half: false, height: heights[id as keyof typeof heights] })),
-        { page1: (600 * 0.97) / z - 100, page2: (600 * 0.97) / z, gap: 0 },
+        out.map((id) => ({ id, half: false, height: heights[id as keyof typeof heights] * Math.max(z, DEFAULT_MIN_SCALE) })),
+        { page1: 600 * 0.97 - 100, page2: 600 * 0.97, gap: 0 },
       ) <= 2;
     // 68% is the largest print size at which any order of these fits one sheet
     expect(fitsAt(0.68)).toBe(true);
@@ -167,14 +168,15 @@ describe("packPagesAt", () => {
     expect(packPagesAt(m, 1)).toEqual({ page1: 600 * 0.97 - 100, page2: 600 * 0.97, gap: 8 });
   });
 
-  it("shrinks the header with everything else when printing smaller", () => {
-    // at 50% the page holds twice as much full-size content, and the header is still 100 of it
-    expect(packPagesAt(m, 0.5)).toEqual({ page1: (600 * 0.97) / 0.5 - 100, page2: (600 * 0.97) / 0.5, gap: 8 });
+  it("never divides the header by zoom when printing smaller", () => {
+    // header, page capacity, and gap stay in unscaled real px at every zoom
+    expect(packPagesAt(m, 0.8)).toEqual({ page1: 600 * 0.97 - 100, page2: 600 * 0.97, gap: 8 });
+    expect(packPagesAt(m, 0.5)).toEqual({ page1: 600 * 0.97 - 100, page2: 600 * 0.97, gap: 8 });
   });
 });
 
 describe("re-packing for the size print settled on", () => {
-  // measured on the 12-activity test worksheet: fits 2 pages at 76% on paper, but print needed 72%
+  // measured on the 12-activity test worksheet: with an unscaled 221px header, plans for 72%, print may need 68%
   const ids = ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l"];
   const m = {
     order: ids,
@@ -184,17 +186,138 @@ describe("re-packing for the size print settled on", () => {
     pageHeightPx: 1003,
     gapPx: 8,
   };
-  const items = (order: string[]) => order.map((id) => ({ id, half: !!m.half[id], height: m.heights[id] }));
+  const itemsAt = (order: string[], z: number) =>
+    order.map((id) => ({ id, half: !!m.half[id], height: m.heights[id] * Math.max(z, DEFAULT_MIN_SCALE) }));
 
   it("says which print size it arranged for", () => {
-    expect(printZoomFor(m)).toBe(0.76);
+    expect(printZoomFor(m)).toBe(0.72);
   });
 
   it("fills page 1 better when told the real print size", () => {
-    const at72 = packPagesAt(m, 0.72);
-    const out = arrangeForPrint(m, 0.72) ?? ids;
-    expect(pageCount(items(out), at72)).toBe(2);
-    expect(blankArea(items(out), at72)).toBeLessThan(blankArea(items(ids), at72));
+    const at68 = packPagesAt(m, 0.68);
+    const out = arrangeForPrint(m, 0.68) ?? ids;
+    expect(pageCount(itemsAt(out, 0.68), at68)).toBe(2);
+    expect(blankArea(itemsAt(out, 0.68), at68)).toBeLessThan(blankArea(itemsAt(ids, 0.68), at68));
+  });
+});
+
+describe("per-item minScale packing", () => {
+  it("picks the largest level where 900*max(z,0.85) + 900*max(z,0.65) packs into 2 pages with unscaled header", () => {
+    const m: WorksheetMeasure = {
+      order: ["A", "B"],
+      heights: { A: 900, B: 900 },
+      half: {},
+      min: { A: 0.85, B: 0.65 },
+      headerPx: 100,
+      pageHeightPx: 1000,
+    };
+    // page1 = 870, page2 = 970: at z=1.00, 900 > 870 overflows page 1; at z=0.96, 864 <= 870 fits page 1
+    expect(printZoomFor(m)).toBe(0.96);
+  });
+
+  it("never counts an item at floor 0.85 below 0.85*h when picking zoom or arranging", () => {
+    const m: WorksheetMeasure = {
+      order: ["A", "B", "C"],
+      heights: { A: 1100, B: 900, C: 300 },
+      half: {},
+      min: { A: 0.85, B: 0.65, C: 0.65 },
+      headerPx: 100,
+      pageHeightPx: 1000,
+    };
+    // A never drops below 1100*0.85 = 935 (> page1=870), so A needs page 2 (<=970) and B+C must shrink to <=870 at z=0.72
+    expect(printZoomFor(m)).toBe(0.72);
+
+    // At zoom=0.5, A=500 at floor 0.85 counts as 425 (not 250), so ["C", "A", "B"] overflows page 2
+    // (C=162.5 on page 1, A=425 on page 2, B=195 on page 3) and arrangeForPrint must reorder to fit 2 pages.
+    const packed = arrangeForPrint(
+      {
+        order: ["C", "A", "B"],
+        heights: { A: 500, B: 300, C: 250 },
+        half: {},
+        min: { A: 0.85, B: 0.65, C: 0.65 },
+        headerPx: 100,
+        pageHeightPx: 600,
+      },
+      0.5,
+    );
+    expect(packed).not.toBeNull();
+    const scaled = { A: 500 * 0.85, B: 300 * 0.65, C: 250 * 0.65 };
+    const pages = { page1: 600 * 0.97 - 100, page2: 600 * 0.97, gap: 0 };
+    expect(pageCount(packed!.map((id) => ({ id, half: false, height: scaled[id as keyof typeof scaled] })), pages)).toBe(2);
+  });
+
+  it("stops at the floor level when a long worksheet overflows even with every item at its floor", () => {
+    const m: WorksheetMeasure = {
+      order: ["A", "B", "C"],
+      heights: { A: 900, B: 900, C: 900 },
+      half: {},
+      min: { A: 0.85, B: 0.8, C: 0.85 },
+      headerPx: 100,
+      pageHeightPx: 1000,
+    };
+    // smallest floor is 0.80 (level 5) -> printZoomFor stops at 0.80 instead of continuing to 0.40
+    expect(printZoomFor(m)).toBe(0.8);
+  });
+
+  it("falls back to DEFAULT_MIN_SCALE when min or an item floor is missing", () => {
+    const withoutMin: WorksheetMeasure = {
+      order: ["A", "B", "C"],
+      heights: { A: 1100, B: 1100, C: 1100 },
+      half: {},
+      headerPx: 100,
+      pageHeightPx: 1000,
+    };
+    const withDefault: WorksheetMeasure = {
+      ...withoutMin,
+      min: { A: DEFAULT_MIN_SCALE, B: DEFAULT_MIN_SCALE, C: DEFAULT_MIN_SCALE },
+    };
+    // floor 0.65 is reached at level 9 (0.64)
+    expect(printZoomFor(withoutMin)).toBe(0.64);
+    expect(printZoomFor(withoutMin)).toBe(printZoomFor(withDefault));
+    expect(arrangeForPrint(withoutMin, 0.5)).toEqual(arrangeForPrint(withDefault, 0.5));
+  });
+
+  it("uses the max of per-item scaled heights as a half pair's row height and balances columns at that zoom", () => {
+    // page1 = 482, page2 = 582. At z=0.76: F2=456 fits page 1, F1=228, H1=400*0.90=360, H2=400*0.76=304 -> pair=360, 228+360=588 > 582.
+    // At z=0.72: F2=432 <= 482, F1=216, pair=max(360, 288)=360, 216+360=576 <= 582.
+    const pairM: WorksheetMeasure = {
+      order: ["F2", "F1", "H1", "H2"],
+      heights: { F2: 600, F1: 300, H1: 400, H2: 400 },
+      half: { H1: true, H2: true },
+      min: { F2: 0.65, F1: 0.65, H1: 0.9, H2: 0.65 },
+      headerPx: 100,
+      pageHeightPx: 600,
+    };
+    expect(printZoomFor(pairM)).toBe(0.72);
+
+    // A half-width pair [H1(600, min 0.85), H2(500, min 0.65)] at z=0.72 has row height max(510, 360) = 510 (> page1=482),
+    // so arrangeForPrint moves F1 (345.6 <= 482) ahead of the pair to pack into 2 pages.
+    expect(
+      arrangeForPrint(
+        {
+          order: ["H1", "H2", "F1"],
+          heights: { H1: 600, H2: 500, F1: 480 },
+          half: { H1: true, H2: true },
+          min: { H1: 0.85, H2: 0.65, F1: 0.65 },
+          headerPx: 100,
+          pageHeightPx: 600,
+        },
+        0.72,
+      ),
+    ).toEqual(["F1", "H1", "H2"]);
+
+    // 4-item half-width run whose column split changes once scaled (at 0.68: [95, 95, 95, 170] splits 2+2=max(190,265)=265 vs 3+1=285)
+    const balancedRun: WorksheetMeasure = {
+      order: ["H1", "H2", "H3", "H4", "F1", "F2"],
+      heights: { H1: 100, H2: 100, H3: 100, H4: 250, F1: 310, F2: 750 },
+      half: { H1: true, H2: true, H3: true, H4: true },
+      min: { H1: 0.95, H2: 0.95, H3: 0.95, H4: 0.65, F1: 0.65, F2: 0.65 },
+      headerPx: 100,
+      pageHeightPx: 600,
+    };
+    // At z=0.68: F2=510 fits only page 2 (<=582), page 1 holds 265 + 310*0.68 (210.8) = 475.8 <= 482
+    // At z=0.72: F2=540 > 482 (must take page 2), while page 1 would need 275 + 223.2 = 498.2 > 482
+    expect(printZoomFor(balancedRun)).toBe(0.68);
   });
 });
 
