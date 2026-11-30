@@ -126,3 +126,10 @@ describe("count & match layout", () => {
     for (const c of boxes) expect(c).toMatch(/\bw-12\b.*\bh-11\b|\bh-11\b.*\bw-12\b/);
   });
 });
+
+describe("count & match width", () => {
+  it("keeps number words full width, where the wider answer boxes don't fit beside fixed picture boxes in half the page", () => {
+    expect(countMatchPlugin.halfWidth!({ ...countMatchDefaultConfig(), useWords: true })).toBe(false);
+    expect(countMatchPlugin.halfWidth!({ ...countMatchDefaultConfig(), useWords: false })).toBe(true);
+  });
+});

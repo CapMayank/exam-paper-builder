@@ -233,6 +233,7 @@ export const countMatchPlugin: KindergartenActivityPlugin<CountMatchConfig> = {
   renderEditor: CountMatchEditor,
   renderPrint: CountMatchPrint,
   renderPanel: CountMatchPanel,
-  halfWidth: (config) => config.rows.every((r) => r.count <= 6),
+  // picture boxes are a fixed width, so only digit answers leave room for the drawing gap in half the page
+  halfWidth: (config) => !config.useWords && config.rows.every((r) => r.count <= 6),
   getSummary: (config) => `Match counts: ${config.rows.map((r) => r.count).join(", ")}`,
 };
