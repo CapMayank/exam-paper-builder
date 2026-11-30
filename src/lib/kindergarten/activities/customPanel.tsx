@@ -1,9 +1,12 @@
 "use client";
 
 /** Side panel of the custom activity in the worksheet studio: everything else is changed on the page. */
+import { useState } from "react";
+import { ArrowLeft, Pencil } from "lucide-react";
 import { normalizeCustomConfig, type BlockSize, type CustomActivityConfig } from "../customActivity";
 import { applyShape, SHAPE_GROUPS, SHAPES, setBlockSize, shapeOf, type ShapeId } from "../customShapes";
-import { PictureChoice } from "../editor-kit";
+import { HideInstructionContext, PictureChoice } from "../editor-kit";
+import { getKindergartenActivity } from "../registry";
 import type { KindergartenEditorProps } from "../types";
 import { Art } from "./_shared";
 
@@ -33,12 +36,71 @@ const PREVIEW: Record<ShapeId, React.ReactNode> = {
   ODD_ONE_OUT: <span className="flex items-center gap-0.5"><Art id="apple" size={12} /><Art id="mango" size={12} /><Art id="car" size={12} /></span>,
 };
 
-export function CustomPanel({ config: raw, onChange }: KindergartenEditorProps<CustomActivityConfig>) {
-  const config = normalizeCustomConfig(raw);
+/** Where an embedded activity sits in the custom one. */
+export type BlockAt = { cell: number; block: number };
+
+const embeddedAt = (config: CustomActivityConfig, at: BlockAt) => {
+  const b = config.cells[at.cell]?.blocks[at.block];
+  return b?.kind === "ACTIVITY" ? b : undefined;
+};
+
+/** The panel of one embedded activity: its own side panel (or editor), without an instruction, which it doesn't print. */
+export function EmbeddedBlockPanel({ config, at, onChange, onBack }: { config: CustomActivityConfig; at: BlockAt; onChange: (c: CustomActivityConfig) => void; onBack: () => void }) {
+  const block = embeddedAt(config, at);
+  const plugin = block && getKindergartenActivity(block.type);
+  if (!block || !plugin) return null;
+  const Editor = plugin.renderPanel ?? plugin.renderEditor;
+  const setConfig = (next: unknown) =>
+    onChange({
+      ...config,
+      cells: config.cells.map((cell, ci) => (ci === at.cell ? { blocks: cell.blocks.map((b, bi) => (bi === at.block ? { ...block, config: next } : b)) } : cell)),
+    });
+  return (
+    <div className="space-y-4">
+      <button type="button" onClick={onBack} className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 hover:underline">
+        <ArrowLeft size={13} /> Back to custom activity
+      </button>
+      <span className="block text-sm font-bold text-slate-800">{plugin.shortLabel}</span>
+      <HideInstructionContext.Provider value={true}>
+        <Editor config={block.config} onChange={setConfig} instructionText="" onInstructionChange={() => {}} />
+      </HideInstructionContext.Provider>
+    </div>
+  );
+}
+
+export function CustomPanel(props: KindergartenEditorProps<CustomActivityConfig>) {
+  // the embedded activity being edited here; kept in the panel, as the studio selects whole activities only
+  const [selected, setSelected] = useState<BlockAt | null>(null);
+  const config = normalizeCustomConfig(props.config);
+  if (selected && embeddedAt(config, selected)) {
+    return <EmbeddedBlockPanel config={config} at={selected} onChange={props.onChange} onBack={() => setSelected(null)} />;
+  }
+  return <CustomShapePanel config={config} onChange={props.onChange} onEditBlock={setSelected} />;
+}
+
+function CustomShapePanel({ config, onChange, onEditBlock }: { config: CustomActivityConfig; onChange: (c: CustomActivityConfig) => void; onEditBlock: (at: BlockAt) => void }) {
   const shape = shapeOf(config);
+  const embedded = config.cells.flatMap((cell, ci) => cell.blocks.flatMap((b, bi) => (b.kind === "ACTIVITY" ? [{ at: { cell: ci, block: bi }, type: b.type }] : [])));
   const size = (config.cells.flatMap((c) => c.blocks).find((b) => b.kind === "PICTURE" || b.kind === "TEXT") as { size?: BlockSize } | undefined)?.size ?? "M";
   return (
     <div className="space-y-5">
+      {embedded.length > 0 && (
+        <div className="space-y-1.5">
+          <span className="block text-sm font-bold text-slate-800">Activities inside</span>
+          {embedded.map(({ at, type }) => (
+            <button
+              key={`${at.cell}-${at.block}`}
+              type="button"
+              onClick={() => onEditBlock(at)}
+              className="flex w-full items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-left text-xs font-semibold text-slate-700 hover:border-indigo-400 hover:bg-indigo-50"
+            >
+              <Pencil size={12} className="text-indigo-600" />
+              <span className="flex-1">{getKindergartenActivity(type)?.shortLabel ?? type}</span>
+              {config.cells.length > 1 && <span className="text-slate-400">item {at.cell + 1}</span>}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="space-y-3">
         <span className="block text-sm font-bold text-slate-800">Item looks like</span>
         {/* grouped, so 19 tiles stay easy to scan */}

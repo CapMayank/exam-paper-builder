@@ -212,6 +212,7 @@ export function WorksheetStudio({ id }: { id: string }) {
               onMoveTo={(a, index) => void ws.moveTo(a, index).then(() => announce(`${a.plugin.shortLabel} moved to position ${index + 1}`))}
               draftFor={ws.draftFor}
               onEdit={(act, patch) => ws.edit(act, patch)}
+              subject={subject ?? undefined}
               onArrange={(order) => void ws.arrange(order, "Arrange to fit").then(() => announce("Activities arranged to fill the page"))}
               addButton={
                 <button

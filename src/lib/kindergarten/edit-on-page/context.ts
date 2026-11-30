@@ -12,6 +12,8 @@ export type EditOnPage = {
   instruction: string;
   setInstruction(text: string): void;
   defaultInstruction: string;
+  /** The worksheet's subject, for what an activity adds while edited (e.g. the defaults of an embedded activity). */
+  subject?: string;
 };
 
 export const EditOnPageContext = React.createContext<EditOnPage | null>(null);

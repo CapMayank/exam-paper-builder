@@ -3,7 +3,7 @@ import type { AnyActivityPlugin } from "@/lib/kindergarten/types";
 import type { Draft } from "./useActivityDrafts";
 
 /** What the selected activity's on-page controls read and write: its draft, saved through the studio's edit path. */
-export function editOnPageValue(draft: Draft, plugin: AnyActivityPlugin, onEdit: (patch: Partial<Draft>) => void): EditOnPage {
+export function editOnPageValue(draft: Draft, plugin: AnyActivityPlugin, onEdit: (patch: Partial<Draft>) => void, subject?: string): EditOnPage {
   const fallback = (plugin.defaultConfig() as { instruction?: string } | null)?.instruction || plugin.label;
   return {
     config: draft.config,
@@ -12,5 +12,6 @@ export function editOnPageValue(draft: Draft, plugin: AnyActivityPlugin, onEdit:
     instruction: draft.text || (draft.config as { instruction?: string } | null)?.instruction || "",
     setInstruction: (t) => onEdit({ text: commitText(fallback, t) }),
     defaultInstruction: fallback,
+    ...(subject ? { subject } : {}),
   };
 }

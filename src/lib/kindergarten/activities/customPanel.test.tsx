@@ -2,8 +2,9 @@ import { describe, expect, it } from "vitest";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { addPiece, SHAPES, startWithShape } from "../customShapes";
-import type { CustomActivityConfig } from "../customActivity";
-import { CustomPanel } from "./customPanel";
+import type { CustomActivityConfig, CustomBlock } from "../customActivity";
+import { CustomPanel, EmbeddedBlockPanel } from "./customPanel";
+import { numberNeighboursDefaultConfig } from "./numberNeighbours";
 
 const render = (c: CustomActivityConfig) => renderToStaticMarkup(<CustomPanel config={c} onChange={() => {}} instructionText="" onInstructionChange={() => {}} />);
 
@@ -41,5 +42,23 @@ describe("custom activity panel", () => {
     expect(html.match(/Your own shape/g)).toHaveLength(1);
     expect(html.indexOf("Your own shape")).toBeGreaterThan(html.indexOf(">Pictures<"));
   });
-});
 
+  describe("an embedded activity", () => {
+    const neighbours: CustomBlock = { kind: "ACTIVITY", type: "KDG_NUMBER_NEIGHBOURS", config: numberNeighboursDefaultConfig() };
+    const withActivity: CustomActivityConfig = { instruction: "x", perRow: 1, cells: [{ blocks: [{ kind: "PICTURE", clipartId: "apple", size: "M" }, neighbours] }] };
+
+    it("offers to edit each embedded activity", () => {
+      const html = render(withActivity);
+      expect(html).toMatch(/<button[^>]*>(?:(?!<\/button>).)*Number Neighbours/);
+      expect(render(startWithShape("PICTURE_BOX"))).not.toContain("Number Neighbours");
+    });
+
+    it("shows that activity's own editor, with a way back and no instruction field", () => {
+      const html = renderToStaticMarkup(<EmbeddedBlockPanel config={withActivity} at={{ cell: 0, block: 1 }} onChange={() => {}} onBack={() => {}} />);
+      expect(html).toContain("Back to custom activity");
+      expect(html.indexOf("Back to custom activity")).toBeLessThan(html.indexOf("Number Neighbours"));
+      expect(html).not.toContain('aria-label="Instruction"');
+      expect(html).toContain("Find the number"); // the neighbours editor's own choices
+    });
+  });
+});

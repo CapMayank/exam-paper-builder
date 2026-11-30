@@ -19,6 +19,11 @@ describe("editOnPageValue", () => {
     expect(onEdit).toHaveBeenLastCalledWith({ text: "New" });
   });
 
+  it("passes the worksheet's subject on", () => {
+    expect(editOnPageValue({ text: "", config: {} }, plugin, () => {}, "Hindi").subject).toBe("Hindi");
+    expect("subject" in editOnPageValue({ text: "", config: {} }, plugin, () => {})).toBe(false);
+  });
+
   it("falls back to the plugin label when there is no default instruction", () => {
     const v = editOnPageValue({ text: "", config: {} }, { label: "Thing", defaultConfig: () => ({}) } as unknown as AnyActivityPlugin, () => {});
     expect(v.defaultInstruction).toBe("Thing");

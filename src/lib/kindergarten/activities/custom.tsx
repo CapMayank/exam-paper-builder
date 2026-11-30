@@ -10,6 +10,7 @@ import { FourLineGuide } from "../components/FourLineGuide";
 import {
   MAX_PICTURE_COPIES,
   customSummary,
+  newActivityBlock,
   isCustomHalfWidth,
   normalizeCustomConfig,
   validateCustomConfig,
@@ -19,17 +20,49 @@ import {
 } from "../customActivity";
 import type { KindergartenActivityPlugin, KindergartenPrintProps } from "../types";
 import { BLOCK_KINDS, BLOCK_LABEL, type CustomBlockKind } from "../customActivity";
+import { getKindergartenActivity } from "../registry";
+import { ActivityPickerModal } from "../components/ActivityPickerModal";
 import { addItem, addPiece, MAX_ITEMS, removeItem, removePiece, startWithShape } from "../customShapes";
-import { AddItemTile, canRemove, EditablePicture, EditableText, itemKey, RemovableItem, useEditOnPage } from "../edit-on-page";
+import { AddItemTile, canRemove, EditablePicture, EditableText, EditOnPageContext, itemKey, RemovableItem, useEditOnPage, type EditOnPage } from "../edit-on-page";
 import { CustomActivityEditor } from "./customEditor";
 import { CustomPanel } from "./customPanel";
-import { ActivityFrame, Art } from "./_shared";
+import { ActivityFrame, Art, BareFrameContext } from "./_shared";
 
 const PX: Record<BlockSize, number> = { S: 32, M: 46, L: 64 };
 const TEXT_CLASS: Record<BlockSize, string> = { S: "text-sm", M: "text-lg", L: "text-2xl" };
 
 function KeyText({ text, show }: { text?: string; show?: boolean }) {
   return show && text ? <span className="text-lg font-bold leading-none text-emerald-700">{text}</span> : null;
+}
+
+/**
+ * A built-in activity printed as a block: only its body (no number, instruction or marks), across the whole item.
+ * While the custom activity is edited on the page, the activity's own on-page controls change this block's config.
+ */
+function EmbeddedActivity({ block, onChange }: { block: Extract<CustomBlock, { kind: "ACTIVITY" }>; onChange: (b: CustomBlock) => void }) {
+  const edit = useEditOnPage();
+  const plugin = getKindergartenActivity(block.type);
+  if (!plugin) return null;
+  const Print = plugin.renderPrint;
+  const body = (
+    <BareFrameContext.Provider value={true}>
+      <Print config={block.config} instructionText="" />
+    </BareFrameContext.Provider>
+  );
+  const inner: EditOnPage | null = edit && {
+    config: block.config,
+    update: (config) => onChange({ ...block, config }),
+    // its instruction isn't printed, so there is none to change
+    instruction: "",
+    setInstruction: () => {},
+    defaultInstruction: "",
+    subject: edit.subject,
+  };
+  return (
+    <div data-embedded={block.type} className="min-w-0 basis-full">
+      {inner ? <EditOnPageContext.Provider value={inner}>{body}</EditOnPageContext.Provider> : body}
+    </div>
+  );
 }
 
 /** One block as printed; while the activity is edited on the page its picture or words can be changed in place. */
@@ -142,12 +175,16 @@ function Block({ block, showKey, onChange = () => {} }: { block: CustomBlock; sh
         </span>
         </EditablePicture>
       );
+    case "ACTIVITY":
+      return <EmbeddedActivity block={block} onChange={onChange} />;
   }
 }
 
-/** "+ piece": adds a kind of block to every item (opens a small menu of the kinds). */
-function PieceMenu({ onAdd }: { onAdd: (k: CustomBlockKind) => void }) {
+/** "+ piece": adds a kind of block, or a picked activity, to every item (opens a small menu of the kinds). */
+function PieceMenu({ onAdd, onAddActivity, subject }: { onAdd: (k: CustomBlockKind) => void; onAddActivity: (type: string) => void; subject?: string }) {
   const [open, setOpen] = useState(false);
+  const [picking, setPicking] = useState(false);
+  const item = "rounded-md px-2 py-1 text-left text-xs font-semibold text-slate-700 hover:bg-indigo-50";
   return (
     <span className="relative">
       <button
@@ -172,13 +209,25 @@ function PieceMenu({ onAdd }: { onAdd: (k: CustomBlockKind) => void }) {
                 setOpen(false);
                 onAdd(k);
               }}
-              className="rounded-md px-2 py-1 text-left text-xs font-semibold text-slate-700 hover:bg-indigo-50"
+              className={item}
             >
               {BLOCK_LABEL[k]}
             </button>
           ))}
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              setOpen(false);
+              setPicking(true);
+            }}
+            className={item}
+          >
+            Activity…
+          </button>
         </span>
       )}
+      <ActivityPickerModal isOpen={picking} onClose={() => setPicking(false)} onPick={onAddActivity} subject={subject} />
     </span>
   );
 }
@@ -199,7 +248,7 @@ export function CustomActivityBody({ config, showKey }: { config: CustomActivity
               // the first item carries the piece controls: a piece taken out there goes from every item
               if (!edit || i !== 0 || cell.blocks.length < 2) return block;
               return (
-                <span key={j} className="group/piece relative inline-flex">
+                <span key={j} className={`group/piece relative inline-flex${b.kind === "ACTIVITY" ? " min-w-0 basis-full" : ""}`}>
                   {block}
                   <button
                     type="button"
@@ -215,7 +264,17 @@ export function CustomActivityBody({ config, showKey }: { config: CustomActivity
                 </span>
               );
             })}
-            {edit && i === 0 && <PieceMenu onAdd={(k) => update(addPiece(c, k))} />}
+            {edit && i === 0 && (
+              <PieceMenu
+                onAdd={(k) => update(addPiece(c, k))}
+                onAddActivity={(type) => {
+                  // the worksheet's subject picks the activity's starting content (e.g. Hindi letters)
+                  const block = newActivityBlock(type, edit.subject);
+                  if (block) update(addPiece(c, block));
+                }}
+                subject={edit.subject}
+              />
+            )}
           </div>
         </RemovableItem>
       ))}

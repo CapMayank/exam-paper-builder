@@ -39,6 +39,7 @@ export function WorksheetCanvas({
   emptyState,
   addButton,
   onArrange,
+  subject,
 }: {
   activities: Activity[];
   selectedId: string | null;
@@ -52,6 +53,8 @@ export function WorksheetCanvas({
   addButton?: ReactNode;
   /** Applies a new order of the activities (Arrange to fit). */
   onArrange?: (order: Activity[]) => void;
+  /** The worksheet's subject, passed to the activity edited on the page. */
+  subject?: string;
 }) {
   const totalMarks = activities.reduce((n, a) => n + a.section.marksEach, 0);
   const measureRef = useRef<HTMLDivElement>(null);
@@ -193,7 +196,7 @@ export function WorksheetCanvas({
                         </span>
                       )}
                       {editable ? (
-                        <EditOnPageContext.Provider value={editOnPageValue(draft, a.plugin, (p) => onEdit(a, p))}>
+                        <EditOnPageContext.Provider value={editOnPageValue(draft, a.plugin, (p) => onEdit(a, p), subject)}>
                           <Print config={draft.config} instructionText={draft.text} numberLabel={`${idx + 1}.`} marks={a.section.marksEach} />
                         </EditOnPageContext.Provider>
                       ) : (

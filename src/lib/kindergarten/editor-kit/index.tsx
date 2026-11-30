@@ -65,7 +65,11 @@ export function Field({ label, hint, children }: { label: string; hint?: string;
   );
 }
 
+/** True where the instruction isn't the editor's to change (an activity inside a custom one prints none). */
+export const HideInstructionContext = React.createContext(false);
+
 export function InstructionField({ value, onChange, defaultValue }: { value: string; onChange: (v: string) => void; defaultValue: string }) {
+  if (useContext(HideInstructionContext)) return null;
   return (
     <div>
       <div className="mb-1.5 flex items-center justify-between">

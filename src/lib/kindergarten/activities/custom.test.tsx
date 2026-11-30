@@ -1,11 +1,28 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { getKindergartenActivity } from "../registry";
-import { normalizeCustomConfig, type CustomActivityConfig, type CustomBlock } from "../customActivity";
+import { newActivityBlock, normalizeCustomConfig, type CustomActivityConfig, type CustomBlock } from "../customActivity";
 import { CustomActivityBody } from "./custom";
 import { EditOnPageContext } from "../edit-on-page";
-import { startWithShape } from "../customShapes";
+import { addPiece, startWithShape } from "../customShapes";
+import { ActivityPickerModal } from "../components/ActivityPickerModal";
+import { numberNeighboursDefaultConfig } from "./numberNeighbours";
+import { numberGridDefaultConfig } from "./numberGrid";
+import type { NumberGridConfig } from "../types";
+
+// records every tap target drawn on the page, so a test can tap one without a DOM (drawing stays the same)
+const taps = vi.hoisted(() => [] as { label: string; onToggle: () => void }[]);
+vi.mock("../edit-on-page", async (importOriginal) => {
+  const m = await importOriginal<typeof import("../edit-on-page")>();
+  return {
+    ...m,
+    TapToggle: (p: Parameters<typeof m.TapToggle>[0]) => {
+      taps.push(p);
+      return m.TapToggle(p);
+    },
+  };
+});
 
 const cfg = (blocks: CustomBlock[][], perRow = 3): CustomActivityConfig => ({ instruction: "Do it.", perRow, cells: blocks.map((b) => ({ blocks: b })) });
 const pic: CustomBlock = { kind: "PICTURE", clipartId: "apple", size: "M" };
@@ -128,5 +145,50 @@ describe("custom activity print", () => {
     expect(html).toContain('aria-label="More"');
     expect(html).toMatch(/aria-label="Fewer"[^>]*disabled|disabled[^>]*aria-label="Fewer"/);
     expect(render(cfg([[pic]]))).not.toContain("Fewer");
+  });
+
+  describe("an activity as a block", () => {
+    const neighbours: CustomBlock = { kind: "ACTIVITY", type: "KDG_NUMBER_NEIGHBOURS", config: numberNeighboursDefaultConfig() };
+
+    it("prints the embedded activity's body without its instruction, across the whole item", () => {
+      const html = render(cfg([[neighbours]], 1));
+      for (const n of [6, 15, 8, 19, 9]) expect(html).toContain(`>${n}<`);
+      expect(html).not.toContain("Write the number that comes after");
+      expect(html).toMatch(/class="[^"]*basis-full/);
+    });
+
+    it("tapping a blank inside an embedded activity changes that block's config", () => {
+      const grid = numberGridDefaultConfig();
+      const c = cfg([[{ kind: "ACTIVITY", type: "KDG_NUMBER_GRID", config: grid }, box]], 1);
+      const update = vi.fn();
+      taps.length = 0;
+      renderToStaticMarkup(
+        <EditOnPageContext.Provider value={{ config: c, update, instruction: "", setInstruction: () => {}, defaultInstruction: "x" }}>
+          <CustomActivityBody config={c} />
+        </EditOnPageContext.Provider>,
+      );
+      expect(taps).toHaveLength(grid.cells.length);
+      taps.find((t) => t.label === String(grid.cells[1].value))!.onToggle();
+      const next = update.mock.calls[0][0] as CustomActivityConfig;
+      const cells = (next.cells[0].blocks[0] as { config: NumberGridConfig }).config.cells;
+      expect(cells[1].isBlank).toBe(!grid.cells[1].isBlank);
+      expect(next.cells[0].blocks[1]).toEqual(box);
+    });
+
+    it("the picker lists the built-in activities, never the custom one", () => {
+      const html = renderToStaticMarkup(<ActivityPickerModal isOpen onClose={() => {}} onPick={() => {}} subject="Maths" />);
+      expect(html).toContain("Match pictures with their count");
+      expect(html).not.toContain("Custom activity");
+      expect(renderToStaticMarkup(<ActivityPickerModal isOpen={false} onClose={() => {}} onPick={() => {}} />)).toBe("");
+    });
+
+    it("picking one adds it to every item, like any other piece", () => {
+      const c = startWithShape("PICTURE_BOX");
+      const next = addPiece(c, newActivityBlock("KDG_COUNT_MATCH")!);
+      expect(next.cells.map((cell) => cell.blocks.at(-1)?.kind)).toEqual(c.cells.map(() => "ACTIVITY"));
+      expect(next.cells.every((cell) => cell.blocks.length === c.cells[0].blocks.length + 1)).toBe(true);
+      // each item gets its own copy
+      expect(next.cells[0].blocks.at(-1)).not.toBe(next.cells[1].blocks.at(-1));
+    });
   });
 });

@@ -134,8 +134,10 @@ export function applyShape(c: CustomActivityConfig, id: ShapeId): CustomActivity
   return { ...c, shape: id, cells: c.cells.map((cell, i) => ({ blocks: reshape(id, cell.blocks, i) })) };
 }
 
-export function addPiece(c: CustomActivityConfig, kind: CustomBlockKind): CustomActivityConfig {
-  return { ...c, cells: c.cells.map((cell) => ({ blocks: [...cell.blocks, newBlock(kind)] })) };
+/** Adds a piece to the end of every item: a new block of that kind, or a copy of the given block. */
+export function addPiece(c: CustomActivityConfig, piece: CustomBlockKind | CustomBlock): CustomActivityConfig {
+  const make = () => (typeof piece === "string" ? newBlock(piece) : structuredClone(piece));
+  return { ...c, cells: c.cells.map((cell) => ({ blocks: [...cell.blocks, make()] })) };
 }
 
 /** Takes the piece at `index` out of every item that has the same kind of piece there as the first item (never its last piece). */
