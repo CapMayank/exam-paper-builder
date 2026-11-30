@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { KINDERGARTEN_QUESTION_TYPES, QUESTION_TYPE_LABEL } from "../../constants";
 import { getKindergartenActivity } from "../registry";
-import { circleNumberDefaultConfig, circleNumberPlugin, CircleNumberBody, targetIndex, type CircleNumberConfig } from "./circleNumber";
+import { circleNumberDefaultConfig, circleNumberPlugin, CircleNumberBody, targetIndex, withMode, type CircleNumberConfig } from "./circleNumber";
 
 const body = (config: CircleNumberConfig, showKey = false) => renderToStaticMarkup(React.createElement(CircleNumberBody, { config, showKey }));
 
@@ -70,5 +70,26 @@ describe("Circle the smallest / largest number", () => {
     expect(circleNumberPlugin.validateConfig(cfg).valid).toBe(true);
     expect(circleNumberPlugin.validateConfig({ ...cfg, rows: [{ numbers: [1, 2] }] }).valid).toBe(false);
     expect(circleNumberPlugin.validateConfig({ ...cfg, rows: [] }).valid).toBe(false);
+  });
+});
+
+describe("switching mode", () => {
+  const cfg = circleNumberDefaultConfig();
+
+  it("follows the automatic instruction to LARGEST and MIXED", () => {
+    expect(withMode(cfg, cfg.instruction, "LARGEST").instruction).toBe("Circle the largest number:");
+    expect(withMode(cfg, cfg.instruction, "MIXED").instruction).toBe("Circle the smallest or the largest number as asked:");
+  });
+
+  it("keeps the teacher's own instruction", () => {
+    expect(withMode(cfg, "Ring the biggest one", "LARGEST").instruction).toBe("Ring the biggest one");
+  });
+
+  it("treats a MIXED row without ask as smallest", () => {
+    const mixed = withMode(cfg, cfg.instruction, "MIXED");
+    expect(mixed.rows.every((r) => r.ask === "SMALLEST")).toBe(true);
+    const html = body({ mode: "MIXED", instruction: "", rows: [{ numbers: [12, 5, 30] }] }, true);
+    expect(html).toContain("Smallest:");
+    expect(html).toMatch(/data-key-ring[^>]*>5</);
   });
 });

@@ -50,6 +50,16 @@ export function targetIndex(numbers: number[], ask: CircleAsk): number {
 
 const askOf = (config: CircleNumberConfig, row: CircleNumberRow): CircleAsk => (config.mode === "MIXED" ? row.ask ?? "SMALLEST" : config.mode);
 
+/** The config after switching mode: the instruction follows while still automatic, and MIXED rows get an `ask`. */
+export function withMode(config: CircleNumberConfig, instructionText: string, mode: CircleMode): CircleNumberConfig {
+  return {
+    ...config,
+    mode,
+    instruction: followMode(instructionText || config.instruction, INSTRUCTIONS, mode),
+    rows: config.rows.map((r) => ({ ...r, ask: mode === "MIXED" ? r.ask ?? "SMALLEST" : r.ask })),
+  };
+}
+
 export function CircleNumberBody({ config, showKey }: { config: CircleNumberConfig; showKey?: boolean }) {
   const edit = useEditOnPage<CircleNumberConfig>();
   const setRow = (i: number, row: CircleNumberRow) => edit?.update({ ...config, rows: config.rows.map((r, k) => (k === i ? row : r)) });
@@ -104,9 +114,9 @@ const toNumbers = (values: string[]) => values.map(Number).filter((n) => Number.
 
 function CircleNumberEditor({ config, onChange, instructionText, onInstructionChange }: KindergartenEditorProps<CircleNumberConfig>) {
   const setMode = (mode: CircleMode) => {
-    const instruction = followMode(instructionText || config.instruction, INSTRUCTIONS, mode);
-    onChange({ ...config, mode, instruction, rows: config.rows.map((r) => ({ ...r, ask: mode === "MIXED" ? r.ask ?? "SMALLEST" : r.ask })) });
-    onInstructionChange(instruction);
+    const next = withMode(config, instructionText, mode);
+    onChange(next);
+    onInstructionChange(next.instruction);
   };
   return (
     <div className="space-y-4">
@@ -168,9 +178,9 @@ function CircleNumberEditor({ config, onChange, instructionText, onInstructionCh
 /** Studio panel: which to circle, and for mixed worksheets which each row asks; numbers are typed on the page. */
 function CircleNumberPanel({ config, onChange, instructionText, onInstructionChange }: KindergartenEditorProps<CircleNumberConfig>) {
   const setMode = (mode: CircleMode) => {
-    const instruction = followMode(instructionText || config.instruction, INSTRUCTIONS, mode);
-    onChange({ ...config, mode, instruction, rows: config.rows.map((r) => ({ ...r, ask: mode === "MIXED" ? r.ask ?? "SMALLEST" : r.ask })) });
-    onInstructionChange(instruction);
+    const next = withMode(config, instructionText, mode);
+    onChange(next);
+    onInstructionChange(next.instruction);
   };
   return (
     <div className="space-y-5">

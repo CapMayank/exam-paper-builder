@@ -47,8 +47,22 @@ const answerText = (n: number, useWords: boolean) => (useWords ? numberWord(n) :
 /** Which row's answer prints in each right-hand place; mixed, so none sits across from its own row. */
 function answerOrder(config: CountMatchConfig): number[] {
   const pairs: PictureMatchPair[] = config.rows.map((r, i) => ({ id: String(i), clipartId: r.clipartId, label: "", matchLabel: String(r.count) }));
-  return rightColumnOrder(pairs, true);
+  const order = rightColumnOrder(pairs, true);
+  // mixedOrder avoids fixed places, not equal values: swap away any answer equal to its own row's count
+  const n = config.rows.length;
+  for (let i = 0; i < n; i++) {
+    if (config.rows[order[i]].count !== config.rows[i].count) continue;
+    for (let j = 0; j < n; j++) {
+      if (j !== i && config.rows[order[j]].count !== config.rows[i].count && config.rows[order[i]].count !== config.rows[j].count) {
+        [order[i], order[j]] = [order[j], order[i]];
+        break;
+      }
+    }
+  }
+  return order;
 }
+
+const clampCount = (n: number) => Math.min(10, Math.max(1, Math.round(Number(n)) || 1));
 
 const Dot = () => (
   <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full border-2 border-slate-900 bg-white">
@@ -56,7 +70,9 @@ const Dot = () => (
   </span>
 );
 
-export function CountMatchBody({ config, showKey }: { config: CountMatchConfig; showKey?: boolean }) {
+export function CountMatchBody({ config: given, showKey }: { config: CountMatchConfig; showKey?: boolean }) {
+  // saved or external configs may carry counts outside 1-10
+  const config: CountMatchConfig = { ...given, rows: given.rows.map((r) => ({ ...r, count: clampCount(r.count) })) };
   const edit = useEditOnPage<CountMatchConfig>();
   const order = answerOrder(config);
   const setRow = (i: number, next: CountMatchRow) => edit?.update({ ...config, rows: config.rows.map((r, k) => (k === i ? next : r)) });

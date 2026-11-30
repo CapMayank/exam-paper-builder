@@ -51,6 +51,18 @@ describe("Match pictures with their count", () => {
     expect([...shown].sort()).toEqual(["2", "3", "4", "5"]);
   });
 
+  it("keeps every number off its own row even when two rows share a count", () => {
+    const rows = [{ clipartId: "apple", count: 3 }, { clipartId: "star", count: 3 }, { clipartId: "ball", count: 5 }, { clipartId: "fish", count: 4 }];
+    const shown = [...print({ ...cfg, rows }).matchAll(/data-count-answer[^>]*>([^<]*)</g)].map((m) => m[1]);
+    shown.forEach((s, i) => expect(s).not.toBe(String(rows[i].count)));
+    expect([...shown].sort()).toEqual(["3", "3", "4", "5"]);
+  });
+
+  it("clamps counts outside 1 to 10", () => {
+    const html = print({ ...cfg, rows: [{ clipartId: "apple", count: 25 }, { clipartId: "ball", count: 0 }, { clipartId: "star", count: 2 }] });
+    expect(html.match(/data-count-picture/g)).toHaveLength(10 + 1 + 2);
+  });
+
   it("shows number names when asked", () => {
     expect(print({ ...cfg, useWords: true })).toContain("three");
     expect(print(cfg)).not.toContain("three");
