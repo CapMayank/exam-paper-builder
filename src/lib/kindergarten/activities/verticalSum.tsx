@@ -4,7 +4,7 @@
 import { ChoiceChips, EditorShell, InstructionField, RowList, ToggleRow } from "../editor-kit";
 import { followMode } from "../autoInstruction";
 import type { KindergartenActivityPlugin, KindergartenEditorProps, KindergartenPrintProps } from "../types";
-import { ActivityFrame, PreviewBox } from "./_shared";
+import { ActivityFrame, PreviewBox, withinDigits } from "./_shared";
 
 export type VerticalSumOp = "ADD" | "SUBTRACT" | "MULTIPLY";
 
@@ -239,8 +239,11 @@ export const verticalSumPlugin: KindergartenActivityPlugin<VerticalSumConfig> = 
   },
   renderEditor: VerticalSumEditor,
   renderPrint: VerticalSumPrint,
-  // up to 3 sums fit side by side in half the page
-  halfWidth: (config) => config.rows.length <= 3,
+  // up to 2 sums with operands of at most 3 digits fit side by side in half the page
+  halfWidth: (config) =>
+    Array.isArray(config.rows) &&
+    config.rows.length <= 2 &&
+    config.rows.every((r) => withinDigits(r.a, 3) && withinDigits(r.b, 3)),
   minScale: () => 0.75,
   getSummary: (config) => config.rows.map((r) => `${r.a}${SIGNS[config.op]}${r.b}`).join(", "),
 };

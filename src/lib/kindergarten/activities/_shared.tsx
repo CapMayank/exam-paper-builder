@@ -109,6 +109,11 @@ export function ShapeGlyph({ id, size = 36 }: { id: string; size?: number }) {
   );
 }
 
+/** True when `n` is a finite number whose integer part has at most `digits` digits. */
+export function withinDigits(n: number, digits: number): boolean {
+  return Number.isFinite(n) && Math.abs(Math.trunc(n)) < 10 ** digits;
+}
+
 /** A dashed "write here" box. */
 export function AnswerBox({ size = 40, round = false }: { size?: number; round?: boolean }) {
   return (

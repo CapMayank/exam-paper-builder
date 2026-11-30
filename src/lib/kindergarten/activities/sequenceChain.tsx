@@ -206,22 +206,28 @@ type Entry = { item: SequenceChainItem; idx: number };
 
 export const MAX_CHAIN_ITEMS = 60;
 
-/** Most items a short chain may hold to print in half the page: one cone, flower or bunch; a few stairs or worm circles. */
-const HALF_WIDTH_MAX: Partial<Record<SequenceChainConfig["theme"], number>> = {
+/** Most items per figure when printing a figure chain in half the page (up to 2 figures). */
+const HALF_WIDTH_CAP: Partial<Record<SequenceChainConfig["theme"], number>> = {
   ICE_CREAM: MAX_FIGURE_PARTS,
   FLOWER: MAX_FIGURE_PARTS,
   BALLOONS: MAX_BALLOONS_PER_BUNCH,
   STAIRS: 5,
-  WORM: 5,
 };
 
 /**
- * Short enough to share a row with another half-width activity. Only the newer themes: a caterpillar, train,
- * bubbles or apples chain has always printed full width, and saved worksheets must not re-pair.
+ * Short enough to share a row with another half-width activity:
+ * - Figure themes: 1–2 figures, each within its half-width cap.
+ * - Row themes: longest printed row has at most 5 items.
  */
 export function sequenceChainHalfWidth(config: SequenceChainConfig): boolean {
-  const max = HALF_WIDTH_MAX[config.theme];
-  return max !== undefined && config.items.length >= 1 && config.items.length <= max;
+  if (!Array.isArray(config.items) || config.items.length === 0) return false;
+  const cap = HALF_WIDTH_CAP[config.theme];
+  if (cap !== undefined) {
+    const groups = figureGroups(config.items, config.theme, config.figures);
+    return groups.length >= 1 && groups.length <= 2 && groups.every((g) => g.length <= cap);
+  }
+  const rows = config.rowBreak === "TENS" ? tensRows(config.items) : evenRows(config.items);
+  return rows.length >= 1 && Math.max(...rows.map((r) => r.length)) <= 5;
 }
 
 /** Every number from start to end (either direction); only the first is written, the rest are blanks. */

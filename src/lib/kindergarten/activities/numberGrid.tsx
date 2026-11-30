@@ -335,6 +335,14 @@ export const numberGridPlugin: KindergartenActivityPlugin<NumberGridConfig> = {
   renderEditor: NumberGridEditor,
   renderPrint: NumberGridPrint,
   renderPanel: NumberGridPanel,
+  // up to 5 columns (≤ 75 mm at 15 mm/cell) fit half of 182 mm without shrinking boxes
+  halfWidth: (config) => {
+    if (!Array.isArray(config.cells) || config.cells.length === 0) return false;
+    const direction = config.fillDirection ?? "ROW";
+    const lead = direction === "COLUMN" ? decadeLead(config.cells) : 0;
+    const { columns } = gridShape(config.cells.length, config.columns, direction, lead);
+    return columns >= 1 && columns <= 5;
+  },
   minScale: () => 0.75,
   getSummary: (config) => {
     return `Numbers ${config.startNumber} to ${config.endNumber} (${config.columns} cols)`;

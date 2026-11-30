@@ -3,7 +3,7 @@
 /** Put the correct sign ( > , < , = ) in the box between two numbers. */
 import { EditorShell, InstructionField, NumberStepper, RowList, ToggleRow } from "../editor-kit";
 import type { KindergartenActivityPlugin, KindergartenEditorProps, KindergartenPrintProps } from "../types";
-import { ActivityFrame, PreviewBox } from "./_shared";
+import { ActivityFrame, PreviewBox, withinDigits } from "./_shared";
 
 export interface NumberCompareSignConfig {
   rows: { a: number; b: number }[];
@@ -110,6 +110,9 @@ export const numberCompareSignPlugin: KindergartenActivityPlugin<NumberCompareSi
   },
   renderEditor: NumberCompareSignEditor,
   renderPrint: NumberCompareSignPrint,
-  halfWidth: () => true,
+  halfWidth: (config) =>
+    Array.isArray(config.rows) &&
+    config.rows.length <= 6 &&
+    config.rows.every((r) => withinDigits(r.a, 3) && withinDigits(r.b, 3)),
   getSummary: (config) => config.rows.map((r) => `${r.a}?${r.b}`).join(", "),
 };

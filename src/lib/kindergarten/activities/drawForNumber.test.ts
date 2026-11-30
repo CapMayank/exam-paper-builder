@@ -16,9 +16,13 @@ describe("draw for the number", () => {
     expect(drawBoxSize({ ...drawForNumberDefaultConfig(), numbers: [2, 8] }).width).toBe(drawBoxSize({ ...drawForNumberDefaultConfig(), numbers: [8] }).width);
   });
 
-  it("goes full width when the boxes are too wide for half a page", () => {
+  it("goes full width when the boxes are too wide for half a page, there are > 5 prompts, or prompts are non-numeric", () => {
     expect(drawForNumberPlugin.halfWidth!({ ...drawForNumberDefaultConfig(), numbers: [3, 4] })).toBe(true);
+    expect(drawForNumberPlugin.halfWidth!({ ...drawForNumberDefaultConfig(), numbers: [1, 2, 3, 4, 5] })).toBe(true);
+    expect(drawForNumberPlugin.halfWidth!({ ...drawForNumberDefaultConfig(), numbers: [1, 2, 3, 4, 5, 6] })).toBe(false);
     expect(drawForNumberPlugin.halfWidth!({ ...drawForNumberDefaultConfig(), numbers: [10], thing: "stars" })).toBe(false);
+    expect(drawForNumberPlugin.halfWidth!({ ...drawForNumberDefaultConfig(), prompts: [{ text: "circle" }] })).toBe(false);
+    expect(drawForNumberPlugin.halfWidth!({ ...drawForNumberDefaultConfig(), prompts: [{ text: "3" }, { text: "star" }] })).toBe(false);
   });
 
   it("follows the thing only while the instruction is still the automatic one", () => {

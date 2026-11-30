@@ -62,3 +62,23 @@ describe("carry and borrow boxes", () => {
     expect(verticalSumDefaultConfig()).toMatchObject({ carryBoxes: "AUTO", placeValue: true });
   });
 });
+
+describe("vertical sum halfWidth", () => {
+  const mk = (rows: { a: number; b: number }[]): VerticalSumConfig => ({
+    ...verticalSumDefaultConfig(),
+    rows,
+  });
+
+  it("is true for up to 2 sums with operands up to 3 digits", () => {
+    expect(verticalSumPlugin.halfWidth?.(mk([{ a: 5, b: 4 }]))).toBe(true);
+    expect(verticalSumPlugin.halfWidth?.(mk([{ a: 999, b: 123 }, { a: 45, b: 67 }]))).toBe(true);
+    expect(verticalSumPlugin.halfWidth?.(mk([]))).toBe(true);
+  });
+
+  it("is false for 3 or more sums or any 4+ digit operand", () => {
+    expect(verticalSumPlugin.halfWidth?.(mk([{ a: 1, b: 2 }, { a: 3, b: 4 }, { a: 5, b: 6 }]))).toBe(false);
+    expect(verticalSumPlugin.halfWidth?.(verticalSumDefaultConfig())).toBe(false);
+    expect(verticalSumPlugin.halfWidth?.(mk([{ a: 1000, b: 1 }]))).toBe(false);
+    expect(verticalSumPlugin.halfWidth?.(mk([{ a: 1, b: 1000 }]))).toBe(false);
+  });
+});

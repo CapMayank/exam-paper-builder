@@ -139,6 +139,6 @@ export const numberNeighboursPlugin: KindergartenActivityPlugin<NumberNeighbours
   },
   renderEditor: NumberNeighboursEditor,
   renderPrint: NumberNeighboursPrint,
-  halfWidth: () => true,
+  halfWidth: (config) => Array.isArray(config.rows) && config.rows.length <= 6,
   getSummary: (config) => `${config.mode.toLowerCase()}: ${config.rows.map((r) => r.a).join(", ")}`,
 };

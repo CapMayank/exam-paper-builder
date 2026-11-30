@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { followMode } from "../autoInstruction";
-import { INSTRUCTIONS, NumberNeighboursBody, neighbourRange, numberNeighboursDefaultConfig } from "./numberNeighbours";
+import { INSTRUCTIONS, NumberNeighboursBody, neighbourRange, numberNeighboursDefaultConfig, numberNeighboursPlugin } from "./numberNeighbours";
 import type { NumberNeighboursConfig } from "./numberNeighbours";
 
 const around = (showKey?: boolean) =>
@@ -34,5 +34,18 @@ describe("number neighbours AROUND", () => {
 describe("number neighbours AFTER unchanged", () => {
   it("default render", () => {
     expect(renderToStaticMarkup(<NumberNeighboursBody config={numberNeighboursDefaultConfig()} />)).toMatchSnapshot();
+  });
+});
+
+describe("number neighbours halfWidth", () => {
+  const mk = (count: number): NumberNeighboursConfig => ({
+    ...numberNeighboursDefaultConfig(),
+    rows: Array.from({ length: count }, (_, i) => ({ a: i + 1 })),
+  });
+
+  it("is true for up to 6 rows and false for 7 or more rows", () => {
+    expect(numberNeighboursPlugin.halfWidth?.(mk(5))).toBe(true);
+    expect(numberNeighboursPlugin.halfWidth?.(mk(6))).toBe(true);
+    expect(numberNeighboursPlugin.halfWidth?.(mk(7))).toBe(false);
   });
 });

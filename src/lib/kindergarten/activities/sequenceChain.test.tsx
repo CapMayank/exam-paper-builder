@@ -134,28 +134,87 @@ describe("ranges and rows of ten", () => {
 });
 
 describe("half width", () => {
-  const chain = (theme: SequenceChainConfig["theme"], n: number): SequenceChainConfig => ({ theme, instruction: "", items: chainFromRange(1, n) });
-  const half = (theme: SequenceChainConfig["theme"], n: number) => sequenceChainPlugin.halfWidth?.(chain(theme, n));
+  const chain = (theme: SequenceChainConfig["theme"], n: number, extra: Partial<SequenceChainConfig> = {}): SequenceChainConfig => ({
+    theme,
+    instruction: "",
+    items: chainFromRange(1, n),
+    ...extra,
+  });
+  const half = (theme: SequenceChainConfig["theme"], n: number, extra: Partial<SequenceChainConfig> = {}) =>
+    sequenceChainPlugin.halfWidth?.(chain(theme, n, extra));
 
-  it("one cone, flower or bunch fits half the page; a second one does not", () => {
-    expect(half("ICE_CREAM", 8)).toBe(true);
-    expect(half("ICE_CREAM", 9)).toBe(false);
-    expect(half("FLOWER", 8)).toBe(true);
-    expect(half("FLOWER", 9)).toBe(false);
-    expect(half("BALLOONS", MAX_BALLOONS_PER_BUNCH)).toBe(true);
-    expect(half("BALLOONS", MAX_BALLOONS_PER_BUNCH + 1)).toBe(false);
+  it("returns false for empty items across figure and row themes", () => {
+    for (const theme of ["WORM", "CATERPILLAR", "ICE_CREAM", "FLOWER", "BALLOONS", "STAIRS"] as const) {
+      expect(sequenceChainPlugin.halfWidth?.({ theme, instruction: "", items: [] })).toBe(false);
+    }
   });
 
-  it("a few stairs or worm circles fit half the page", () => {
+  it("allows up to 2 figures within per-figure caps for ICE_CREAM, FLOWER, BALLOONS, and STAIRS", () => {
+    // ICE_CREAM (cap 8)
+    expect(half("ICE_CREAM", 8)).toBe(true);
+    expect(half("ICE_CREAM", 9)).toBe(true);
+    expect(half("ICE_CREAM", 16)).toBe(true);
+    expect(half("ICE_CREAM", 10, { figures: 2 })).toBe(true);
+    expect(half("ICE_CREAM", 17)).toBe(false);
+    expect(half("ICE_CREAM", 6, { figures: 3 })).toBe(false);
+
+    // FLOWER (cap 8)
+    expect(half("FLOWER", 8)).toBe(true);
+    expect(half("FLOWER", 9)).toBe(true);
+    expect(half("FLOWER", 16)).toBe(true);
+    expect(half("FLOWER", 6, { figures: 2 })).toBe(true);
+    expect(half("FLOWER", 17)).toBe(false);
+    expect(half("FLOWER", 6, { figures: 3 })).toBe(false);
+
+    // BALLOONS (cap MAX_BALLOONS_PER_BUNCH = 4)
+    expect(half("BALLOONS", MAX_BALLOONS_PER_BUNCH)).toBe(true);
+    expect(half("BALLOONS", MAX_BALLOONS_PER_BUNCH + 1)).toBe(true);
+    expect(half("BALLOONS", MAX_BALLOONS_PER_BUNCH * 2)).toBe(true);
+    expect(half("BALLOONS", 6, { figures: 2 })).toBe(true);
+    expect(half("BALLOONS", MAX_BALLOONS_PER_BUNCH * 2 + 1)).toBe(false);
+    expect(half("BALLOONS", 6, { figures: 3 })).toBe(false);
+
+    // STAIRS (half-width cap 5)
     expect(half("STAIRS", 5)).toBe(true);
     expect(half("STAIRS", 6)).toBe(false);
-    expect(half("WORM", 5)).toBe(true);
-    expect(half("WORM", 6)).toBe(false);
-    expect(sequenceChainPlugin.halfWidth?.({ theme: "WORM", instruction: "", items: [] })).toBe(false);
+    expect(half("STAIRS", 6, { figures: 2 })).toBe(true);
+    expect(half("STAIRS", 10, { figures: 2 })).toBe(true);
+    expect(half("STAIRS", 11, { figures: 2 })).toBe(false);
+    expect(half("STAIRS", 6, { figures: 3 })).toBe(false);
   });
 
-  it("the older themes stay full width, so saved worksheets keep their layout", () => {
-    for (const theme of ["CATERPILLAR", "TRAIN", "BUBBLES", "APPLES"] as const) expect(half(theme, 3)).toBe(false);
+  it("allows row themes when the longest printed row has at most 5 items", () => {
+    for (const theme of ["WORM", "CATERPILLAR", "TRAIN", "BUBBLES", "APPLES"] as const) {
+      expect(half(theme, 5)).toBe(true);
+      expect(half(theme, 6)).toBe(false);
+    }
+
+    // rowBreak: "TENS" splits 17..23 into [17,18,19,20] (4) and [21,22,23] (3) -> fits half width
+    expect(
+      sequenceChainPlugin.halfWidth?.({
+        theme: "CATERPILLAR",
+        instruction: "",
+        rowBreak: "TENS",
+        items: chainFromRange(17, 23),
+      }),
+    ).toBe(true);
+    // without TENS split, evenRows puts all 7 items on one row -> full width
+    expect(
+      sequenceChainPlugin.halfWidth?.({
+        theme: "CATERPILLAR",
+        instruction: "",
+        items: chainFromRange(17, 23),
+      }),
+    ).toBe(false);
+    // TENS split with a row of 6 (15..20) -> full width
+    expect(
+      sequenceChainPlugin.halfWidth?.({
+        theme: "TRAIN",
+        instruction: "",
+        rowBreak: "TENS",
+        items: chainFromRange(15, 22),
+      }),
+    ).toBe(false);
   });
 });
 

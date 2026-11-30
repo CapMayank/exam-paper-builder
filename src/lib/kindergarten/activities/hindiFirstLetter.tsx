@@ -131,5 +131,8 @@ export const hindiFirstLetterPlugin: KindergartenActivityPlugin<HindiFirstLetter
   validateConfig: (cfg) => (cfg && Array.isArray((cfg as HindiFirstLetterConfig).rows) ? { valid: true } : { valid: false, error: "Invalid config" }),
   renderEditor: HindiFirstLetterEditor,
   renderPrint: HindiFirstLetterPrint,
+  // writing-box rows fit 2-up inside half the page; circling 3+ choices needs full width
+  halfWidth: (config) =>
+    config.answerStyle === "WRITE" && Array.isArray(config.rows) && config.rows.length >= 1 && config.rows.length <= 6,
   getSummary: (config) => config.rows.map((r) => r.word).join(", "),
 };
