@@ -335,6 +335,7 @@ export const numberGridPlugin: KindergartenActivityPlugin<NumberGridConfig> = {
   renderEditor: NumberGridEditor,
   renderPrint: NumberGridPrint,
   renderPanel: NumberGridPanel,
+  minScale: () => 0.75,
   getSummary: (config) => {
     return `Numbers ${config.startNumber} to ${config.endNumber} (${config.columns} cols)`;
   },

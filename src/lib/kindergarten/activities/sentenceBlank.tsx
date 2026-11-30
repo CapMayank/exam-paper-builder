@@ -190,6 +190,7 @@ export const sentenceBlankPlugin: KindergartenActivityPlugin<SentenceBlankConfig
   validateConfig: validSentenceBlank,
   renderEditor: SentenceBlankEditor,
   renderPrint: SentenceBlankPrint,
+  minScale: () => 0.85,
   getSummary: (config) => config.rows.map((r) => r.text).join(" "),
 };
 

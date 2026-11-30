@@ -60,6 +60,11 @@ export interface KindergartenActivityPlugin<TConfig = unknown> {
    * so it can share a row with the next half-width one. Left out: always full width.
    */
   halfWidth?: (config: TConfig) => boolean;
+  /**
+   * Smallest print scale this activity can shrink to on a worksheet before text or writing space becomes
+   * unusable. Left out: falls back to DEFAULT_MIN_SCALE (0.65).
+   */
+  minScale?: (config: TConfig) => number;
 }
 
 /**

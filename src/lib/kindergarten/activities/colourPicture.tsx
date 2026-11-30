@@ -110,5 +110,6 @@ export const colourPlugin: KindergartenActivityPlugin<ColourConfig> = {
   renderPrint: ColourPrint,
   // each 72px picture card is about 25mm wide, so only up to 2 sit within half a page
   halfWidth: (c) => c.items.length <= 2,
+  minScale: () => 0.8,
   getSummary: (c) => `${c.items.length} pictures to colour`,
 };

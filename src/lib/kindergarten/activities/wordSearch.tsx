@@ -233,5 +233,6 @@ export const wordSearchPlugin: KindergartenActivityPlugin<WordSearchConfig> = {
   },
   renderEditor: WordSearchEditor,
   renderPrint: WordSearchPrint,
+  minScale: () => 0.75,
   getSummary: (config) => config.words.map((x) => cleanWord(x.word)).join(", "),
 };

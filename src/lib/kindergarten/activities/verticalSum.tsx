@@ -241,5 +241,6 @@ export const verticalSumPlugin: KindergartenActivityPlugin<VerticalSumConfig> = 
   renderPrint: VerticalSumPrint,
   // up to 3 sums fit side by side in half the page
   halfWidth: (config) => config.rows.length <= 3,
+  minScale: () => 0.75,
   getSummary: (config) => config.rows.map((r) => `${r.a}${SIGNS[config.op]}${r.b}`).join(", "),
 };

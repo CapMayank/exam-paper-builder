@@ -157,5 +157,6 @@ export const drawForNumberPlugin: KindergartenActivityPlugin<DrawForNumberConfig
   renderPrint: DrawForNumberPrint,
   // half a page is about 300px of room for the box beside its number
   halfWidth: (config) => drawBoxSize(config).width <= 260,
+  minScale: () => 0.8,
   getSummary: (config) => promptsOf(config).map((p) => p.text).join(", "),
 };

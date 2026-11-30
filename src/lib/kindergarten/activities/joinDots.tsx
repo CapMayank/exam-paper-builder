@@ -221,5 +221,6 @@ export const joinDotsPlugin: KindergartenActivityPlugin<JoinDotsConfig> = {
   renderPrint: JoinDotsPrint,
   // the dot picture has a fixed size
   halfWidth: () => true,
+  minScale: () => 0.75,
   getSummary: (c) => `${SHAPE_NAMES[c.shape]} · ${c.count} dots`,
 };

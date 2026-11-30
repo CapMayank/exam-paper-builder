@@ -284,6 +284,7 @@ export const traceWritePlugin: KindergartenActivityPlugin<TraceWriteConfig> = {
   renderEditor: TraceWriteEditor,
   renderPrint: TraceWritePrint,
   renderPanel: TraceWritePanel,
+  minScale: () => 0.85,
   getSummary: (config) => {
     const text = config.lines?.[0]?.promptText || "Writing guide";
     const kind = { FOUR_LINE: "4-Line", TWO_LINE: "2-Line", SINGLE_LINE: "1-Line", BOXES: "Boxes" }[config.rulingType] ?? "4-Line";
