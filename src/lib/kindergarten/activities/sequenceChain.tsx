@@ -162,6 +162,8 @@ function SequenceChainEditor({
 }
 
 const MAX_FIGURE_PARTS = 8;
+/** A bunch of balloons stays narrow enough for a half-width column. */
+export const MAX_BALLOONS_PER_BUNCH = 4;
 
 type Entry = { item: SequenceChainItem; idx: number };
 
@@ -295,16 +297,16 @@ function FlowerFigure({ entries, showKey }: { entries: Entry[]; showKey?: boolea
 function BalloonsFigure({ entries, showKey }: { entries: Entry[]; showKey?: boolean }) {
   return (
     <div className="flex flex-wrap items-end justify-center gap-6 px-2 py-4">
-      {chunks(entries, MAX_FIGURE_PARTS).map((bunch, b) => {
+      {chunks(entries, MAX_BALLOONS_PER_BUNCH).map((bunch, b) => {
         const k = bunch.length;
         return (
-          <div key={b} className="shrink-0" style={{ width: `${k * 4.25}rem` }}>
+          <div key={b} data-bunch="" className="min-w-0 max-w-full shrink" style={{ width: `${k * 4.25}rem` }}>
             <div className="flex">
               {bunch.map(({ item, idx }) => (
-                <div key={idx} className="flex flex-1 justify-center">
+                <div key={idx} className="flex min-w-0 flex-1 justify-center">
                   <div
                     {...partAttrs(item)}
-                    className={`flex h-[4.5rem] w-14 items-center justify-center rounded-[50%_50%_50%_50%/45%_45%_55%_55%] text-2xl font-black text-slate-950 ${outline(item)}`}
+                    className={`flex h-[4.5rem] w-full max-w-14 items-center justify-center rounded-[50%_50%_50%_50%/45%_45%_55%_55%] text-2xl font-black text-slate-950 ${outline(item)}`}
                   >
                     {partText(item, showKey)}
                   </div>

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import {
+  MAX_BALLOONS_PER_BUNCH,
   MAX_CHAIN_ITEMS,
   SequenceChainBody,
   chainFromRange,
@@ -15,7 +16,7 @@ const six = (theme: SequenceChainConfig["theme"]): SequenceChainConfig => ({
   instruction: "",
   items: ["1", "2", "3", "4", "5", "6"].map((value, i) => ({ value, isBlank: i === 1 || i === 4 })),
 });
-const count = (html: string, attr: string) => (html.match(new RegExp(`${attr}(?==|\s|>)`, "g")) ?? []).length;
+const count = (html: string, attr: string) => (html.match(new RegExp(String.raw`${attr}(?==|\s|>)`, "g")) ?? []).length;
 
 describe("new figure themes", () => {
   for (const theme of ["ICE_CREAM", "WORM", "FLOWER", "BALLOONS", "STAIRS"] as const) {
@@ -49,6 +50,17 @@ describe("new figure themes", () => {
 const rowLengths = (a: number, b: number) =>
   tensRows(chainFromRange(a, b)).map((r) => r.length);
 
+describe("balloons", () => {
+  it("keeps each bunch to 4 balloons so it fits a half-width column", () => {
+    expect(MAX_BALLOONS_PER_BUNCH).toBe(4);
+    const items = Array.from({ length: 10 }, (_, i) => ({ value: String(i + 1), isBlank: false }));
+    const html = renderToStaticMarkup(<SequenceChainBody config={{ ...six("BALLOONS"), items }} />);
+    expect(count(html, "data-bunch")).toBe(3);
+    expect(html).toContain("max-w-full");
+    expect(html).not.toContain("shrink-0\" style=\"width:34rem");
+  });
+});
+
 describe("ranges and rows of ten", () => {
   it("makes a countdown with only the first number written", () => {
     const items = chainFromRange(50, 31);
@@ -79,9 +91,16 @@ describe("ranges and rows of ten", () => {
   });
   it("breaks rows by tens in the print, for worm, caterpillar and train", () => {
     for (const theme of ["WORM", "CATERPILLAR", "TRAIN"] as const) {
-      const config: SequenceChainConfig = { theme, instruction: "", rowBreak: "TENS", items: chainFromRange(47, 25) };
+      const items = chainFromRange(47, 25).map((i) => ({ ...i, isBlank: false }));
+      const config: SequenceChainConfig = { theme, instruction: "", rowBreak: "TENS", items };
       const html = renderToStaticMarkup(<SequenceChainBody config={config} />);
-      expect(html.match(/<div class="flex items-center">/g)).toHaveLength(3);
+      const rows = html.split('<div class="flex items-center">').slice(1);
+      expect(rows).toHaveLength(3);
+      expect(rows[0].match(/aspect-square/g)).toHaveLength(7);
+      expect(rows[1].match(/aspect-square/g)).toHaveLength(10);
+      expect(rows[1]).toContain(">40<");
+      expect(rows[1]).not.toContain(">41<");
+      expect(rows[2]).toContain(">30<");
     }
   });
   it("keeps the even split without rowBreak", () => {
