@@ -256,8 +256,8 @@ function formatFor(type: string, language: string): TypeFormat {
         ],
       });
     case "KDG_SEQUENCE_CHAIN":
-      return activityFormat(type, "a chain of letters or numbers with some missing.", {
-        theme: "<CATERPILLAR | TRAIN | BUBBLES | APPLES>",
+      return activityFormat(type, "a chain of letters or numbers with some missing (at most 60 items). ICE_CREAM, FLOWER and BALLOONS draw the items as scoops, petals or balloons; STAIRS as steps. Add \"rowBreak\": \"TENS\" to start a new row after each ten when counting (…41 | 40… down, …10 | 11… up); without it long chains split into even rows.", {
+        theme: "<CATERPILLAR | TRAIN | BUBBLES | APPLES | ICE_CREAM | WORM | FLOWER | BALLOONS | STAIRS>",
         items: [{ value: "<letter or number>", isBlank: false }, { value: "<letter or number>", isBlank: true }],
       });
     case "KDG_MISSING_LETTERS":
@@ -401,8 +401,8 @@ function formatFor(type: string, language: string): TypeFormat {
         answerLines: true,
       });
     case "KDG_NUMBER_NEIGHBOURS":
-      return activityFormat(type, "numbers with a box for the number that comes after, before, or between (for BETWEEN give the first number; the second is two more).", {
-        mode: "<AFTER | BEFORE | BETWEEN>",
+      return activityFormat(type, "numbers with a box for the number that comes after, before, or between (for BETWEEN give the first number; the second is two more); AROUND has a box on each side for the numbers just before and just after (use 1–99).", {
+        mode: "<AFTER | BEFORE | BETWEEN | AROUND>",
         rows: [{ a: 6 }],
       });
     case "KDG_NUMBER_COMPARE_SIGN":
@@ -411,10 +411,11 @@ function formatFor(type: string, language: string): TypeFormat {
         showHelp: false,
       });
     case "KDG_VERTICAL_SUM":
-      return activityFormat(type, "sums written one below the other.", {
+      return activityFormat(type, "sums written one below the other. carryBoxes: small boxes above the columns for a carry (ADD) or borrow (SUBTRACT) — AUTO only where needed, ALL over every column, OFF none (no boxes for MULTIPLY).", {
         op: "<ADD | SUBTRACT | MULTIPLY>",
         rows: [{ a: 25, b: 13 }],
         placeValue: false,
+        carryBoxes: "<AUTO | ALL | OFF>",
       });
     case "KDG_COUNT_MATCH":
       return activityFormat(type, "rows of pictures to count, each joined to the matching number (or number name).", {
@@ -427,7 +428,7 @@ function formatFor(type: string, language: string): TypeFormat {
         rows: [{ numbers: [12, 5, 30], ask: "<SMALLEST | LARGEST, only for MIXED>" }],
       });
     case "KDG_DRAW_FOR_NUMBER":
-      return activityFormat(type, "numbers with an empty box where the child draws that many lines or objects.", {
+      return activityFormat(type, "numbers with an empty box where the child draws that many lines or objects. To ask for shapes instead (or mix them), replace \"numbers\" with \"prompts\": [{ \"text\": \"<a number or a shape name, e.g. circle>\", \"clipartId\": \"<picture hint id, optional>\" }].", {
         numbers: [3],
         thing: "<lines, circles or another thing to draw>",
       });
