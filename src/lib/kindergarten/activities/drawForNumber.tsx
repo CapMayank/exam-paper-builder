@@ -167,6 +167,10 @@ export const drawForNumberPlugin: KindergartenActivityPlugin<DrawForNumberConfig
   renderEditor: DrawForNumberEditor,
   renderPrint: DrawForNumberPrint,
   // half a page is about 300px of room for the box beside its number; keep short numeric-only lists half-width
-  halfWidth: (config) => drawBoxSize(config).width <= 260 && allNumbers(config) && promptsOf(config).length <= 5,
+  // numbers: the box must fit; shape names: short ones leave plenty of box beside them in half the page
+  halfWidth: (config) =>
+    allNumbers(config)
+      ? drawBoxSize(config).width <= 260 && promptsOf(config).length <= 5
+      : promptsOf(config).length <= 6 && promptsOf(config).every((p) => p.text.length <= 10),
   getSummary: (config) => promptsOf(config).map((p) => p.text).join(", "),
 };

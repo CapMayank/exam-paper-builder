@@ -16,13 +16,13 @@ describe("draw for the number", () => {
     expect(drawBoxSize({ ...drawForNumberDefaultConfig(), numbers: [2, 8] }).width).toBe(drawBoxSize({ ...drawForNumberDefaultConfig(), numbers: [8] }).width);
   });
 
-  it("goes full width when the boxes are too wide for half a page, there are > 5 prompts, or prompts are non-numeric", () => {
+  it("goes full width when the number boxes are too wide for half a page or there are > 5 numbers", () => {
     expect(drawForNumberPlugin.halfWidth!({ ...drawForNumberDefaultConfig(), numbers: [3, 4] })).toBe(true);
     expect(drawForNumberPlugin.halfWidth!({ ...drawForNumberDefaultConfig(), numbers: [1, 2, 3, 4, 5] })).toBe(true);
     expect(drawForNumberPlugin.halfWidth!({ ...drawForNumberDefaultConfig(), numbers: [1, 2, 3, 4, 5, 6] })).toBe(false);
     expect(drawForNumberPlugin.halfWidth!({ ...drawForNumberDefaultConfig(), numbers: [10], thing: "stars" })).toBe(false);
-    expect(drawForNumberPlugin.halfWidth!({ ...drawForNumberDefaultConfig(), prompts: [{ text: "circle" }] })).toBe(false);
-    expect(drawForNumberPlugin.halfWidth!({ ...drawForNumberDefaultConfig(), prompts: [{ text: "3" }, { text: "star" }] })).toBe(false);
+    // shape names now fill their column, so short ones fit in half the page (see "draw the shapes width")
+    expect(drawForNumberPlugin.halfWidth!({ ...drawForNumberDefaultConfig(), prompts: [{ text: "circle" }] })).toBe(true);
   });
 
   it("follows the thing only while the instruction is still the automatic one", () => {
@@ -98,5 +98,18 @@ describe("draw the shapes layout", () => {
     const nums = renderToStaticMarkup(createElement(DrawForNumberBody, { config: drawForNumberDefaultConfig() }));
     const w = drawBoxSize(drawForNumberDefaultConfig()).width;
     expect(nums).toContain(`width:${w}px`);
+  });
+});
+
+describe("draw the shapes width", () => {
+  const withPrompts = (texts: string[]) => ({ ...drawForNumberDefaultConfig(), prompts: texts.map((text) => ({ text })) });
+
+  it("fits short shape names in half the page", () => {
+    expect(drawForNumberPlugin.halfWidth!(withPrompts(["Circle", "Cone", "Rectangle", "Square", "Triangle"]))).toBe(true);
+  });
+
+  it("keeps long prompts or many rows full width", () => {
+    expect(drawForNumberPlugin.halfWidth!(withPrompts(["A big red triangle with dots"]))).toBe(false);
+    expect(drawForNumberPlugin.halfWidth!(withPrompts(["a", "b", "c", "d", "e", "f", "g"]))).toBe(false);
   });
 });
