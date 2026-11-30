@@ -44,11 +44,11 @@ describe("Copy the spelling", () => {
     expect(KINDERGARTEN_QUESTION_TYPES).toContain("KDG_COPY_WORD");
   });
 
-  it("starts with cat, sun and pencil as solid words, each with its picture", () => {
+  it("starts with cat, sun and cup as solid words, each with its own picture", () => {
     const cfg = plugin!.defaultConfig() as TraceWriteConfig;
     expect(cfg.instruction).toBe("Look at the word and copy it:");
-    expect(cfg.lines.map((l) => l.promptText)).toEqual(["cat", "sun", "pen"]);
-    expect(cfg.lines.map((l) => l.clipartId)).toEqual(["cat", "sun", "pencil"]);
+    expect(cfg.lines.map((l) => l.promptText)).toEqual(["cat", "sun", "cup"]);
+    expect(cfg.lines.map((l) => l.clipartId)).toEqual(["cat", "sun", "cup"]);
     expect(cfg.lines.every((l) => !l.traceDotted && l.repeatCount === 2)).toBe(true);
   });
 

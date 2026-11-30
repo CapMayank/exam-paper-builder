@@ -298,7 +298,7 @@ export const copyWordDefaultConfig = (): TraceWriteConfig => ({
   rulingType: "FOUR_LINE",
   fontSizePt: 24,
   instruction: "Look at the word and copy it:",
-  lines: [copyWordLine("cat", "cat"), copyWordLine("sun", "sun"), copyWordLine("pen", "pencil")],
+  lines: [copyWordLine("cat", "cat"), copyWordLine("sun", "sun"), copyWordLine("cup", "cup")],
 });
 
 /** Copy the spelling: a picture and its word printed solid, with empty lines below to copy it on. */
