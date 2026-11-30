@@ -128,6 +128,8 @@ export interface PictureMatchConfig {
 
 // ---------------- 4. KDG_COUNT_ITEMS Config ----------------
 export interface CountItemsConfig {
+  /** Print (1), (2)… before each row. Missing means on (saved worksheets get numbers too). */
+  rowNumbers?: boolean;
   clipartId: string;
   customImageUrl?: string;
   count: number; // 1 to 20

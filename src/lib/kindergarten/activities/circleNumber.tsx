@@ -1,11 +1,11 @@
 "use client";
 
 /** Circle the smallest or the largest number in each row. */
-import { ChoiceChips, EditorShell, InstructionField, RowList, TextListField } from "../editor-kit";
+import { ChoiceChips, EditorShell, InstructionField, RowList, TextListField, RowNumbersToggle } from "../editor-kit";
 import { AddItemTile, EditableText, itemKey, RemovableItem, useEditOnPage } from "../edit-on-page";
 import { followMode } from "../autoInstruction";
 import type { KindergartenActivityPlugin, KindergartenEditorProps, KindergartenPrintProps } from "../types";
-import { ActivityFrame, PreviewBox } from "./_shared";
+import { ActivityFrame, PreviewBox, RowNumber, showRowNumbers } from "./_shared";
 
 export type CircleAsk = "SMALLEST" | "LARGEST";
 export type CircleMode = CircleAsk | "MIXED";
@@ -17,6 +17,8 @@ export interface CircleNumberRow {
 }
 
 export interface CircleNumberConfig {
+  /** Print (1), (2)… before each row. Missing means on (saved worksheets get numbers too). */
+  rowNumbers?: boolean;
   mode: CircleMode;
   rows: CircleNumberRow[];
   instruction: string;
@@ -72,6 +74,7 @@ export function CircleNumberBody({ config, showKey }: { config: CircleNumberConf
           return (
             <RemovableItem key={itemKey(i, r)} onRemove={config.rows.length > 1 ? () => edit?.update({ ...config, rows: config.rows.filter((_, k) => k !== i) }) : undefined}>
               <div className="flex items-center gap-3">
+                {showRowNumbers(config) && <RowNumber n={i + 1} />}
                 {config.mode === "MIXED" && <span className="w-20 shrink-0 text-sm font-bold text-slate-700">{ask === "SMALLEST" ? "Smallest:" : "Largest:"}</span>}
                 {r.numbers.map((n, k) => (
                   <EditableText
@@ -165,6 +168,7 @@ function CircleNumberEditor({ config, onChange, instructionText, onInstructionCh
                 </div>
               )}
             />
+            <RowNumbersToggle config={config} onChange={onChange} />
           </>
         }
       />
@@ -207,6 +211,7 @@ function CircleNumberPanel({ config, onChange, instructionText, onInstructionCha
             onChange={(ask) => onChange({ ...config, rows: config.rows.map((x, k) => (k === i ? { ...x, ask } : x)) })}
           />
         ))}
+      <RowNumbersToggle config={config} onChange={onChange} />
     </div>
   );
 }

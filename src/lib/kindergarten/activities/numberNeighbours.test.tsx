@@ -4,9 +4,10 @@ import { followMode } from "../autoInstruction";
 import { INSTRUCTIONS, NumberNeighboursBody, neighbourRange, numberNeighboursDefaultConfig, numberNeighboursPlugin } from "./numberNeighbours";
 import type { NumberNeighboursConfig } from "./numberNeighbours";
 
+// row numbers off: these check the boxes around the number
 const around = (showKey?: boolean) =>
   renderToStaticMarkup(
-    <NumberNeighboursBody config={{ mode: "AROUND", rows: [{ a: 15 }], instruction: "" } as NumberNeighboursConfig} showKey={showKey} />,
+    <NumberNeighboursBody config={{ mode: "AROUND", rows: [{ a: 15 }], instruction: "", rowNumbers: false } as NumberNeighboursConfig} showKey={showKey} />,
   );
 const text = (html: string) => html.replace(/<[^>]+>/g, "|").replace(/\|+/g, "|");
 

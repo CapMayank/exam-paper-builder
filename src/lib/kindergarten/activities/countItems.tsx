@@ -1,9 +1,9 @@
 "use client";
 
-import { ChoiceChips, EditorShell, Field, InstructionField, MoreChoices, NumberStepper, PictureChip, PictureChoice, RowList, TextListField } from "../editor-kit";
+import { ChoiceChips, EditorShell, Field, InstructionField, MoreChoices, NumberStepper, PictureChip, PictureChoice, RowList, TextListField, RowNumbersToggle } from "../editor-kit";
 import { AddItemTile, EditableInstruction, EditablePicture, itemKey, RemovableItem, useEditOnPage } from "../edit-on-page";
 
-import { BareFrameContext, PictureArt, PreviewBox } from "./_shared";
+import { BareFrameContext, PictureArt, PreviewBox, RowNumber, showRowNumbers } from "./_shared";
 import React, { useState } from "react";
 import { ImagePlus } from "lucide-react";
 import { ClipartPickerModal } from "../components/ClipartPickerModal";
@@ -186,6 +186,7 @@ function CountItemsEditor({ config, onChange, instructionText, onInstructionChan
               )}
             />
             <p className="text-[11px] text-slate-500">The first group is the main picture above. Each group gets its own answer box.</p>
+            <RowNumbersToggle config={config} onChange={onChange} />
           </>
         }
         advanced={
@@ -276,6 +277,7 @@ function GroupRows({ config, showKey }: { config: CountItemsConfig; showKey?: bo
         return (
           <RemovableItem key={itemKey(i, g)} onRemove={i > 0 ? () => edit?.update(removeCountGroup(config, i - 1)) : undefined}>
           <div className="flex items-center justify-between gap-4 rounded-xl border border-slate-200 bg-slate-50/40 px-3 py-1.5">
+            {showRowNumbers(config) && <RowNumber n={i + 1} />}
             {/* rows always wrap: a long row must never cut pictures off, the child has to count them all */}
             <div className="flex flex-1 flex-wrap items-center gap-1.5">
               {Array.from({ length: Math.min(20, Math.max(1, g.count)) }, (_, k) => (
@@ -360,6 +362,7 @@ function CountItemsPanel({ config, onChange }: KindergartenEditorProps<CountItem
           />
         </MoreChoices>
       )}
+      <RowNumbersToggle config={config} onChange={onChange} />
     </div>
   );
 }

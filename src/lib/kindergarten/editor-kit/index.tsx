@@ -434,3 +434,19 @@ export function RowList<T>({
     </div>
   );
 }
+
+/** The "Number the rows" switch for activities with several rows; on unless set to false. */
+export function RowNumbersToggle<T extends { rowNumbers?: boolean }>({ config, onChange }: { config: T; onChange: (c: T) => void }) {
+  return (
+    <ToggleRow
+      label="Number the rows"
+      hint="(1) (2) (3) before each row"
+      checked={config.rowNumbers !== false}
+      onChange={(on) => {
+        const { rowNumbers: _old, ...rest } = config;
+        void _old;
+        onChange((on ? rest : { ...rest, rowNumbers: false }) as T);
+      }}
+    />
+  );
+}

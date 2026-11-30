@@ -1,16 +1,18 @@
 "use client";
 
 /** Sums written one below the other (add, subtract, multiply), with an empty answer box under each. */
-import { ChoiceChips, EditorShell, InstructionField, RowList, ToggleRow } from "../editor-kit";
+import { ChoiceChips, EditorShell, InstructionField, RowList, ToggleRow, RowNumbersToggle } from "../editor-kit";
 import { followMode } from "../autoInstruction";
 import type { KindergartenActivityPlugin, KindergartenEditorProps, KindergartenPrintProps } from "../types";
-import { ActivityFrame, PreviewBox, withinDigits } from "./_shared";
+import { ActivityFrame, PreviewBox, withinDigits, RowNumber, showRowNumbers } from "./_shared";
 
 export type VerticalSumOp = "ADD" | "SUBTRACT" | "MULTIPLY";
 
 export type CarryBoxes = "AUTO" | "ALL" | "OFF";
 
 export interface VerticalSumConfig {
+  /** Print (1), (2)… before each row. Missing means on (saved worksheets get numbers too). */
+  rowNumbers?: boolean;
   op: VerticalSumOp;
   rows: { a: number; b: number }[];
   /** Show T / O (tens / ones) column headers and keep every digit in its own column. */
@@ -136,7 +138,11 @@ export function VerticalSumBody({ config, showKey }: { config: VerticalSumConfig
   return (
     <div className="flex flex-wrap gap-x-6 gap-y-4">
       {config.rows.map((r, i) => (
-        <SumBlock key={i} op={config.op} a={r.a} b={r.b} cols={cols} showKey={showKey} placeValue={config.placeValue} carryBoxes={config.carryBoxes ?? "OFF"} />
+        // the number sits above its sum, so sums side by side still read as separate questions
+        <div key={i} className="flex flex-col items-start gap-0.5">
+          {showRowNumbers(config) && <RowNumber n={i + 1} />}
+          <SumBlock op={config.op} a={r.a} b={r.b} cols={cols} showKey={showKey} placeValue={config.placeValue} carryBoxes={config.carryBoxes ?? "OFF"} />
+        </div>
       ))}
     </div>
   );
@@ -195,6 +201,7 @@ function VerticalSumEditor({ config, onChange, instructionText, onInstructionCha
               )}
             />
             {negatives && <p className="text-xs font-semibold text-amber-700">Some sums take away a bigger number, so the answer is below zero.</p>}
+            <RowNumbersToggle config={config} onChange={onChange} />
           </>
         }
         advanced={

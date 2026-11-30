@@ -123,3 +123,15 @@ export function AnswerBox({ size = 40, round = false }: { size?: number; round?:
     />
   );
 }
+
+/** "(1)", "(2)"… before each row, so a child reads rows as separate questions rather than one big grid. */
+export function RowNumber({ n }: { n: number }) {
+  return (
+    <span data-row-number className="w-6 shrink-0 text-sm font-bold text-slate-500">
+      ({n})
+    </span>
+  );
+}
+
+/** Rows are numbered unless the teacher turned it off; saved worksheets without the setting get numbers. */
+export const showRowNumbers = (c: { rowNumbers?: boolean }) => c.rowNumbers !== false;

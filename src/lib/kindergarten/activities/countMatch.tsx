@@ -6,7 +6,7 @@ import { AddItemTile, EditablePicture, EditableText, itemKey, RemovableItem, use
 import { rightColumnOrder } from "../components/MatchingCanvas";
 import { numberWord } from "../numberWords";
 import type { KindergartenActivityPlugin, KindergartenEditorProps, KindergartenPrintProps, PictureMatchPair } from "../types";
-import { ActivityFrame, Art, PreviewBox } from "./_shared";
+import { ActivityFrame, Art, PreviewBox, RowNumber } from "./_shared";
 
 export interface CountMatchRow {
   /** Clipart id or an uploaded picture's URL. */
@@ -88,7 +88,7 @@ export function CountMatchBody({ config: given, showKey }: { config: CountMatchC
             >
               <div className="flex items-center justify-between gap-3">
                 <div className="flex min-w-0 flex-1 items-center gap-2">
-                  <span className="w-5 shrink-0 text-sm font-bold text-slate-500">({i + 1})</span>
+                  <RowNumber n={i + 1} />
                   <EditablePicture onPick={(p) => setRow(i, { ...r, clipartId: p.clipartId ?? p.customUrl ?? r.clipartId })}>
                     <div
                       className="grid min-w-0 gap-1 rounded-lg border border-slate-200 bg-slate-50 p-1.5"

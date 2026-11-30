@@ -1,14 +1,16 @@
 "use client";
 
 /** What comes after / before / between: a number with an empty box beside it for the missing neighbour. */
-import { ChoiceChips, EditorShell, InstructionField, NumberStepper, RowList } from "../editor-kit";
+import { ChoiceChips, EditorShell, InstructionField, NumberStepper, RowList, RowNumbersToggle } from "../editor-kit";
 import { followMode } from "../autoInstruction";
 import type { KindergartenActivityPlugin, KindergartenEditorProps, KindergartenPrintProps } from "../types";
-import { ActivityFrame, PreviewBox } from "./_shared";
+import { ActivityFrame, PreviewBox, RowNumber, showRowNumbers } from "./_shared";
 
 export type NeighbourMode = "AFTER" | "BEFORE" | "BETWEEN" | "AROUND";
 
 export interface NumberNeighboursConfig {
+  /** Print (1), (2)… before each row. Missing means on (saved worksheets get numbers too). */
+  rowNumbers?: boolean;
   mode: NeighbourMode;
   /** For BETWEEN only `a` is stored; the right-hand number is always a + 2. */
   rows: { a: number; b?: number }[];
@@ -51,6 +53,7 @@ export function NumberNeighboursBody({ config, showKey }: { config: NumberNeighb
         const ans = showKey ? answerOf(config.mode, r.a) : undefined;
         return (
           <div key={i} className="flex items-center gap-3">
+            {showRowNumbers(config) && <RowNumber n={i + 1} />}
             {(config.mode === "BEFORE" || config.mode === "AROUND") && <Box answer={config.mode === "AROUND" ? (showKey ? r.a - 1 : undefined) : ans} />}
             <span className={num}>{r.a}</span>
             {config.mode === "AFTER" && <Box answer={ans} />}
@@ -104,6 +107,7 @@ function NumberNeighboursEditor({ config, onChange, instructionText, onInstructi
                 <NumberStepper label="Number" value={row.a} {...neighbourRange(config.mode)} onChange={(a) => update({ ...row, a })} />
               )}
             />
+            <RowNumbersToggle config={config} onChange={onChange} />
           </>
         }
       />
