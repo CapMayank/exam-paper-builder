@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+// the app reaches the custom activity through the registry; load it first, as the app does
+import "../registry";
 import { BLOCK_KINDS, BLOCK_LABEL, newBlock, type CustomActivityConfig } from "../customActivity";
 import { CustomActivityEditor } from "./customEditor";
 

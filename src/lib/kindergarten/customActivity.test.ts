@@ -3,15 +3,13 @@ import {
   copyCell,
   BLOCK_LABEL,
   customDefaultConfig,
-  customSummary,
-  isCustomHalfWidth,
-  newActivityBlock,
   newBlock,
   normalizeCustomConfig,
   validateCustomConfig,
   type CustomActivityConfig,
   type CustomBlock,
 } from "./customActivity";
+import { customSummary, embeddedConfig, isCustomHalfWidth, newActivityBlock } from "./customEmbed";
 
 const cfg = (blocks: CustomBlock[][], perRow = 3): CustomActivityConfig => ({
   instruction: "Do it.",
@@ -91,12 +89,26 @@ describe("custom activity config", () => {
   describe("ACTIVITY block", () => {
     const act = (type: string, config: unknown = {}): CustomBlock => ({ kind: "ACTIVITY", type, config });
 
-    it("an ACTIVITY block of a registered type survives normalizing, with defaults filled", () => {
+    it("an ACTIVITY block of a known type survives normalizing as saved; its defaults fill in where it prints", () => {
       const c = normalizeCustomConfig({ cells: [{ blocks: [act("KDG_NUMBER_NEIGHBOURS", { mode: "BEFORE" })] }] });
-      const b = c.cells[0].blocks[0];
-      expect(b).toMatchObject({ kind: "ACTIVITY", type: "KDG_NUMBER_NEIGHBOURS", config: { mode: "BEFORE" } });
-      // filled from the plugin's defaults
-      expect((b as { config: { rows: unknown[] } }).config.rows.length).toBeGreaterThan(0);
+      const b = c.cells[0].blocks[0] as Extract<CustomBlock, { kind: "ACTIVITY" }>;
+      expect(b).toEqual({ kind: "ACTIVITY", type: "KDG_NUMBER_NEIGHBOURS", config: { mode: "BEFORE" } });
+      const printed = embeddedConfig(b) as { mode: string; rows: unknown[] };
+      expect(printed.mode).toBe("BEFORE");
+      expect(printed.rows.length).toBeGreaterThan(0);
+    });
+
+    it("a missing or broken embedded config prints the activity's defaults", () => {
+      const c = normalizeCustomConfig({ cells: [{ blocks: [act("KDG_NUMBER_NEIGHBOURS", [1, 2]), { kind: "ACTIVITY", type: "KDG_NUMBER_NEIGHBOURS" }] }] });
+      for (const b of c.cells[0].blocks as Extract<CustomBlock, { kind: "ACTIVITY" }>[]) {
+        expect(b.config).toEqual({});
+        expect(embeddedConfig(b)).toMatchObject({ mode: "AFTER" });
+      }
+    });
+
+    it("an embedded saved vertical sum gets the same legacy merge as a saved one (no carry boxes)", () => {
+      const b = act("KDG_VERTICAL_SUM", { op: "ADD", rows: [{ a: 47, b: 38 }], placeValue: false, instruction: "Add:" }) as Extract<CustomBlock, { kind: "ACTIVITY" }>;
+      expect(embeddedConfig(b)).toMatchObject({ carryBoxes: "OFF" });
     });
 
     it("drops an embedded custom activity and an unknown type", () => {
@@ -106,7 +118,9 @@ describe("custom activity config", () => {
 
     it("newBlock / newActivityBlock / label", () => {
       expect(BLOCK_LABEL.ACTIVITY).toBe("Activity");
-      expect(newBlock("ACTIVITY")).toMatchObject({ kind: "ACTIVITY", type: "KDG_SEQUENCE_CHAIN", config: { theme: "CATERPILLAR" } });
+      const fresh = newBlock("ACTIVITY") as Extract<CustomBlock, { kind: "ACTIVITY" }>;
+      expect(fresh).toMatchObject({ kind: "ACTIVITY", type: "KDG_SEQUENCE_CHAIN" });
+      expect(embeddedConfig(fresh)).toMatchObject({ theme: "CATERPILLAR" });
       expect(newActivityBlock("KDG_NUMBER_NEIGHBOURS")).toMatchObject({ kind: "ACTIVITY", type: "KDG_NUMBER_NEIGHBOURS", config: { mode: "AFTER" } });
       expect(newActivityBlock("KDG_CUSTOM")).toBeNull();
       expect(newActivityBlock("KDG_NOPE")).toBeNull();

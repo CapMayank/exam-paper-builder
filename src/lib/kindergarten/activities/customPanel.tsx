@@ -7,6 +7,7 @@ import { normalizeCustomConfig, type BlockSize, type CustomActivityConfig, type 
 import { applyShape, SHAPE_GROUPS, SHAPES, setBlockSize, shapeOf, type ShapeId } from "../customShapes";
 import { HideInstructionContext, PictureChoice, ToggleRow } from "../editor-kit";
 import { getKindergartenActivity } from "../registry";
+import { embeddedConfig } from "../customEmbed";
 import type { KindergartenEditorProps } from "../types";
 import { Art } from "./_shared";
 
@@ -62,7 +63,7 @@ export function EmbeddedBlockPanel({ config, at, onChange, onBack }: { config: C
       </button>
       <span className="block text-sm font-bold text-slate-800">{plugin.shortLabel}</span>
       <HideInstructionContext.Provider value={true}>
-        <Editor config={block.config} onChange={setConfig} instructionText="" onInstructionChange={() => {}} />
+        <Editor config={embeddedConfig(block)} onChange={setConfig} instructionText="" onInstructionChange={() => {}} />
       </HideInstructionContext.Provider>
     </div>
   );

@@ -2,10 +2,11 @@
  * The custom activity a teacher builds from blocks: a list of cells, each a short line-up of blocks
  * (picture, text, answer box, writing lines…), printed `perRow` side by side. Pure helpers only, so the
  * editor, the print and the library API can share them.
+ *
+ * No registry here: the library API runs this on the server, where the activity plugins (client modules) are not
+ * available. Helpers that need a plugin (defaults, half width, labels) live in customEmbed.ts.
  */
-// Only called inside functions: registry → custom.tsx → this file is a cycle, harmless while nothing here
-// touches the registry while the modules are still loading.
-import { getKindergartenActivity, parseKindergartenConfig } from "./registry";
+import { KINDERGARTEN_QUESTION_TYPES } from "../constants";
 import type { RulingType } from "./types";
 
 export type ItemLabels = "NONE" | "LETTERS" | "NUMBERS";
@@ -75,17 +76,12 @@ const clamp = (n: unknown, min: number, max: number, fallback: number) => {
 const str = (v: unknown, fallback = "") => (typeof v === "string" ? v : fallback);
 const oneOf = <T extends string>(v: unknown, list: readonly T[], fallback: T): T => (list.includes(v as T) ? (v as T) : fallback);
 
-/** The registered activity that may sit in a custom one as a block; none for the custom activity itself. */
-function embeddable(type: unknown) {
-  if (typeof type !== "string" || type === "KDG_CUSTOM") return undefined;
-  return getKindergartenActivity(type);
+/** A built-in activity type that may sit in a custom one as a block; never the custom activity itself. */
+export function isEmbeddableType(type: unknown): type is string {
+  return typeof type === "string" && type !== "KDG_CUSTOM" && (KINDERGARTEN_QUESTION_TYPES as readonly string[]).includes(type);
 }
 
-/** An ACTIVITY block of this type with its default config; null for KDG_CUSTOM or an unknown type. */
-export function newActivityBlock(type: string, subject?: string): CustomBlock | null {
-  const plugin = embeddable(type);
-  return plugin ? { kind: "ACTIVITY", type, config: plugin.defaultConfig(subject) } : null;
-}
+const isPlainObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
 
 /** A heading: a TEXT block that prints bold, large and on its own full-width line. */
 export function newHeadingBlock(): CustomBlock {
@@ -111,7 +107,8 @@ export function newBlock(kind: CustomBlockKind): CustomBlock {
     case "IMAGE_ANSWER":
       return { kind, imageUrl: "", answerSpace: "LINES", heightMm: 50 };
     case "ACTIVITY":
-      return newActivityBlock("KDG_SEQUENCE_CHAIN")!;
+      // an empty config prints the activity's defaults (see embeddedConfig in customEmbed.ts)
+      return { kind, type: "KDG_SEQUENCE_CHAIN", config: {} };
   }
 }
 
@@ -162,11 +159,9 @@ function normalizeBlock(raw: unknown): CustomBlock | null {
         heightMm: clamp(b.heightMm, 20, 150, 50),
       };
     case "ACTIVITY": {
-      if (!embeddable(b.type)) return null;
-      const type = b.type as string;
-      // the same merge a saved activity gets: defaults, then legacy defaults, then what was saved
-      const config = b.config && typeof b.config === "object" ? parseKindergartenConfig(type, JSON.stringify(b.config)) : parseKindergartenConfig(type);
-      return { kind: "ACTIVITY", type, config };
+      if (!isEmbeddableType(b.type)) return null;
+      // kept as saved (its size counts toward CUSTOM_CONFIG_MAX_CHARS); the plugin's defaults are merged where it prints
+      return { kind: "ACTIVITY", type: b.type, config: isPlainObject(b.config) ? b.config : {} };
     }
     default:
       return null;
@@ -217,22 +212,4 @@ export function moveItem<T>(list: T[], from: number, to: number): T[] {
   const [item] = next.splice(from, 1);
   next.splice(to, 0, item);
   return next;
-}
-
-/** Short enough to share a row with another half-width activity: one per row, few cells, small blocks. */
-export function isCustomHalfWidth(c: CustomActivityConfig): boolean {
-  if (c.cells.some((cell) => cell.blocks.some((b) => b.kind === "ACTIVITY"))) {
-    // an embedded activity: only when it is all there is, and it fits half the page itself
-    const only = c.cells.length === 1 && c.cells[0].blocks.length === 1 ? c.cells[0].blocks[0] : undefined;
-    if (only?.kind !== "ACTIVITY") return false;
-    return embeddable(only.type)?.halfWidth?.(only.config) === true;
-  }
-  if (c.perRow !== 1 || c.cells.length > 4) return false;
-  return c.cells.every((cell) => cell.blocks.length <= 3 && cell.blocks.every((b) => b.kind !== "LINES" && b.kind !== "IMAGE_ANSWER" && b.kind !== "TRACE"));
-}
-
-export function customSummary(c: CustomActivityConfig): string {
-  const name = (b: CustomBlock) => (b.kind === "ACTIVITY" ? (getKindergartenActivity(b.type)?.shortLabel ?? b.type) : b.kind.toLowerCase().replace("_", " "));
-  const kinds = [...new Set(c.cells.flatMap((cell) => cell.blocks.map(name)))];
-  return `${c.cells.length} ${c.cells.length === 1 ? "cell" : "cells"} · ${kinds.join(", ")}`;
 }

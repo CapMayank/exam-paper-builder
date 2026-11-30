@@ -9,10 +9,7 @@ import { Check, X } from "lucide-react";
 import { FourLineGuide } from "../components/FourLineGuide";
 import {
   MAX_PICTURE_COPIES,
-  customSummary,
-  newActivityBlock,
   newHeadingBlock,
-  isCustomHalfWidth,
   normalizeCustomConfig,
   validateCustomConfig,
   type BlockSize,
@@ -22,6 +19,7 @@ import {
 import type { KindergartenActivityPlugin, KindergartenPrintProps } from "../types";
 import { BLOCK_KINDS, BLOCK_LABEL, type CustomBlockKind } from "../customActivity";
 import { getKindergartenActivity } from "../registry";
+import { customSummary, embeddedConfig, isCustomHalfWidth, newActivityBlock } from "../customEmbed";
 import { ActivityPickerModal } from "../components/ActivityPickerModal";
 import { addItem, addPiece, MAX_ITEMS, removeItem, removePiece, startWithShape } from "../customShapes";
 import { AddItemTile, canRemove, EditablePicture, EditableText, EditOnPageContext, itemKey, RemovableItem, useEditOnPage, type EditOnPage } from "../edit-on-page";
@@ -45,14 +43,15 @@ function EmbeddedActivity({ block, onChange }: { block: Extract<CustomBlock, { k
   const plugin = getKindergartenActivity(block.type);
   if (!plugin) return null;
   const Print = plugin.renderPrint;
+  const config = embeddedConfig(block);
   const body = (
     <BareFrameContext.Provider value={true}>
-      <Print config={block.config} instructionText="" />
+      <Print config={config} instructionText="" />
     </BareFrameContext.Provider>
   );
   const inner: EditOnPage | null = edit && {
-    config: block.config,
-    update: (config) => onChange({ ...block, config }),
+    config,
+    update: (next) => onChange({ ...block, config: next }),
     // its instruction isn't printed, so there is none to change
     instruction: "",
     setInstruction: () => {},

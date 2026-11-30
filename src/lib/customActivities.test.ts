@@ -1,6 +1,15 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { canManage, cleanEntry } from "./customActivities";
-import { customDefaultConfig } from "./kindergarten/customActivity";
+import { customDefaultConfig, normalizeCustomConfig, validateCustomConfig } from "./kindergarten/customActivity";
+
+// As in a Next route handler: the activity plugins are client modules, so the registry knows none of them.
+vi.mock("./kindergarten/registry", () => ({
+  getKindergartenActivity: () => undefined,
+  getAllKindergartenActivities: () => [],
+  parseKindergartenConfig: () => {
+    throw new Error("no plugins on the server");
+  },
+}));
 
 const base = { name: "First letters", subject: "English", text: "Write the first letter.", config: customDefaultConfig(), marks: 2 };
 
@@ -32,5 +41,22 @@ describe("custom activity library entries", () => {
     expect(canManage({ createdById: "u1" }, { id: "u2", role: "TEACHER" })).toBe(false);
     expect(canManage({ createdById: "u1" }, { id: "u2", role: "ADMIN" })).toBe(true);
     expect(canManage({ createdById: "u1" }, { id: "u2", role: "SUPER_ADMIN" })).toBe(true);
+  });
+});
+
+describe("embedded activities saved through the library API (no plugins on the server)", () => {
+  const sum = { op: "ADD", rows: [{ a: 47, b: 38 }], placeValue: false, instruction: "Add:" };
+  const withActivity = { instruction: "Add.", perRow: 1, cells: [{ blocks: [{ kind: "ACTIVITY", type: "KDG_VERTICAL_SUM", config: sum }] }] };
+
+  it("normalizing keeps a known ACTIVITY block and its config as saved", () => {
+    expect(normalizeCustomConfig(withActivity).cells[0].blocks).toEqual([{ kind: "ACTIVITY", type: "KDG_VERTICAL_SUM", config: sum }]);
+    expect(validateCustomConfig(withActivity)).toEqual({ valid: true });
+    const junk = normalizeCustomConfig({ cells: [{ blocks: [{ kind: "ACTIVITY", type: "KDG_CUSTOM", config: {} }, { kind: "ACTIVITY", type: "KDG_NOPE", config: {} }] }] });
+    expect(junk.cells[0].blocks).toEqual([]);
+  });
+
+  it("cleanEntry saves an activity made only of an embedded block", () => {
+    const e = cleanEntry({ ...base, config: withActivity });
+    expect(e.config.cells[0].blocks).toEqual([{ kind: "ACTIVITY", type: "KDG_VERTICAL_SUM", config: sum }]);
   });
 });
