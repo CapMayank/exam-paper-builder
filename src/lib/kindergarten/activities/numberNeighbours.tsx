@@ -6,7 +6,7 @@ import { followMode } from "../autoInstruction";
 import type { KindergartenActivityPlugin, KindergartenEditorProps, KindergartenPrintProps } from "../types";
 import { ActivityFrame, PreviewBox } from "./_shared";
 
-export type NeighbourMode = "AFTER" | "BEFORE" | "BETWEEN";
+export type NeighbourMode = "AFTER" | "BEFORE" | "BETWEEN" | "AROUND";
 
 export interface NumberNeighboursConfig {
   mode: NeighbourMode;
@@ -15,10 +15,11 @@ export interface NumberNeighboursConfig {
   instruction: string;
 }
 
-const INSTRUCTIONS: Record<NeighbourMode, string> = {
+export const INSTRUCTIONS: Record<NeighbourMode, string> = {
   AFTER: "Write the number that comes after:",
   BEFORE: "Write the number that comes before:",
   BETWEEN: "Write the number that comes between:",
+  AROUND: "Write the numbers that come just before and just after:",
 };
 
 export const numberNeighboursDefaultConfig = (): NumberNeighboursConfig => ({
@@ -28,7 +29,7 @@ export const numberNeighboursDefaultConfig = (): NumberNeighboursConfig => ({
 });
 
 /** The numbers a row may start from so the answer stays within 0–100 (no "before 0"). */
-export const neighbourRange = (mode: NeighbourMode) => ({ min: mode === "BEFORE" ? 1 : 0, max: mode === "AFTER" ? 99 : mode === "BETWEEN" ? 98 : 100 });
+export const neighbourRange = (mode: NeighbourMode) => ({ min: mode === "BEFORE" || mode === "AROUND" ? 1 : 0, max: mode === "AFTER" || mode === "AROUND" ? 99 : mode === "BETWEEN" ? 98 : 100 });
 
 const answerOf = (mode: NeighbourMode, a: number) => (mode === "BEFORE" ? a - 1 : a + 1);
 
@@ -50,9 +51,10 @@ export function NumberNeighboursBody({ config, showKey }: { config: NumberNeighb
         const ans = showKey ? answerOf(config.mode, r.a) : undefined;
         return (
           <div key={i} className="flex items-center gap-3">
-            {config.mode === "BEFORE" && <Box answer={ans} />}
+            {(config.mode === "BEFORE" || config.mode === "AROUND") && <Box answer={config.mode === "AROUND" ? (showKey ? r.a - 1 : undefined) : ans} />}
             <span className={num}>{r.a}</span>
             {config.mode === "AFTER" && <Box answer={ans} />}
+            {config.mode === "AROUND" && <Box answer={showKey ? r.a + 1 : undefined} />}
             {config.mode === "BETWEEN" && (
               <>
                 <Box answer={ans} />
@@ -86,6 +88,7 @@ function NumberNeighboursEditor({ config, onChange, instructionText, onInstructi
                 { value: "AFTER", label: "After" },
                 { value: "BEFORE", label: "Before" },
                 { value: "BETWEEN", label: "Between" },
+                { value: "AROUND", label: "Before & after" },
               ]}
               onChange={setMode}
             />
