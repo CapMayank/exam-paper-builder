@@ -9,8 +9,25 @@ interface WorkbookHeaderProps {
   sessionText?: string;
   examHeading?: string;
   examDate?: string;
+  /** The worksheet's total marks, printed as "Marks: ____ / total"; left out when 0 or missing. */
+  totalMarks?: number;
 }
 
+/** A labelled blank for the child or teacher to fill in. */
+function Blank({ label, className = "", children }: { label: string; className?: string; children?: React.ReactNode }) {
+  return (
+    <div className={`flex items-end gap-1 ${className}`}>
+      <span className="whitespace-nowrap font-bold">{label}</span>
+      <span className="min-w-6 flex-1 border-b-2 border-dotted border-slate-800">&nbsp;</span>
+      {children}
+    </div>
+  );
+}
+
+/**
+ * The top of a Nursery–KG worksheet: school, exam and class on two short lines, then one line for the
+ * child's details, the marks and the teacher's signature. Kept compact so activities get the page.
+ */
 export function WorkbookHeader({
   schoolName = DEFAULT_SCHOOL_NAME,
   logoSrc = DEFAULT_SCHOOL_LOGO,
@@ -19,23 +36,24 @@ export function WorkbookHeader({
   sessionText = "2025–26",
   examHeading = "Evaluation Examination",
   examDate = "",
+  totalMarks,
 }: WorkbookHeaderProps) {
   return (
-    <div className="w-full pb-3 border-b-2 border-slate-900 select-none">
-      {/* Top Banner: School Logo & Title */}
-      <div className="flex items-center justify-between gap-3 mb-2">
+    <div className="w-full select-none border-b-2 border-slate-900 pb-2">
+      <div className="flex items-center justify-between gap-3">
         {logoSrc && (
-          <div className="w-14 h-14 shrink-0 flex items-center justify-center p-1 border-2 border-slate-900 rounded-xl bg-white">
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border-2 border-slate-900 bg-white p-0.5">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={logoSrc} alt="School Logo" className="max-w-full max-h-full object-contain" />
+            <img src={logoSrc} alt="School Logo" className="max-h-full max-w-full object-contain" />
           </div>
         )}
 
-        <div className="flex-1 text-center min-w-0">
-          <h1 className="text-xl font-black uppercase tracking-wide text-slate-950 font-sans">
-            {schoolName}
-          </h1>
-          <div className="flex items-center justify-center gap-2 mt-0.5 text-xs sm:text-sm font-bold text-slate-800">
+        <div className="min-w-0 flex-1 text-center">
+          <h1 className="font-sans text-lg font-black uppercase leading-tight tracking-wide text-slate-950">{schoolName}</h1>
+          <div className="mt-0.5 flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5 text-xs font-bold text-slate-800">
+            <span className="rounded-full border border-slate-900 bg-slate-100 px-2.5 py-px text-xs font-black uppercase tracking-wider text-slate-950">
+              {classNameTitle} — {subjectTitle}
+            </span>
             <span>{examHeading}</span>
             <span>•</span>
             <span>Session {sessionText}</span>
@@ -46,61 +64,19 @@ export function WorkbookHeader({
               </>
             )}
           </div>
-          <div className="mt-1 inline-block px-3 py-0.5 bg-slate-100 border border-slate-900 rounded-full font-black text-sm uppercase tracking-wider text-slate-950">
-            {classNameTitle} — {subjectTitle}
-          </div>
         </div>
 
-        {logoSrc && <div className="w-14 shrink-0" aria-hidden />}
+        {logoSrc && <div className="w-11 shrink-0" aria-hidden />}
       </div>
 
-      {/* Student Details Card */}
-      <div className="mt-2.5 p-2.5 border-2 border-slate-900 rounded-xl bg-white text-xs sm:text-sm font-semibold text-slate-900 grid grid-cols-12 gap-2">
-        <div className="col-span-6 sm:col-span-5 flex items-center gap-1">
-          <span className="font-bold">Student Name:</span>
-          <span className="flex-1 border-b-2 border-dotted border-slate-800 inline-block min-w-16">
-            &nbsp;
-          </span>
-        </div>
-
-        <div className="col-span-3 sm:col-span-2 flex items-center gap-1">
-          <span className="font-bold">Sec:</span>
-          <span className="flex-1 border-b-2 border-dotted border-slate-800 inline-block min-w-6">
-            &nbsp;
-          </span>
-        </div>
-
-        <div className="col-span-3 sm:col-span-2 flex items-center gap-1">
-          <span className="font-bold">Roll No:</span>
-          <span className="flex-1 border-b-2 border-dotted border-slate-800 inline-block min-w-8">
-            &nbsp;
-          </span>
-        </div>
-
-        <div className="col-span-12 sm:col-span-3 flex items-center justify-end gap-1 font-bold text-amber-500">
-          <span className="text-xs text-slate-700 mr-1">Rating:</span>
-          <span>★ ★ ★ ★ ★</span>
-        </div>
-      </div>
-
-      {/* Teacher Remarks & Smiley Row */}
-      <div className="mt-1.5 flex items-center justify-between text-xs font-medium text-slate-700 px-2 py-1 bg-slate-50 rounded-lg border border-slate-200">
-        <div className="flex items-center gap-3">
-          <span className="font-bold text-slate-900">Teacher&apos;s Remarks:</span>
-          <label className="flex items-center gap-1 cursor-pointer">
-            <span className="w-3.5 h-3.5 border border-slate-400 rounded-xs inline-block" /> Excellent (😊)
-          </label>
-          <label className="flex items-center gap-1 cursor-pointer">
-            <span className="w-3.5 h-3.5 border border-slate-400 rounded-xs inline-block" /> Very Good (⭐)
-          </label>
-          <label className="flex items-center gap-1 cursor-pointer">
-            <span className="w-3.5 h-3.5 border border-slate-400 rounded-xs inline-block" /> Good (👍)
-          </label>
-        </div>
-        <div className="flex items-center gap-1">
-          <span className="font-bold text-slate-900">Signature:</span>
-          <span className="w-16 border-b border-slate-400 inline-block">&nbsp;</span>
-        </div>
+      <div className="mt-2 flex items-end gap-3 rounded-lg border-2 border-slate-900 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-900">
+        <Blank label="Student Name:" className="flex-[3]" />
+        <Blank label="Sec:" className="flex-[0.7]" />
+        <Blank label="Roll No:" className="flex-1" />
+        <Blank label="Marks:" className="flex-[1.2]">
+          {!!totalMarks && <span className="whitespace-nowrap font-bold">/ {totalMarks}</span>}
+        </Blank>
+        <Blank label="Signature:" className="flex-[1.4]" />
       </div>
     </div>
   );

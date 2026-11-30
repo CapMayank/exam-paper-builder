@@ -299,7 +299,7 @@ export function buildBlocks(
       key: "kdg-header",
       keepWithNext: false,
       node: (
-        <div style={{ paddingBottom: "3mm" }}>
+        <div style={{ paddingBottom: "2mm" }}>
           <WorkbookHeader
             schoolName={paper.schoolName || DEFAULT_SCHOOL_NAME}
             logoSrc={resolvedLogoSrc}
@@ -308,6 +308,7 @@ export function buildBlocks(
             sessionText={sessionText}
             examHeading={examHeading}
             examDate={paper.examDate}
+            totalMarks={total}
           />
         </div>
       ),
