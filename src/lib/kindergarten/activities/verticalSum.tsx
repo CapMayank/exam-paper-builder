@@ -8,11 +8,15 @@ import { ActivityFrame, PreviewBox } from "./_shared";
 
 export type VerticalSumOp = "ADD" | "SUBTRACT" | "MULTIPLY";
 
+export type CarryBoxes = "AUTO" | "ALL" | "OFF";
+
 export interface VerticalSumConfig {
   op: VerticalSumOp;
   rows: { a: number; b: number }[];
   /** Show T / O (tens / ones) column headers and keep every digit in its own column. */
   placeValue: boolean;
+  /** Dashed boxes above the top number for carries / borrows. Missing means "OFF" (saved worksheets). */
+  carryBoxes?: CarryBoxes;
   instruction: string;
 }
 
@@ -33,13 +37,36 @@ export const verticalSumDefaultConfig = (): VerticalSumConfig => ({
     { a: 6, b: 3 },
     { a: 5, b: 5 },
   ],
-  placeValue: false,
+  placeValue: true,
+  carryBoxes: "AUTO",
   instruction: INSTRUCTIONS.ADD,
 });
 
 export const sumResult = (op: VerticalSumOp, a: number, b: number) => (op === "ADD" ? a + b : op === "SUBTRACT" ? a - b : a * b);
 
-function SumBlock({ op, a, b, cols, showKey, placeValue }: { op: VerticalSumOp; a: number; b: number; cols: number; showKey?: boolean; placeValue: boolean }) {
+/** Place indices (0 = ones) that receive a carry (ADD) or have to borrow (SUBTRACT); none for MULTIPLY. */
+export function carryColumns(op: VerticalSumOp, a: number, b: number): number[] {
+  if (op === "MULTIPLY") return [];
+  const da = String(a).split("").reverse().map(Number);
+  const db = String(b).split("").reverse().map(Number);
+  const out: number[] = [];
+  let carry = 0;
+  for (let i = 0; i < Math.max(da.length, db.length) + (op === "ADD" ? 1 : 0); i++) {
+    const x = da[i] ?? 0;
+    const y = db[i] ?? 0;
+    if (op === "ADD") {
+      if (carry) out.push(i);
+      carry = x + y + carry >= 10 ? 1 : 0;
+    } else {
+      const borrow = x - carry < y;
+      if (borrow) out.push(i);
+      carry = borrow ? 1 : 0;
+    }
+  }
+  return out;
+}
+
+function SumBlock({ op, a, b, cols, showKey, placeValue, carryBoxes }: { op: VerticalSumOp; a: number; b: number; cols: number; showKey?: boolean; placeValue: boolean; carryBoxes: CarryBoxes }) {
   const result = sumResult(op, a, b);
   const resultText = String(result);
   const pad = (n: number) => String(n).padStart(cols, " ").split("");
@@ -54,6 +81,24 @@ function SumBlock({ op, a, b, cols, showKey, placeValue }: { op: VerticalSumOp; 
               {HEADERS[cols - 1 - i] ?? ""}
             </span>
           ))]}
+        {carryBoxes !== "OFF" && op !== "MULTIPLY" && (
+          <>
+            <span />
+            {Array.from({ length: cols }, (_, i) => {
+              const place = cols - 1 - i;
+              const on = carryBoxes === "ALL" ? (op === "ADD" ? place >= 1 : place <= cols - 2) : carryColumns(op, a, b).includes(place);
+              return (
+                <span key={`c${i}`} className="flex h-6 items-center justify-center">
+                  {on && (
+                    <span className="flex h-[18px] w-[18px] items-center justify-center rounded-sm border border-dashed border-slate-500 text-xs font-bold text-emerald-700">
+                      {showKey && carryColumns(op, a, b).includes(place) ? "1" : ""}
+                    </span>
+                  )}
+                </span>
+              );
+            })}
+          </>
+        )}
         <span />
         {pad(a).map((d, i) => (
           <span key={`a${i}`} className={cell}>
@@ -91,7 +136,7 @@ export function VerticalSumBody({ config, showKey }: { config: VerticalSumConfig
   return (
     <div className="flex flex-wrap gap-x-6 gap-y-4">
       {config.rows.map((r, i) => (
-        <SumBlock key={i} op={config.op} a={r.a} b={r.b} cols={cols} showKey={showKey} placeValue={config.placeValue} />
+        <SumBlock key={i} op={config.op} a={r.a} b={r.b} cols={cols} showKey={showKey} placeValue={config.placeValue} carryBoxes={config.carryBoxes ?? "OFF"} />
       ))}
     </div>
   );
@@ -122,6 +167,18 @@ function VerticalSumEditor({ config, onChange, instructionText, onInstructionCha
               onChange={setOp}
             />
             <InstructionField value={instructionText} onChange={onInstructionChange} defaultValue={config.instruction} />
+            {config.op !== "MULTIPLY" && (
+              <ChoiceChips
+                label="Carry boxes"
+                value={config.carryBoxes ?? "OFF"}
+                options={[
+                  { value: "AUTO", label: "Where needed" },
+                  { value: "ALL", label: "Every column" },
+                  { value: "OFF", label: "Off" },
+                ]}
+                onChange={(carryBoxes) => onChange({ ...config, carryBoxes })}
+              />
+            )}
             <RowList<{ a: number; b: number }>
               label="Sums"
               rows={config.rows}
