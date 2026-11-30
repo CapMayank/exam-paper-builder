@@ -59,13 +59,14 @@ export function PreviewBox({ children }: { children: React.ReactNode }) {
  * fixed size x size box, and a file that is missing leaves that box empty.
  */
 export function PictureArt({ id, size = 36 }: { id?: string; size?: number }) {
-  const [failed, setFailed] = React.useState(false);
+  // Remember which URL failed (not just "failed") so swapping to another picture tries it afresh.
+  const [failedId, setFailedId] = React.useState<string | undefined>();
   if (isUploadRef(id)) {
     return (
       <span className="inline-flex shrink-0 items-center justify-center" style={{ width: size, height: size }}>
-        {!failed && (
+        {failedId !== id && (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={id} alt="" className="max-h-full max-w-full object-contain" onError={() => setFailed(true)} />
+          <img src={id} alt="" className="max-h-full max-w-full object-contain" onError={() => setFailedId(id)} />
         )}
       </span>
     );

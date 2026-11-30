@@ -54,15 +54,19 @@ describe("Art with an upload", () => {
   it("marks the picture failed on error, then keeps the box but drops the image", () => {
     const setFailed = vi.fn();
     const useState = vi.spyOn(React, "useState");
-    useState.mockReturnValue([false, setFailed] as never);
+    useState.mockReturnValue([undefined, setFailed] as never);
     const box = PictureArt({ id: "/api/uploads/a.png", size: 40 }) as React.ReactElement<{ children: React.ReactElement<{ onError: () => void }> }>;
     box.props.children.props.onError();
-    expect(setFailed).toHaveBeenCalledWith(true);
+    expect(setFailed).toHaveBeenCalledWith("/api/uploads/a.png");
 
-    useState.mockReturnValue([true, setFailed] as never);
+    useState.mockReturnValue(["/api/uploads/a.png", setFailed] as never);
     const html = renderToStaticMarkup(PictureArt({ id: "/api/uploads/a.png", size: 40 }));
     expect(html).toContain("width:40px;height:40px");
     expect(html).not.toContain("<img");
     expect(html).not.toMatch(/error/i);
+
+    // Swapping to a different upload after the first one failed shows the new one.
+    const swapped = renderToStaticMarkup(PictureArt({ id: "/api/uploads/b.png", size: 40 }));
+    expect(swapped).toContain('src="/api/uploads/b.png"');
   });
 });
