@@ -133,3 +133,22 @@ describe("custom activity config", () => {
     });
   });
 });
+
+describe("item labels, item box and heading", () => {
+  it("keeps valid itemLabels / itemBox and drops junk", () => {
+    const ok = normalizeCustomConfig({ cells: [], itemLabels: "LETTERS", itemBox: true });
+    expect(ok.itemLabels).toBe("LETTERS");
+    expect(ok.itemBox).toBe(true);
+    const bad = normalizeCustomConfig({ cells: [], itemLabels: "ROMAN", itemBox: "yes" });
+    expect(bad).not.toHaveProperty("itemLabels");
+    expect(bad).not.toHaveProperty("itemBox");
+    expect(normalizeCustomConfig({ cells: [], itemLabels: "NONE" })).not.toHaveProperty("itemLabels");
+  });
+
+  it("keeps heading on a text block only when true", () => {
+    const c = normalizeCustomConfig({ cells: [{ blocks: [{ kind: "TEXT", text: "A", size: "M", heading: true }, { kind: "TEXT", text: "B", size: "M", heading: "x" }] }] });
+    expect(c.cells[0].blocks[0]).toMatchObject({ heading: true });
+    expect(c.cells[0].blocks[1]).not.toHaveProperty("heading");
+  });
+});
+

@@ -8,12 +8,14 @@
 import { getKindergartenActivity, parseKindergartenConfig } from "./registry";
 import type { RulingType } from "./types";
 
+export type ItemLabels = "NONE" | "LETTERS" | "NUMBERS";
+
 export type BlockSize = "S" | "M" | "L";
 
 export type CustomBlock =
   /** count: the picture printed that many times (counting, picture sums); absent = once. */
   | { kind: "PICTURE"; clipartId?: string; customImageUrl?: string; size: BlockSize; count?: number }
-  | { kind: "TEXT"; text: string; size: BlockSize; bold?: boolean }
+  | { kind: "TEXT"; text: string; size: BlockSize; bold?: boolean; heading?: boolean }
   | { kind: "TRACE"; text: string }
   /** big: one large empty box to draw in (count is ignored). */
   | { kind: "BOX"; count: number; round?: boolean; answer?: string; big?: boolean }
@@ -39,6 +41,10 @@ export interface CustomActivityConfig {
   libraryId?: string;
   /** The ready-made item shape picked (see customShapes.ts); none on configs made before shapes. */
   shape?: string;
+  /** Printed before each item: (a) (b)… or 1. 2.…; absent = none. */
+  itemLabels?: ItemLabels;
+  /** Each item sits in a bordered box; absent = no box. */
+  itemBox?: boolean;
 }
 
 export const CUSTOM_CONFIG_MAX_CHARS = 60000;
@@ -122,7 +128,7 @@ function normalizeBlock(raw: unknown): CustomBlock | null {
       };
     }
     case "TEXT":
-      return { kind: "TEXT", text: str(b.text), size: oneOf(b.size, SIZES, "M"), ...(b.bold ? { bold: true } : {}) };
+      return { kind: "TEXT", text: str(b.text), size: oneOf(b.size, SIZES, "M"), ...(b.bold ? { bold: true } : {}), ...(b.heading === true ? { heading: true } : {}) };
     case "TRACE":
       return { kind: "TRACE", text: str(b.text) };
     case "BOX":
@@ -171,7 +177,16 @@ export function normalizeCustomConfig(raw: unknown): CustomActivityConfig {
   });
   const libraryId = str(c.libraryId);
   const shape = str(c.shape);
-  return { instruction: str(c.instruction), cells, perRow: clamp(c.perRow, 1, 4, 3), ...(libraryId ? { libraryId } : {}), ...(shape ? { shape } : {}) };
+  const itemLabels = oneOf(c.itemLabels, ["NONE", "LETTERS", "NUMBERS"] as const, "NONE");
+  return {
+    instruction: str(c.instruction),
+    cells,
+    perRow: clamp(c.perRow, 1, 4, 3),
+    ...(libraryId ? { libraryId } : {}),
+    ...(shape ? { shape } : {}),
+    ...(itemLabels !== "NONE" ? { itemLabels } : {}),
+    ...(c.itemBox === true ? { itemBox: true } : {}),
+  };
 }
 
 export function customDefaultConfig(): CustomActivityConfig {

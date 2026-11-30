@@ -102,6 +102,15 @@ function Block({ block, showKey, onChange = () => {} }: { block: CustomBlock; sh
       );
     }
     case "TEXT":
+      if (block.heading) {
+        return (
+          <span data-heading className="block w-full min-w-0 basis-full">
+            <EditableText value={block.text} label="Heading" onCommit={(text) => onChange({ ...block, text })}>
+              <span className={`${TEXT_CLASS.L} font-black min-w-0 break-words leading-tight text-slate-950`}>{block.text}</span>
+            </EditableText>
+          </span>
+        );
+      }
       return (
         <EditableText value={block.text} label="Word" onCommit={(text) => onChange({ ...block, text })}>
           <span className={`${TEXT_CLASS[block.size]} ${block.bold ? "font-black" : "font-semibold"} min-w-0 break-words leading-tight text-slate-950`}>{block.text}</span>
@@ -242,7 +251,13 @@ export function CustomActivityBody({ config, showKey }: { config: CustomActivity
     <div className="grid gap-x-4 gap-y-3" style={{ gridTemplateColumns: `repeat(${c.perRow}, minmax(0, 1fr))` }}>
       {c.cells.map((cell, i) => (
         <RemovableItem key={itemKey(i, cell)} onRemove={canRemove(c.cells.length) ? () => update(removeItem(c, i)) : undefined}>
-          <div data-cell className="flex min-w-0 flex-wrap items-center gap-2">
+          <div
+            data-cell
+            {...(c.itemBox ? { "data-item-box": "" } : {})}
+            className={`flex min-w-0 flex-wrap items-center gap-2${c.itemBox ? " rounded-lg border-2 border-slate-400 p-2" : ""}`}
+          >
+            {c.itemLabels === "LETTERS" && <span className="text-lg font-bold text-slate-950">({String.fromCharCode(97 + (i % 26))})</span>}
+            {c.itemLabels === "NUMBERS" && <span className="text-lg font-bold text-slate-950">{i + 1}.</span>}
             {cell.blocks.map((b, j) => {
               const block = <Block key={j} block={b} showKey={showKey} onChange={(nb) => setBlock(i, j, nb)} />;
               // the first item carries the piece controls: a piece taken out there goes from every item

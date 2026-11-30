@@ -3,9 +3,9 @@
 /** Side panel of the custom activity in the worksheet studio: everything else is changed on the page. */
 import { useState } from "react";
 import { ArrowLeft, Pencil } from "lucide-react";
-import { normalizeCustomConfig, type BlockSize, type CustomActivityConfig } from "../customActivity";
+import { normalizeCustomConfig, type BlockSize, type CustomActivityConfig, type ItemLabels } from "../customActivity";
 import { applyShape, SHAPE_GROUPS, SHAPES, setBlockSize, shapeOf, type ShapeId } from "../customShapes";
-import { HideInstructionContext, PictureChoice } from "../editor-kit";
+import { HideInstructionContext, PictureChoice, ToggleRow } from "../editor-kit";
 import { getKindergartenActivity } from "../registry";
 import type { KindergartenEditorProps } from "../types";
 import { Art } from "./_shared";
@@ -137,6 +137,25 @@ function CustomShapePanel({ config, onChange, onEditBlock }: { config: CustomAct
           ),
         }))}
         onChange={(perRow) => onChange({ ...config, perRow })}
+      />
+      <PictureChoice<ItemLabels>
+        label="Item labels"
+        value={config.itemLabels ?? "NONE"}
+        options={[
+          { value: "NONE", label: "None", preview: <span className="text-xs font-black text-slate-400">—</span> },
+          { value: "LETTERS", label: "(a) (b)", preview: <span className="text-xs font-black">(a)</span> },
+          { value: "NUMBERS", label: "1. 2.", preview: <span className="text-xs font-black">1.</span> },
+        ]}
+        onChange={(l) => {
+          onChange({ ...config, itemLabels: l === "NONE" ? undefined : l });
+        }}
+      />
+      <ToggleRow
+        label="Box around each item"
+        checked={!!config.itemBox}
+        onChange={(on) => {
+          onChange({ ...config, itemBox: on ? true : undefined });
+        }}
       />
       <PictureChoice<BlockSize>
         label="Size"

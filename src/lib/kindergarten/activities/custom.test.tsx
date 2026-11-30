@@ -192,3 +192,30 @@ describe("custom activity print", () => {
     });
   });
 });
+
+describe("custom activity labels, box and heading", () => {
+  it("prints (a) (b) before each item for LETTERS and 1. 2. for NUMBERS", () => {
+    const letters = render({ ...cfg([[pic], [pic]]), itemLabels: "LETTERS" });
+    expect(letters).toContain("(a)");
+    expect(letters).toContain("(b)");
+    const numbers = render({ ...cfg([[pic], [pic]]), itemLabels: "NUMBERS" });
+    expect(numbers).toContain("1.");
+    expect(numbers).toContain("2.");
+    expect(render(cfg([[pic], [pic]]))).not.toContain("(a)");
+  });
+
+  it("wraps each item in a bordered box when itemBox is on", () => {
+    const html = render({ ...cfg([[pic]]), itemBox: true });
+    expect(html).toContain("data-item-box");
+    expect(render(cfg([[pic]]))).not.toContain("data-item-box");
+  });
+
+  it("a heading block is bold, large and full width", () => {
+    const html = render(cfg([[{ kind: "TEXT", text: "Title", size: "S", heading: true }, pic]]));
+    expect(html).toContain("data-heading");
+    expect(html).toContain("basis-full");
+    expect(html).toContain("font-black min-w-0");
+    expect(html).toContain("text-2xl");
+  });
+});
+
