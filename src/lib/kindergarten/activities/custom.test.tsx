@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { getKindergartenActivity } from "../registry";
-import { newActivityBlock, normalizeCustomConfig, type CustomActivityConfig, type CustomBlock } from "../customActivity";
+import { newActivityBlock, newHeadingBlock, normalizeCustomConfig, type CustomActivityConfig, type CustomBlock } from "../customActivity";
 import { CustomActivityBody } from "./custom";
 import { EditOnPageContext } from "../edit-on-page";
 import { addPiece, startWithShape } from "../customShapes";
@@ -199,8 +199,8 @@ describe("custom activity labels, box and heading", () => {
     expect(letters).toContain("(a)");
     expect(letters).toContain("(b)");
     const numbers = render({ ...cfg([[pic], [pic]]), itemLabels: "NUMBERS" });
-    expect(numbers).toContain("1.");
-    expect(numbers).toContain("2.");
+    const labels = [...numbers.matchAll(/data-item-label[^>]*>([^<]*)</g)].map((m) => m[1]);
+    expect(labels).toEqual(["1.", "2."]);
     expect(render(cfg([[pic], [pic]]))).not.toContain("(a)");
   });
 
@@ -217,5 +217,21 @@ describe("custom activity labels, box and heading", () => {
     expect(html).toContain("font-black min-w-0");
     expect(html).toContain("text-2xl");
   });
-});
 
+  it("keeps the label left of a full-width ACTIVITY-first item", () => {
+    const act = newActivityBlock("KDG_COUNT_MATCH")!;
+    const html = render({ ...cfg([[act, box]], 1), itemLabels: "LETTERS" });
+    // the label and the whole blocks row are the two children of the item
+    expect(html).toMatch(/data-cell[^>]*class="flex min-w-0 items-start gap-2"><span data-item-label[^>]*>\(a\)<\/span><div class="flex min-w-0 flex-1 flex-wrap/);
+  });
+
+  it("numbers continuously across a perRow 2 grid", () => {
+    const html = render({ ...cfg([[pic], [pic], [pic]], 2), itemLabels: "NUMBERS" });
+    expect([...html.matchAll(/data-item-label[^>]*>([^<]*)</g)].map((m) => m[1])).toEqual(["1.", "2.", "3."]);
+  });
+
+  it("adds a heading block to every item via addPiece(newHeadingBlock())", () => {
+    const next = addPiece(cfg([[pic], [pic]]), newHeadingBlock());
+    for (const cell of next.cells) expect(cell.blocks[1]).toMatchObject({ kind: "TEXT", heading: true, size: "L" });
+  });
+});

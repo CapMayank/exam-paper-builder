@@ -11,6 +11,7 @@ import {
   MAX_PICTURE_COPIES,
   customSummary,
   newActivityBlock,
+  newHeadingBlock,
   isCustomHalfWidth,
   normalizeCustomConfig,
   validateCustomConfig,
@@ -190,7 +191,7 @@ function Block({ block, showKey, onChange = () => {} }: { block: CustomBlock; sh
 }
 
 /** "+ piece": adds a kind of block, or a picked activity, to every item (opens a small menu of the kinds). */
-function PieceMenu({ onAdd, onAddActivity, subject }: { onAdd: (k: CustomBlockKind) => void; onAddActivity: (type: string) => void; subject?: string }) {
+function PieceMenu({ onAdd, onAddHeading, onAddActivity, subject }: { onAdd: (k: CustomBlockKind) => void; onAddHeading: () => void; onAddActivity: (type: string) => void; subject?: string }) {
   const [open, setOpen] = useState(false);
   const [picking, setPicking] = useState(false);
   const item = "rounded-md px-2 py-1 text-left text-xs font-semibold text-slate-700 hover:bg-indigo-50";
@@ -228,6 +229,17 @@ function PieceMenu({ onAdd, onAddActivity, subject }: { onAdd: (k: CustomBlockKi
             onClick={(e) => {
               e.stopPropagation();
               setOpen(false);
+              onAddHeading();
+            }}
+            className={item}
+          >
+            Heading
+          </button>
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              setOpen(false);
               setPicking(true);
             }}
             className={item}
@@ -249,21 +261,15 @@ export function CustomActivityBody({ config, showKey }: { config: CustomActivity
     update({ ...c, cells: c.cells.map((cell, i) => (i === ci ? { blocks: cell.blocks.map((x, j) => (j === bi ? b : x)) } : cell)) });
   return (
     <div className="grid gap-x-4 gap-y-3" style={{ gridTemplateColumns: `repeat(${c.perRow}, minmax(0, 1fr))` }}>
-      {c.cells.map((cell, i) => (
-        <RemovableItem key={itemKey(i, cell)} onRemove={canRemove(c.cells.length) ? () => update(removeItem(c, i)) : undefined}>
-          <div
-            data-cell
-            {...(c.itemBox ? { "data-item-box": "" } : {})}
-            className={`flex min-w-0 flex-wrap items-center gap-2${c.itemBox ? " rounded-lg border-2 border-slate-400 p-2" : ""}`}
-          >
-            {c.itemLabels === "LETTERS" && <span className="text-lg font-bold text-slate-950">({String.fromCharCode(97 + (i % 26))})</span>}
-            {c.itemLabels === "NUMBERS" && <span className="text-lg font-bold text-slate-950">{i + 1}.</span>}
+      {c.cells.map((cell, i) => {
+        const inner = (
+          <>
             {cell.blocks.map((b, j) => {
               const block = <Block key={j} block={b} showKey={showKey} onChange={(nb) => setBlock(i, j, nb)} />;
               // the first item carries the piece controls: a piece taken out there goes from every item
               if (!edit || i !== 0 || cell.blocks.length < 2) return block;
               return (
-                <span key={j} className={`group/piece relative inline-flex${b.kind === "ACTIVITY" ? " min-w-0 basis-full" : ""}`}>
+                <span key={j} className={`group/piece relative inline-flex${b.kind === "ACTIVITY" || (b.kind === "TEXT" && b.heading) ? " min-w-0 basis-full" : ""}`}>
                   {block}
                   <button
                     type="button"
@@ -282,6 +288,7 @@ export function CustomActivityBody({ config, showKey }: { config: CustomActivity
             {edit && i === 0 && (
               <PieceMenu
                 onAdd={(k) => update(addPiece(c, k))}
+                onAddHeading={() => update(addPiece(c, newHeadingBlock()))}
                 onAddActivity={(type) => {
                   // the worksheet's subject picks the activity's starting content (e.g. Hindi letters)
                   const block = newActivityBlock(type, edit.subject);
@@ -290,9 +297,27 @@ export function CustomActivityBody({ config, showKey }: { config: CustomActivity
                 subject={edit.subject}
               />
             )}
-          </div>
-        </RemovableItem>
-      ))}
+          </>
+        );
+        const label = c.itemLabels === "LETTERS" ? `(${String.fromCharCode(97 + (i % 26))})` : c.itemLabels === "NUMBERS" ? `${i + 1}.` : "";
+        const boxClass = c.itemBox ? " rounded-lg border-2 border-slate-400 p-2" : "";
+        const boxAttr = c.itemBox ? { "data-item-box": "" } : {};
+        return (
+          <RemovableItem key={itemKey(i, cell)} onRemove={canRemove(c.cells.length) ? () => update(removeItem(c, i)) : undefined}>
+            {label ? (
+              // the label sits left of the whole item, so a full-width block can't push it onto its own line
+              <div data-cell {...boxAttr} className={`flex min-w-0 items-start gap-2${boxClass}`}>
+                <span data-item-label className="text-lg font-bold leading-tight text-slate-950">{label}</span>
+                <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">{inner}</div>
+              </div>
+            ) : (
+              <div data-cell {...boxAttr} className={`flex min-w-0 flex-wrap items-center gap-2${boxClass}`}>
+                {inner}
+              </div>
+            )}
+          </RemovableItem>
+        );
+      })}
       <AddItemTile onAdd={() => update(addItem(c))} full={c.cells.length >= MAX_ITEMS} />
     </div>
   );

@@ -87,6 +87,11 @@ export function newActivityBlock(type: string, subject?: string): CustomBlock | 
   return plugin ? { kind: "ACTIVITY", type, config: plugin.defaultConfig(subject) } : null;
 }
 
+/** A heading: a TEXT block that prints bold, large and on its own full-width line. */
+export function newHeadingBlock(): CustomBlock {
+  return { kind: "TEXT", text: "Heading", size: "L", heading: true };
+}
+
 export function newBlock(kind: CustomBlockKind): CustomBlock {
   switch (kind) {
     case "PICTURE":

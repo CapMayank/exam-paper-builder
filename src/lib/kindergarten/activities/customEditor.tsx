@@ -91,7 +91,7 @@ function BlockFields({ block, set }: { block: CustomBlock; set: (b: CustomBlock)
       return (
         <div className="space-y-2">
           <input aria-label="Text" value={block.text} onChange={(e) => set({ ...block, text: e.target.value })} className={`${input} w-full`} />
-          <ChoiceChips label="Size" value={block.size} options={SIZE_OPTS} onChange={(size) => set({ ...block, size })} />
+          {!block.heading && <ChoiceChips label="Size" value={block.size} options={SIZE_OPTS} onChange={(size) => set({ ...block, size })} />}
           <ToggleRow label="Bold" checked={!!block.bold} onChange={(bold) => set({ ...block, bold })} />
           <ToggleRow label="Heading" hint="Bold, large, on its own full-width line" checked={!!block.heading} onChange={(heading) => set({ ...block, heading })} />
         </div>
