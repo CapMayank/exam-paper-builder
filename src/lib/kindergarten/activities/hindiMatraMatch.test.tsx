@@ -28,6 +28,8 @@ describe("मात्रा मिलाओ", () => {
     const html = print(defaultCfg());
     expect(html).toContain("◌ि");
     expect(html).toContain("किताब");
+    // a bare sign is a thin mark: it prints larger than the words so a child can see it
+    expect(html).toMatch(/<span data-matra="" class="[^"]*text-3xl[^"]*">◌ि<\/span>/);
   });
 
   it("still prints an imported left side that is not a sign, and stays valid", () => {

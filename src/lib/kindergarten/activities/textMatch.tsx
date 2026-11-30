@@ -5,6 +5,7 @@
  * the right one mixed up, and the child draws a line from each to its match.
  * Covers capital ↔ small letters, opposites, rhyming words, अ ↔ अनार, Fifty-nine ↔ 59 and shape ↔ shape.
  */
+import type React from "react";
 import { EditorShell, Field, InstructionField, PictureChip, RowList, ToggleRow } from "../editor-kit";
 import type { KindergartenActivityPlugin, KindergartenEditorProps, KindergartenPrintProps } from "../types";
 import { mixedOrder } from "../seeded";
@@ -42,7 +43,7 @@ export function rightColumnOrder(config: TextMatchConfig): number[] {
   return mixedOrder(n, config.pairs.map((x) => `${x.left}|${x.right}`).join("\n"));
 }
 
-function Cell({ text, clipartId, align }: { text: string; clipartId?: string; align: "left" | "right" }) {
+function Cell({ text, clipartId, align }: { text: React.ReactNode; clipartId?: string; align: "left" | "right" }) {
   return (
     // right-column words start beside their dot; a picture sits on the outer side
     <span className={`flex min-w-0 items-center gap-2 ${align === "right" ? "flex-row-reverse justify-end" : ""}`}>
@@ -55,7 +56,7 @@ function Cell({ text, clipartId, align }: { text: string; clipartId?: string; al
 const Dot = () => <span className="h-3 w-3 shrink-0 rounded-full bg-slate-900" aria-hidden />;
 
 /** `leftDisplay` changes how a left item prints (मात्रा मिलाओ draws a bare sign on a dotted circle). */
-export function TextMatchColumns({ config, showKey, leftDisplay }: { config: TextMatchConfig; showKey?: boolean; leftDisplay?: (text: string) => string }) {
+export function TextMatchColumns({ config, showKey, leftDisplay }: { config: TextMatchConfig; showKey?: boolean; leftDisplay?: (text: string) => React.ReactNode }) {
   const order = rightColumnOrder(config);
   return (
     <div>

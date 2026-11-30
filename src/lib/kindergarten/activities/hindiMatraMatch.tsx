@@ -11,6 +11,13 @@ import type { KindergartenActivityPlugin, KindergartenEditorProps, KindergartenP
 import { ActivityFrame, PreviewBox } from "./_shared";
 import { TextMatchColumns, textMatchPlugin, validTextMatch, type TextMatchConfig, type TextMatchPair } from "./textMatch";
 
+/** The left cell: a bare sign drawn larger than the words, since on its own it is a thin mark. */
+const matraCell = (sign: string) => (
+  <span data-matra="" className="text-3xl leading-none">
+    {matraGlyph(sign)}
+  </span>
+);
+
 const pair = (left: string, right = STARTER_WORDS[left] ?? ""): TextMatchPair => ({ left, right });
 
 export const hindiMatraMatchDefaultConfig = (): TextMatchConfig => ({
@@ -111,7 +118,7 @@ function HindiMatraMatchEditor({ config, onChange, instructionText, onInstructio
         }
       />
       <PreviewBox>
-        <TextMatchColumns config={config} leftDisplay={matraGlyph} showKey />
+        <TextMatchColumns config={config} leftDisplay={matraCell} showKey />
       </PreviewBox>
     </div>
   );
@@ -120,7 +127,7 @@ function HindiMatraMatchEditor({ config, onChange, instructionText, onInstructio
 function HindiMatraMatchPrint({ config, instructionText, numberLabel, marks }: KindergartenPrintProps<TextMatchConfig>) {
   return (
     <ActivityFrame numberLabel={numberLabel} instruction={instructionText || config.instruction} marks={marks}>
-      <TextMatchColumns config={config} leftDisplay={matraGlyph} />
+      <TextMatchColumns config={config} leftDisplay={matraCell} />
     </ActivityFrame>
   );
 }
