@@ -1,7 +1,21 @@
 import React from "react";
 import type { ClipartItem } from "./types";
+import { EXTRA_CLIPART } from "./clipartExtra";
 
-export const CLIPART_LIBRARY: ClipartItem[] = [
+/** Picker category chips, in display order (every item category must be listed). */
+export const CLIPART_CATEGORIES: { id: string; label: string }[] = [
+  { id: "all", label: "All Items" },
+  { id: "toys", label: "Toys & Play" },
+  { id: "animals", label: "Animals" },
+  { id: "fruits", label: "Fruits & Veg" },
+  { id: "shapes", label: "Shapes" },
+  { id: "vehicles", label: "Vehicles" },
+  { id: "body", label: "Body" },
+  { id: "weather", label: "Weather" },
+  { id: "objects", label: "School & Objects" },
+];
+
+const BASE_CLIPART: ClipartItem[] = [
   // ================= TOYS & PLAY =================
   {
     id: "balloon",
@@ -976,6 +990,8 @@ export const CLIPART_LIBRARY: ClipartItem[] = [
     ),
   },
 ];
+
+export const CLIPART_LIBRARY: ClipartItem[] = [...BASE_CLIPART, ...EXTRA_CLIPART];
 
 export function getClipartById(id: string): ClipartItem | undefined {
   return CLIPART_LIBRARY.find((c) => c.id === id);

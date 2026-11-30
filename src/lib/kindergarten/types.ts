@@ -5,7 +5,16 @@ export type KindergartenCategory = "english" | "math" | "hindi" | "gk" | "genera
 export interface ClipartItem {
   id: string;
   name: string;
-  category: "toys" | "animals" | "fruits" | "phonics" | "shapes" | "objects";
+  category:
+    | "toys"
+    | "animals"
+    | "fruits"
+    | "phonics"
+    | "shapes"
+    | "objects"
+    | "vehicles"
+    | "body"
+    | "weather";
   tags: string[];
   svgViewBox?: string;
   svgPath?: string;

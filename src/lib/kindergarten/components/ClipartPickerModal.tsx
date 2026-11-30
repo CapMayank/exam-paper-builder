@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import { Search, Sparkles, Upload, X } from "lucide-react";
-import { searchClipart } from "../clipartLibrary";
+import { CLIPART_CATEGORIES, searchClipart } from "../clipartLibrary";
 import type { ClipartItem } from "../types";
 import { imageUrl, uploadImage } from "@/lib/client";
 import { PictureArt } from "../activities/_shared";
@@ -49,15 +49,6 @@ export function ClipartPickerModal({
     }
   }
 
-  const categories = [
-    { id: "all", label: "All Items" },
-    { id: "toys", label: "Toys & Play" },
-    { id: "animals", label: "Animals" },
-    { id: "fruits", label: "Fruits & Veg" },
-    { id: "shapes", label: "Shapes & Nature" },
-    { id: "objects", label: "School & Objects" },
-  ];
-
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-in fade-in duration-150">
       <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-2xl max-h-[85vh] flex flex-col overflow-hidden">
@@ -98,7 +89,7 @@ export function ClipartPickerModal({
           </div>
 
           <div className="flex items-center gap-1.5 overflow-x-auto pb-1 text-xs">
-            {categories.map((c) => (
+            {CLIPART_CATEGORIES.map((c) => (
               <button
                 key={c.id}
                 type="button"
