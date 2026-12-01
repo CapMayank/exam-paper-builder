@@ -316,6 +316,14 @@ export function useWorksheet(id: string) {
     }
   }
 
+  /** Finalises (locks) or reopens the worksheet, after any change still on its way has landed. */
+  function setStatus(status: "FINAL" | "DRAFT") {
+    return serial(async () => {
+      setPaper(await api<PaperData>(`/api/papers/${id}`, { method: "PATCH", json: { status } }));
+      return true;
+    });
+  }
+
   function step(kind: "undo" | "redo") {
     return serial(() => (kind === "undo" ? history.undo() : history.redo()));
   }
@@ -339,6 +347,7 @@ export function useWorksheet(id: string) {
     nudge,
     arrange,
     setAutoArrange,
+    setStatus,
     remove,
     setMarks,
     edit,

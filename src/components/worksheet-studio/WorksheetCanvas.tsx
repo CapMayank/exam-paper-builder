@@ -41,6 +41,7 @@ export function WorksheetCanvas({
   addButton,
   onArrange,
   subject,
+  locked = false,
 }: {
   activities: Activity[];
   selectedId: string | null;
@@ -56,6 +57,8 @@ export function WorksheetCanvas({
   onArrange?: (order: Activity[]) => void;
   /** The worksheet's subject, passed to the activity edited on the page. */
   subject?: string;
+  /** A finalised worksheet: the page is shown as it prints, with nothing to pick, drag or change. */
+  locked?: boolean;
 }) {
   const totalMarks = activities.reduce((n, a) => n + a.section.marksEach, 0);
   const measureRef = useRef<HTMLDivElement>(null);
@@ -128,6 +131,13 @@ export function WorksheetCanvas({
                 const idx = indexOf.get(a.item.id)!;
                 const draft = draftFor(a);
                 const Print = a.plugin.renderPrint;
+                if (locked) {
+                  return (
+                    <div key={a.item.id} id={activityDomId(a.item.id)} className="px-1">
+                      <Print config={draft.config} instructionText={draft.text} numberLabel={`${idx + 1}.`} marks={a.section.marksEach} />
+                    </div>
+                  );
+                }
                 const selected = a.item.id === selectedId;
                 const editable = selected && !!onEdit;
                 const showLineBefore =
@@ -292,7 +302,7 @@ export function WorksheetCanvas({
           pages={fill.pages}
           level={fill.level}
         />
-        {onArrange && canArrange && (
+        {onArrange && canArrange && !locked && (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-2">
             <p className="text-xs text-indigo-900">
               Some space is left empty. Print preview moves activities to fill the page; you can do it now to see how it

@@ -7,7 +7,7 @@ vi.mock("@/lib/session", () => ({
   endSession: () => Promise.resolve(),
 }));
 
-import { DELETE as deletePaper } from "@/app/api/papers/[id]/route";
+import { DELETE as deletePaper, PATCH as patchPaper } from "@/app/api/papers/[id]/route";
 import { POST as addActivity } from "@/app/api/papers/[id]/activities/route";
 import { DELETE as removeActivity } from "@/app/api/papers/[id]/activities/[itemId]/route";
 import { POST as duplicatePaper } from "@/app/api/papers/[id]/duplicate/route";
@@ -30,8 +30,8 @@ async function call(handler: Handler, method: string, path: string, params: Reco
   return { status: res.status, data };
 }
 
-/** Nursery–KG worksheet activities cannot be reused, so they never outlive their worksheet in the bank. */
-describe("worksheet questions leave the bank with the worksheet", () => {
+/** Nursery–KG worksheets end to end: their activities never outlive them in the bank, and finalising locks them. */
+describe("worksheet lifecycle", () => {
   const stamp = Date.now();
   const className = `Nursery ${stamp}`;
   let userId: string;
@@ -108,5 +108,18 @@ describe("worksheet questions leave the bank with the worksheet", () => {
     const r = await call(deletePaper as Handler, "DELETE", `/api/papers/${paperId}`, { id: paperId });
     expect(r.status).toBe(200);
     expect(await prisma.question.findUnique({ where: { id: questionId } })).not.toBeNull();
+  });
+
+  it("a finalised worksheet is locked until it is reopened", async () => {
+    await add("Trace D");
+    const fin = await call(patchPaper as Handler, "PATCH", `/api/papers/${paperId}`, { id: paperId }, { status: "FINAL" });
+    expect(fin.status).toBe(200);
+    expect((fin.data as PaperData).status).toBe("FINAL");
+    const blocked = await call(addActivity as Handler, "POST", `/api/papers/${paperId}/activities`, { id: paperId }, { type: "KDG_TRACE_WRITE", text: "Trace E", options: ["{}"] });
+    expect(blocked.status).toBe(409);
+    const reopened = await call(patchPaper as Handler, "PATCH", `/api/papers/${paperId}`, { id: paperId }, { status: "DRAFT" });
+    expect(reopened.status).toBe(200);
+    expect((reopened.data as PaperData).status).toBe("DRAFT");
+    await add("Trace E");
   });
 });
