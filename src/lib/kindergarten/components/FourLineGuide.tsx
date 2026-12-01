@@ -14,14 +14,14 @@ import { Art } from "../activities/_shared";
  *   ── blue  base    letters sit here     ── blue base
  *   ── red   bottom  g p y tails
  *
- * Each row carries its own blank space above and below, so rows stand apart with a clear gap
- * (two bands). The model row shows the letters (pale grey when they
+ * Each row carries a little blank space above and below (half a band; for Hindi just room for
+ * matras), so rows stand apart by about one band – close like a copy page, still easy for small hands. The model row shows the letters (pale grey when they
  * are for tracing); the rows after it are empty copies of the same ruling.
  */
 
 const VIEW_W = 640;
-/** fontSizePt -> font size in viewBox units. 24 pt gives a ~7.5 mm tall 4-line ruling on A4 (notebook size). */
-const pxPerPt = (4 / 3) * 0.85;
+/** fontSizePt -> font size in viewBox units. 24 pt gives a ~6.5 mm tall 4-line ruling on A4 (notebook size). */
+const pxPerPt = (4 / 3) * 0.72;
 const SIDE_PAD = 0.32; // em, left margin before the first letter
 
 // Letter heights and widths in em, measured in Chromium (Edu NSW ACT Foundation 600 / Noto Sans Devanagari 600).
@@ -134,11 +134,11 @@ function RuledRow({ rulingType, size: F, text, dotted = false, deva, label }: Ro
   const span = VIEW_W - X0 - 1;
 
   if (rulingType === "TWO_LINE") {
-    // one band of blank above and below each row: a two-band gap between rows, room for matras
+    // just enough blank above and below for matras: rows sit about one band apart
     const band = DEVA.head * F;
-    const top = band;
+    const top = (DEVA.above + 0.06) * F;
     base = top + band;
-    height = base + band;
+    height = base + (DEVA.below + 0.06) * F;
     lines = (
       <>
         <line x1={X0} x2={X0 + span} y1={top} y2={top} stroke={RED_TOP} strokeWidth={1.2} />
@@ -152,12 +152,12 @@ function RuledRow({ rulingType, size: F, text, dotted = false, deva, label }: Ro
     lines = <line x1={X0} x2={X0 + span} y1={base} y2={base} stroke={INK} strokeWidth={1.3} />;
   } else {
     // Four evenly spaced lines; capitals fill the top two bands, so a band is half the cap height.
-    // One band of blank above and below each row leaves a two-band gap between rows.
+    // Half a band of blank above and below each row leaves a one-band gap between rows.
     const h = (LATIN.cap * F) / 2;
-    const top = h;
+    const top = h / 2;
     base = top + 2 * h;
     const bottom = base + h;
-    height = bottom + h;
+    height = bottom + h / 2;
     lines = (
       <>
         <line x1={X0} x2={X0 + span} y1={top} y2={top} stroke={RED_TOP} strokeWidth={1.2} />
@@ -226,10 +226,10 @@ function BoxRows({ text, size: F, dotted, rows }: { text: string; size: number; 
 }
 
 /** Letter size in pt for a ruling. Devanagari hangs from its headline, so its 2-line band is the
- *  shirorekha-to-baseline height only; it gets 25% more so it matches a Hindi notebook (~7 mm). */
+ *  shirorekha-to-baseline height only; it gets 15% more so it matches a Hindi notebook. */
 function rulingPt(rulingType: RulingType, fontSizePt: number): number {
   const pt = Math.max(14, Math.min(48, Number(fontSizePt) || 24));
-  return rulingType === "TWO_LINE" ? pt * 1.25 : pt;
+  return rulingType === "TWO_LINE" ? pt * 1.15 : pt;
 }
 
 /** How many empty practice rows follow the model row. Solid (copy) letters always get at least one. */
