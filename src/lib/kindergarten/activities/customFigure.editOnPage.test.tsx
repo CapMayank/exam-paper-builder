@@ -48,6 +48,19 @@ describe("Figure Studio on the page, in a custom activity", () => {
     expect(renderToStaticMarkup(<Print config={config} instructionText="" />)).not.toContain("figure");
   });
 
+  it("lets the teacher switch the lines under the picture to a box or nothing while editing", () => {
+    const lined: CustomActivityConfig = { ...config, cells: [{ blocks: [{ kind: "IMAGE_ANSWER", imageUrl: "", answerSpace: "LINES", heightMm: 50 }] }] };
+    const html = renderToStaticMarkup(
+      <EditOnPageContext.Provider value={{ config: lined, update: () => {}, instruction: "", setInstruction: () => {}, defaultInstruction: "x" }}>
+        <Print config={lined} instructionText="" />
+      </EditOnPageContext.Provider>,
+    );
+    expect(html).toContain("data-answer-space");
+    expect(html).toMatch(/aria-pressed="true"[^>]*>Lines</);
+    expect(html).toMatch(/aria-pressed="false"[^>]*>None</);
+    expect(renderToStaticMarkup(<Print config={lined} instructionText="" />)).not.toContain("data-answer-space");
+  });
+
   it("puts a finished drawing in the piece", () => {
     saves = [];
     const update = vi.fn();

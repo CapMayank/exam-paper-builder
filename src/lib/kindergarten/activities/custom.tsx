@@ -205,6 +205,36 @@ function OwnPicture({ block, onChange }: { block: Extract<CustomBlock, { kind: "
       {!block.imageUrl && <span className="no-print mb-1 block">{button}</span>}
       {picture}
       {block.imageUrl && <span className="no-print absolute top-1 right-1 z-10">{button}</span>}
+      <AnswerSpaceChips value={block.answerSpace} onChange={(answerSpace) => onChange({ ...block, answerSpace })} />
+    </span>
+  );
+}
+
+const ANSWER_SPACES = [
+  { value: "LINES", label: "Lines" },
+  { value: "BOX", label: "Box" },
+  { value: "NONE", label: "None" },
+] as const;
+
+/** On-page switch for what goes under an own picture: writing lines, a box, or nothing. Never printed. */
+function AnswerSpaceChips({ value, onChange }: { value: "LINES" | "BOX" | "NONE"; onChange: (v: "LINES" | "BOX" | "NONE") => void }) {
+  return (
+    <span data-answer-space className="no-print mt-1 flex items-center gap-1 text-xs">
+      <span className="font-semibold text-slate-500">Below the picture:</span>
+      {ANSWER_SPACES.map((o) => (
+        <button
+          key={o.value}
+          type="button"
+          aria-pressed={value === o.value}
+          onClick={(e) => {
+            e.stopPropagation();
+            onChange(o.value);
+          }}
+          className={`rounded-full border px-2 py-0.5 font-semibold ${value === o.value ? "border-indigo-600 bg-indigo-600 text-white" : "border-slate-300 bg-white text-slate-600 hover:bg-indigo-50"}`}
+        >
+          {o.label}
+        </button>
+      ))}
     </span>
   );
 }
