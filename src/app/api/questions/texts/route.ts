@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { HttpError, route } from "@/lib/api";
 import { prisma } from "@/lib/prisma";
+import { questionReadWhere } from "@/lib/readAccess";
 import { VARIANT_MARKER } from "@/lib/questionWrite";
 import type { QuestionText } from "@/lib/types";
 
@@ -18,16 +19,18 @@ function ifNoneMatchMatches(header: string | null, etag: string): boolean {
   return false;
 }
 
-export const GET = route(async (req) => {
+export const GET = route(async (req, _params, user) => {
   const bookId = new URL(req.url).searchParams.get("bookId")?.trim();
   if (!bookId) {
     throw new HttpError(400, "Query parameter 'bookId' is required.");
   }
 
+  const readable = await questionReadWhere(user);
   const rows: QuestionText[] = await prisma.question.findMany({
     where: {
       bookId,
       NOT: { subpartsJson: { contains: VARIANT_MARKER } },
+      ...(readable ? { AND: [readable] } : {}),
     },
     select: {
       id: true,

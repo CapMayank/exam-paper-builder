@@ -7,6 +7,8 @@ import {
   canManageUsers,
   canModifyPaper,
   canModifyQuestion,
+  canReadPaper,
+  canReadQuestion,
   canViewAudit,
   hasAnyWriteScope,
   normalizeRole,
@@ -25,10 +27,13 @@ import { POST as postBook } from "../app/api/books/route";
 import { DELETE as deleteBook } from "../app/api/books/[id]/route";
 import { POST as postChapter } from "../app/api/books/[id]/chapters/route";
 import { POST as postQuestion } from "../app/api/questions/route";
-import { PATCH as patchQuestion } from "../app/api/questions/[id]/route";
 import { POST as postBlueprint } from "../app/api/blueprints/route";
-import { POST as postPaper } from "../app/api/papers/route";
-import { PATCH as patchPaper } from "../app/api/papers/[id]/route";
+import { GET as listPapers, POST as postPaper } from "../app/api/papers/route";
+import { GET as getPaper, PATCH as patchPaper } from "../app/api/papers/[id]/route";
+import { GET as listQuestions } from "../app/api/questions/route";
+import { GET as getQuestion, PATCH as patchQuestion } from "../app/api/questions/[id]/route";
+import { GET as getQuestionTexts } from "../app/api/questions/texts/route";
+import { GET as getSnapshots } from "../app/api/papers/[id]/snapshots/route";
 import { POST as duplicatePaper } from "../app/api/papers/[id]/duplicate/route";
 import { PATCH as patchClass } from "../app/api/classes/[id]/route";
 import { POST as postClassSubject } from "../app/api/classes/[id]/subjects/route";
@@ -109,6 +114,23 @@ describe("permission matrix (pure)", () => {
     expect(canModifyQuestion(mathsTeacher, { ...q, createdById: "m" })).toBe(true);
     expect(canModifyQuestion(admin, q)).toBe(true);
     expect(canModifyQuestion(exam, q)).toBe(false);
+  });
+
+  it("reading: Admin and Exam Cell read all; a Teacher reads own work and their scope only", () => {
+    const paper = { createdById: "someone", status: "FINAL", blueprint: { book: c10maths } };
+    expect(canReadPaper(admin, paper)).toBe(true);
+    expect(canReadPaper(exam, paper)).toBe(true);
+    expect(canReadPaper(mathsTeacher, paper)).toBe(true);
+    expect(canReadPaper(inCharge, paper)).toBe(true);
+    expect(canReadPaper(unassigned, paper)).toBe(false);
+    expect(canReadPaper(mathsTeacher, { ...paper, blueprint: { book: c9maths } })).toBe(false);
+    expect(canReadPaper(unassigned, { ...paper, createdById: "u" })).toBe(true);
+    expect(canReadPaper(null, paper)).toBe(false);
+    const q = { createdById: "someone", book: c10science };
+    expect(canReadQuestion(inCharge, q)).toBe(true);
+    expect(canReadQuestion(mathsTeacher, q)).toBe(false);
+    expect(canReadQuestion(mathsTeacher, { ...q, createdById: "m" })).toBe(true);
+    expect(canReadQuestion(exam, q)).toBe(true);
   });
 
   it("school-wide powers", () => {
@@ -267,7 +289,7 @@ describe("permission matrix (API routes)", () => {
     const editByMaths = await as(ids.maths, () =>
       patchQuestion(req(`/api/questions/${qid}`, "PATCH", { text: "Changed" }), p({ id: qid })),
     );
-    expect(editByMaths.status).toBe(403);
+    expect(editByMaths.status).toBe(404); // outside their subject the question is not even visible
     const editByAdmin = await as(ids.admin, () =>
       patchQuestion(req(`/api/questions/${qid}`, "PATCH", { text: "Define force (admin)." }), p({ id: qid })),
     );
@@ -385,11 +407,48 @@ describe("permission matrix (API routes)", () => {
     expect((await as(ids.exam, () => getAudit(req("/api/audit", "GET"), p()))).status).toBe(200);
   });
 
-  it("everyone can still read and browse the whole bank", async () => {
-    const otherBook = await prisma.book.findUnique({ where: { id: otherBookId } });
-    expect(otherBook).not.toBeNull();
-    const me = await as<{ assignments: unknown[] }>(ids.unassigned, () => getMe(req("/api/me", "GET"), p()));
-    expect(me.status).toBe(200);
-    expect(me.json.assignments).toEqual([]);
+  it("reading: papers and questions outside a Teacher's scope are hidden (404) on every route", async () => {
+    const paper = await prisma.paper.create({
+      data: { title: `Secret ${stamp}`, blueprintId: mathsBlueprintId, status: "FINAL", createdById: ids.admin, layout: "PAGE", schoolName: "S" },
+    });
+    paperIds.push(paper.id);
+    const question = await prisma.question.create({
+      data: { bookId: mathsBookId, chapterId: mathsChapterId, type: "SHORT", text: `Secret question ${stamp}`, createdById: ids.admin },
+    });
+    const pid = paper.id;
+    const qid = question.id;
+
+    // in scope, and the readers of everything
+    for (const who of [ids.maths, ids.inCharge, ids.admin, ids.superAdmin, ids.exam]) {
+      expect((await as(who, () => getPaper(req(`/api/papers/${pid}`, "GET"), p({ id: pid })))).status).toBe(200);
+      expect((await as(who, () => getQuestion(req(`/api/questions/${qid}`, "GET"), p({ id: qid })))).status).toBe(200);
+    }
+
+    // outside scope: the paper, its sub-routes and the question read as not found
+    for (const who of [ids.unassigned, ids.hod]) {
+      expect((await as(who, () => getPaper(req(`/api/papers/${pid}`, "GET"), p({ id: pid })))).status).toBe(404);
+      expect((await as(who, () => getSnapshots(req(`/api/papers/${pid}/snapshots`, "GET"), p({ id: pid })))).status).toBe(404);
+      expect((await as(who, () => duplicatePaper(req(`/api/papers/${pid}/duplicate`, "POST", {}), p({ id: pid })))).status).toBe(404);
+      expect((await as(who, () => getQuestion(req(`/api/questions/${qid}`, "GET"), p({ id: qid })))).status).toBe(404);
+    }
+
+    // lists leave them out
+    const titles = async (who: string) =>
+      (await as<{ id: string }[]>(who, () => listPapers(req("/api/papers", "GET"), p()))).json.map((x) => x.id);
+    expect(await titles(ids.maths)).toContain(pid);
+    expect(await titles(ids.exam)).toContain(pid);
+    expect(await titles(ids.unassigned)).not.toContain(pid);
+
+    const bank = async (who: string) =>
+      (await as<{ items: { id: string }[] }>(who, () => listQuestions(req(`/api/questions?paged=1&bookId=${mathsBookId}`, "GET"), p()))).json.items.map((x) => x.id);
+    expect(await bank(ids.maths)).toContain(qid);
+    expect(await bank(ids.unassigned)).not.toContain(qid);
+    const texts = await as<{ id: string }[]>(ids.unassigned, () => getQuestionTexts(req(`/api/questions/texts?bookId=${mathsBookId}`, "GET"), p()));
+    expect(texts.json.map((x) => x.id)).not.toContain(qid);
+
+    // a Teacher still sees what they made themselves, wherever it is
+    await prisma.question.update({ where: { id: qid }, data: { createdById: ids.unassigned } });
+    expect((await as(ids.unassigned, () => getQuestion(req(`/api/questions/${qid}`, "GET"), p({ id: qid })))).status).toBe(200);
+    expect(await bank(ids.unassigned)).toContain(qid);
   });
 });

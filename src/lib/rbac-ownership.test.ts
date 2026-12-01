@@ -206,16 +206,16 @@ describe("Milestone 1 RBAC & Ownership Enforcement Test Suite (Requirement R1)",
         body: JSON.stringify({ title: "Tampered Title" }),
       });
       const res = await patchPaper(req, { params: Promise.resolve({ id: paperB_draftId }) });
-      expect(res.status).toBe(403);
+      expect(res.status).toBe(404); // outside their classes the record is hidden, not just locked
       const json = await res.json();
-      expect(json.error).toContain("Only the paper's creator, a teacher assigned to this class and subject, or an Administrator");
+      expect(json.error).toBe("Paper not found");
     });
 
     it("returns HTTP 403 Forbidden when Teacher A attempts to DELETE Teacher B's paper", async () => {
       mockSessionUserId = teacherA.id;
       const req = new Request(`http://localhost/api/papers/${paperB_draftId}`, { method: "DELETE" });
       const res = await deletePaper(req, { params: Promise.resolve({ id: paperB_draftId }) });
-      expect(res.status).toBe(403);
+      expect(res.status).toBe(404); // outside their classes the record is hidden, not just locked
     });
 
     it("returns HTTP 403 Forbidden when Teacher A attempts to add questions to Teacher B's paper", async () => {
@@ -226,14 +226,14 @@ describe("Milestone 1 RBAC & Ownership Enforcement Test Suite (Requirement R1)",
         body: JSON.stringify({ sectionId, questionId: questionAId }),
       });
       const res = await postPaperQuestion(req, { params: Promise.resolve({ id: paperB_draftId }) });
-      expect(res.status).toBe(403);
+      expect(res.status).toBe(404); // outside their classes the record is hidden, not just locked
     });
 
     it("returns HTTP 403 Forbidden when Teacher A attempts to autofill Teacher B's paper", async () => {
       mockSessionUserId = teacherA.id;
       const req = new Request(`http://localhost/api/papers/${paperB_draftId}/autofill`, { method: "POST" });
       const res = await postPaperAutofill(req, { params: Promise.resolve({ id: paperB_draftId }) });
-      expect(res.status).toBe(403);
+      expect(res.status).toBe(404); // outside their classes the record is hidden, not just locked
     });
   });
 
@@ -328,9 +328,9 @@ describe("Milestone 1 RBAC & Ownership Enforcement Test Suite (Requirement R1)",
         body: JSON.stringify({ text: "Tampered question text" }),
       });
       const res = await patchQuestion(req, { params: Promise.resolve({ id: questionBId }) });
-      expect(res.status).toBe(403);
+      expect(res.status).toBe(404); // outside their classes the record is hidden, not just locked
       const json = await res.json();
-      expect(json.error).toContain("Forbidden: you can edit your own questions");
+      expect(json.error).toBe("Question not found");
     });
 
     it("returns HTTP 403 Forbidden when Teacher A attempts to PUT Teacher B's question", async () => {
@@ -348,14 +348,14 @@ describe("Milestone 1 RBAC & Ownership Enforcement Test Suite (Requirement R1)",
         }),
       });
       const res = await putQuestion(req, { params: Promise.resolve({ id: questionBId }) });
-      expect(res.status).toBe(403);
+      expect(res.status).toBe(404); // outside their classes the record is hidden, not just locked
     });
 
     it("returns HTTP 403 Forbidden when Teacher A attempts to DELETE Teacher B's question", async () => {
       mockSessionUserId = teacherA.id;
       const req = new Request(`http://localhost/api/questions/${questionBId}`, { method: "DELETE" });
       const res = await deleteQuestion(req, { params: Promise.resolve({ id: questionBId }) });
-      expect(res.status).toBe(403);
+      expect(res.status).toBe(404); // outside their classes the record is hidden, not just locked
     });
 
     it("allows Teacher B to PATCH their own question with HTTP 200", async () => {

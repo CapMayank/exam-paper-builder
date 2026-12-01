@@ -1,6 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import { questionColumns, VARIANT_MARKER } from "@/lib/questionWrite";
 import { keepActive, scopeFromRequest } from "@/lib/viewScope";
+import { questionReadWhere } from "@/lib/readAccess";
 import { body, HttpError, route } from "@/lib/api";
 import { recordAudit } from "@/lib/audit";
 import { toQuestionDto } from "@/lib/dto";
@@ -48,7 +49,7 @@ const include = {
   },
 } as const;
 
-export const GET = route(async (req) => {
+export const GET = route(async (req, _params, user) => {
   const sp = new URL(req.url).searchParams;
   const where: Prisma.QuestionWhereInput = {};
   const bookId = sp.get("bookId");
@@ -132,6 +133,10 @@ export const GET = route(async (req) => {
       .slice(0, 10);
     addAnd(where, { id: { in: ids } });
   }
+
+  // a Teacher sees only the questions of their own classes and subjects, and their own
+  const readable = await questionReadWhere(user);
+  if (readable) addAnd(where, readable);
 
   const marksParam = sp.get("marks");
   const targetMarks = marksParam && !isNaN(Number(marksParam)) ? Number(marksParam) : null;

@@ -1,3 +1,4 @@
+import { assertCanReadPaperId } from "@/lib/readAccess";
 import { body, HttpError, route } from "@/lib/api";
 import { parseMatchColumnPairs } from "@/lib/constants";
 import { auditPaperEvidenceBased, type EvidenceAuditFinding } from "@/lib/evidenceAuditEngine";
@@ -39,6 +40,7 @@ export const POST = route(async (req, _ctx, user) => {
   const data = await body(req, auditSchema);
 
   if (data.paperId) {
+    await assertCanReadPaperId(user, data.paperId);
     const paper = await loadPaperView(data.paperId);
     if (!paper) {
       throw new HttpError(404, "Paper not found");

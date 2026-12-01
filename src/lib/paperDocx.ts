@@ -28,6 +28,7 @@ import { recordAudit } from "@/lib/audit";
 import { formatMathTextRuns, formatOptionPairRuns } from "@/lib/docxMath";
 import { getInternalChoiceSeparatorLabel } from "@/lib/internalChoiceRules";
 import { getPaperLocale, type PaperLanguage } from "@/lib/localization";
+import { canReadPaper } from "@/lib/permissions";
 import { extractTableFromText } from "@/lib/math";
 import { normalizeNumberingStyle,
   canHaveSubparts,
@@ -384,7 +385,7 @@ export async function buildPaperDocx(
     },
   });
 
-  if (!loaded) throw new HttpError(404, "Paper not found");
+  if (!loaded || !canReadPaper(user, loaded)) throw new HttpError(404, "Paper not found");
   // exported as printed: rows of one form under one heading are one run (one sub-heading, one numbering)
   // the same flexible-marks view as the builder and the printed sheet: slots this paper moved between sections, and
   // each match question's pair value, so the exported marks are the marks the paper was built with

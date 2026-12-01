@@ -2,8 +2,9 @@ import { HttpError, route } from "@/lib/api";
 import { exportQuestionsToCsv, exportQuestionsToJson } from "@/lib/batchQuestionIo";
 import { toQuestionDto } from "@/lib/dto";
 import { prisma } from "@/lib/prisma";
+import { questionReadWhere } from "@/lib/readAccess";
 
-export const GET = route(async (req, _params, _user) => {
+export const GET = route(async (req, _params, user) => {
   const url = new URL(req.url);
   const bookId = url.searchParams.get("bookId");
   const chapterId = url.searchParams.get("chapterId") || undefined;
@@ -23,9 +24,11 @@ export const GET = route(async (req, _params, _user) => {
     throw new HttpError(404, "Book not found.");
   }
 
+  const readable = await questionReadWhere(user);
   const questions = await prisma.question.findMany({
     where: {
       bookId,
+      ...(readable ? { AND: [readable] } : {}),
       ...(chapterId ? { chapterId } : {}),
       ...(type ? { type } : {}),
       ...(difficulty ? { difficulty } : {}),

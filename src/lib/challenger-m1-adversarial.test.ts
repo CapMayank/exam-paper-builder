@@ -666,7 +666,7 @@ describe("Adversarial Empirical Probe: API Defects Regression (Milestone 1)", ()
         const resHOD = await deletePaper(new Request(`http://localhost/api/papers/${paperId}`, { method: "DELETE" }), {
           params: Promise.resolve({ id: paperId }),
         });
-        expect(resHOD.status).toBe(403);
+        expect(resHOD.status).toBe(404); // outside their classes the record is hidden, not just locked
 
         // Verify paper still exists in database
         const dbPaper = await prisma.paper.findUnique({ where: { id: paperId } });

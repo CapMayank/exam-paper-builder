@@ -322,7 +322,7 @@ describe("Milestone 1.2 Challenger Empirical State Machine & Finalized Lock Harn
       });
       const res = await patchPaper(req, { params: Promise.resolve({ id: paperFinalUnlockId }) });
 
-      expect(res.status).toBe(403);
+      expect(res.status).toBe(404); // outside their classes the record is hidden, not just locked
 
       const paperInDb = await prisma.paper.findUnique({ where: { id: paperFinalUnlockId } });
       expect(paperInDb?.status).toBe("FINAL");
@@ -413,7 +413,7 @@ describe("Milestone 1.2 Challenger Empirical State Machine & Finalized Lock Harn
       });
       const res = await deletePaper(req, { params: Promise.resolve({ id: paperFinalDeleteId }) });
 
-      expect(res.status).toBe(403);
+      expect(res.status).toBe(404); // outside their classes the record is hidden, not just locked
 
       const paperInDb = await prisma.paper.findUnique({ where: { id: paperFinalDeleteId } });
       expect(paperInDb).not.toBeNull();

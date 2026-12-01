@@ -63,6 +63,11 @@ export function route(
         }
       }
       const params = ctx?.params ? await ctx.params : {};
+      if (user) {
+        // papers and questions outside a Teacher's classes stay hidden on every route that names one by id
+        const { assertReadAccessForPath } = await import("./readAccess");
+        await assertReadAccessForPath(user, new URL(req.url).pathname, params);
+      }
       const changes = user && WRITE_METHODS.has(req.method);
       const audit = { audited: false };
       const result = changes

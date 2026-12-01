@@ -374,9 +374,9 @@ describe("Milestone 1 RBAC Adversarial Stress Challenge Suite", () => {
       const res = await deletePaperItem(req, {
         params: Promise.resolve({ id: paperB_draftId, itemId: paperB_itemId }),
       });
-      expect(res.status).toBe(403);
+      expect(res.status).toBe(404); // outside their classes the record is hidden, not just locked
       const json = await res.json();
-      expect(json.error).toContain("Only the paper's creator, a teacher assigned to this class and subject, or an Administrator");
+      expect(json.error).toBe("Paper not found");
     });
 
     it("Probe 1.3: Cross-paper question replacement on Teacher B's paper returns HTTP 403", async () => {
@@ -395,7 +395,7 @@ describe("Milestone 1 RBAC Adversarial Stress Challenge Suite", () => {
       const res = await patchPaperItem(req, {
         params: Promise.resolve({ id: paperB_draftId, itemId: paperB_itemId }),
       });
-      expect(res.status).toBe(403);
+      expect(res.status).toBe(404); // outside their classes the record is hidden, not just locked
     });
 
     it("Probe 1.4: Cross-paper alternate (OR) choice mutation returns HTTP 403", async () => {
@@ -414,7 +414,7 @@ describe("Milestone 1 RBAC Adversarial Stress Challenge Suite", () => {
       const res = await patchPaperItem(req, {
         params: Promise.resolve({ id: paperB_draftId, itemId: paperB_itemId }),
       });
-      expect(res.status).toBe(403);
+      expect(res.status).toBe(404); // outside their classes the record is hidden, not just locked
     });
 
     it("Probe 1.5: Teacher attempting to steal paper ownership via createdById in PATCH body is denied (403)", async () => {
@@ -430,7 +430,7 @@ describe("Milestone 1 RBAC Adversarial Stress Challenge Suite", () => {
       const res = await patchPaper(req, {
         params: Promise.resolve({ id: paperB_draftId }),
       });
-      expect(res.status).toBe(403);
+      expect(res.status).toBe(404); // outside their classes the record is hidden, not just locked
 
       // Verify paper owner in DB was NOT changed
       const current = await prisma.paper.findUnique({ where: { id: paperB_draftId } });
@@ -470,9 +470,9 @@ describe("Milestone 1 RBAC Adversarial Stress Challenge Suite", () => {
       const patchRes = await patchQuestion(patchReq, {
         params: Promise.resolve({ id: orphanQuestionId }),
       });
-      expect(patchRes.status).toBe(403);
+      expect(patchRes.status).toBe(404); // outside their classes the record is hidden, not just locked
       const patchJson = await patchRes.json();
-      expect(patchJson.error).toContain("Forbidden: you can edit your own questions");
+      expect(patchJson.error).toBe("Question not found");
 
       // PUT orphan question
       const putReq = new Request(`http://localhost/api/questions/${orphanQuestionId}`, {
@@ -493,7 +493,7 @@ describe("Milestone 1 RBAC Adversarial Stress Challenge Suite", () => {
       const putRes = await putQuestion(putReq, {
         params: Promise.resolve({ id: orphanQuestionId }),
       });
-      expect(putRes.status).toBe(403);
+      expect(putRes.status).toBe(404); // hidden outside their classes
 
       // DELETE orphan question
       const delReq = new Request(`http://localhost/api/questions/${orphanQuestionId}`, {
@@ -503,7 +503,7 @@ describe("Milestone 1 RBAC Adversarial Stress Challenge Suite", () => {
       const delRes = await deleteQuestion(delReq, {
         params: Promise.resolve({ id: orphanQuestionId }),
       });
-      expect(delRes.status).toBe(403);
+      expect(delRes.status).toBe(404); // hidden outside their classes
     });
 
     it("Probe 1.8: Administrator CAN curate legacy orphan questions with HTTP 200", async () => {
@@ -535,7 +535,7 @@ describe("Milestone 1 RBAC Adversarial Stress Challenge Suite", () => {
       const res = await patchPaper(req, {
         params: Promise.resolve({ id: orphanPaperId }),
       });
-      expect(res.status).toBe(403);
+      expect(res.status).toBe(404); // outside their classes the record is hidden, not just locked
     });
   });
 

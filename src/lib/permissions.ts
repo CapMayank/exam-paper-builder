@@ -11,9 +11,9 @@
  *                 Subject Teacher  (assignment with a subject name)  → that subject of that class
  *  - EXAM_CELL  exams: date sheets, paper readiness and printing, audit log; reads papers and blueprints.
  *
- * Everyone can browse and print the whole bank. Writes are limited to the assigned scope, except that a
- * creator always keeps edit rights on their own draft papers and their own questions. FINAL papers are
- * locked to everyone but the Admins.
+ * Admins and the Exam Cell read every paper and question. A Teacher reads and writes only inside their assigned
+ * scope, except that a creator always keeps their own papers and questions (edit rights on drafts only).
+ * FINAL papers are locked to everyone but the Admins.
  *
  * Assignments match on class and subject *names* (as stored on Book.className / Book.subject), so they
  * survive academic rollover, which recreates classes and books for the new session.
@@ -102,6 +102,34 @@ export type QuestionRef = { createdById?: string | null; book?: BookRef };
 export function canModifyQuestion(actor: Actor | null | undefined, question: QuestionRef): boolean {
   if (!actor) return false;
   if (isAdmin(actor)) return true;
+  if (question.createdById && question.createdById === actor.id) return true;
+  return canManageScope(actor, bookScope(question.book));
+}
+
+/**
+ * Reading papers and questions. Admins and the Exam Cell read everything; a Teacher reads only their own work
+ * and what lies inside their assigned classes and subjects, so a paper cannot leak to teachers of other classes.
+ */
+export function canReadAll(actor: Actor | null | undefined): boolean {
+  if (!actor) return false;
+  return isAdmin(actor) || normalizeRole(actor.role) === "EXAM_CELL";
+}
+
+export function canReadBook(actor: Actor | null | undefined, book: BookRef): boolean {
+  if (canReadAll(actor)) return true;
+  return canManageScope(actor, bookScope(book));
+}
+
+export function canReadPaper(actor: Actor | null | undefined, paper: PaperRef): boolean {
+  if (!actor) return false;
+  if (canReadAll(actor)) return true;
+  if (paper.createdById && paper.createdById === actor.id) return true;
+  return canManageScope(actor, bookScope(paper.blueprint?.book));
+}
+
+export function canReadQuestion(actor: Actor | null | undefined, question: QuestionRef): boolean {
+  if (!actor) return false;
+  if (canReadAll(actor)) return true;
   if (question.createdById && question.createdById === actor.id) return true;
   return canManageScope(actor, bookScope(question.book));
 }

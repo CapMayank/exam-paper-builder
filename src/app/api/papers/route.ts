@@ -8,11 +8,15 @@ import { loadPaperView, toPlacedItems } from "@/lib/papers";
 import { linkNewPaper } from "@/lib/exams/server";
 import { createPaperFromBlueprint } from "@/lib/paperCreate";
 import { prisma } from "@/lib/prisma";
+import { paperReadWhere } from "@/lib/readAccess";
 import { paperCreateSchema } from "@/lib/schemas";
 
-export const GET = route(async (req) => {
+export const GET = route(async (req, _params, user) => {
   const scope = scopeFromRequest(req);
+  // a Teacher sees only the papers of their own classes and subjects, and their own
+  const readable = await paperReadWhere(user);
   const allPapers = await prisma.paper.findMany({
+    ...(readable ? { where: readable } : {}),
     orderBy: { updatedAt: "desc" },
     include: {
       slotMoves: true,
