@@ -4,6 +4,7 @@ import { assertCanModifyPaper, finaliseBlocker, loadPaperView } from "@/lib/pape
 import { prisma } from "@/lib/prisma";
 import { paperUpdateSchema } from "@/lib/schemas";
 import { layoutForSubject } from "@/lib/drawingPaper";
+import { WORKSHEET_MODE } from "@/lib/constants";
 
 export const GET = route(async (_req, { id }) => {
   const paper = await loadPaperView(id);
@@ -48,11 +49,28 @@ export const PATCH = route(async (req, { id }, user) => {
 export const DELETE = route(async (_req, { id }, user) => {
   const paper = await prisma.paper.findUnique({
     where: { id },
-    select: { status: true, title: true, createdById: true, blueprint: { select: { book: { select: { className: true, subject: true } } } } },
+    select: {
+      status: true,
+      title: true,
+      createdById: true,
+      blueprint: { select: { curriculumMode: true, book: { select: { className: true, subject: true } } } },
+      items: { select: { questionId: true, orQuestionId: true } },
+    },
   });
   if (!paper) throw new HttpError(404, "Paper not found");
   assertCanModifyPaper(user, paper);
   await prisma.paper.delete({ where: { id } });
+
+  // A Nursery–KG worksheet's activities are made for it alone (they cannot be reused), so they leave the
+  // question bank with it, unless another paper (a copy of the worksheet) still uses them.
+  if (paper.blueprint.curriculumMode === WORKSHEET_MODE) {
+    const ids = paper.items.flatMap((it) => (it.orQuestionId ? [it.questionId, it.orQuestionId] : [it.questionId]));
+    if (ids.length) {
+      await prisma.question.deleteMany({
+        where: { id: { in: ids }, paperQuestions: { none: {} }, orPaperQuestions: { none: {} } },
+      });
+    }
+  }
 
   // Clean up any unreferenced shuffled variant questions created for this paper
   await prisma.question.deleteMany({
