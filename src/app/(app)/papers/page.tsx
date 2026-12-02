@@ -10,6 +10,7 @@ import { NewWorksheetModal } from "@/components/NewWorksheetModal";
 import { PaperRow } from "@/components/PaperRow";
 import { EmptyState, ErrorBanner, Field, ListSkeleton, Modal, PageHeader, Spinner, useConfirm, useToast } from "@/components/ui";
 import { normalizeSession, useAcademicSession } from "@/lib/academicSession";
+import { useCurrentExam } from "@/lib/currentExam";
 import { canManageScope, canModifyPaper, hasAnyWriteScope, type Actor } from "@/lib/permissions";
 import { api } from "@/lib/client";
 import { ACADEMIC_SESSIONS, DEFAULT_ACADEMIC_SESSION, DEFAULT_SCHOOL_NAME, EXAM_TYPES, EXAM_TYPE_LABEL, LAYOUTS, LAYOUT_LABEL, defaultLayoutForClass, isPrePrimaryClass, resolvePaperExamType, sortClassNames, type ExamType } from "@/lib/constants";
@@ -24,6 +25,7 @@ export default function PapersPage() {
   const toast = useToast();
   const confirm = useConfirm();
   const { currentSession } = useAcademicSession();
+  const { active: activeExam } = useCurrentExam();
   const [papers, setPapers] = useState<PaperListItem[]>([]);
   const [blueprints, setBlueprints] = useState<Blueprint[]>([]);
   const [loaded, setLoaded] = useState(false);
@@ -60,6 +62,12 @@ export default function PapersPage() {
   useEffect(() => {
     setSessionFilter(currentSession);
   }, [currentSession]);
+
+  // the list opens on the active exam's papers, and follows the exam switcher
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- follow the exam switcher
+    setExamFilter(activeExam?.examType ?? "ALL");
+  }, [activeExam]);
 
   useEffect(() => {
     if (typeof window === "undefined") return;

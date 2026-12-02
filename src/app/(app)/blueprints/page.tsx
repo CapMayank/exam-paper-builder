@@ -25,7 +25,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AcademicRolloverModal } from "@/components/AcademicRolloverModal";
 import { AIBlueprintModal } from "@/components/AIBlueprintModal";
 import { BlueprintJsonModal } from "@/components/BlueprintJsonModal";
@@ -42,6 +42,8 @@ import {
   useToast,
 } from "@/components/ui";
 import { normalizeSession, useAcademicSession } from "@/lib/academicSession";
+import { useCurrentExam } from "@/lib/currentExam";
+import { filterExamTypeOnArrival } from "@/lib/exams/currentExamRules";
 import { blueprintTotalMarks } from "@/lib/blueprint";
 import { canManageScope, hasAnyWriteScope, type Actor } from "@/lib/permissions";
 import { api } from "@/lib/client";
@@ -77,6 +79,7 @@ export default function BlueprintsPage() {
   const toast = useToast();
   const confirm = useConfirm();
   const { currentSession, setSession, availableSessions } = useAcademicSession();
+  const { ready: examReady, active: activeExam } = useCurrentExam();
 
   const [items, setItems] = useState<Blueprint[]>([]);
   const [classes, setClasses] = useState<AcademicClassDto[]>([]);
@@ -122,9 +125,12 @@ export default function BlueprintsPage() {
 
   // The filters survive leaving the page (editing or creating a blueprint) and coming back.
   const [filtersReady, setFiltersReady] = useState(false);
+  // the exam the filters were last set for: a different active exam resets the exam-type filter to it
+  const filtersExamId = useRef<string | null>(null);
   useEffect(() => {
+    if (!examReady || filtersReady) return;
     const sp = new URLSearchParams(window.location.search);
-    let stored: Partial<Record<"cls" | "sub" | "exam" | "q", string>> = {};
+    let stored: Partial<Record<"cls" | "sub" | "exam" | "q" | "examId", string>> = {};
     try {
       stored = JSON.parse(sessionStorage.getItem(FILTER_KEY) || "{}");
     } catch {}
@@ -133,7 +139,8 @@ export default function BlueprintsPage() {
     const sub = sp.get("subject");
     setClassFilter(cls ?? stored.cls ?? "ALL");
     setSubjectFilter(sub ?? (cls ? "ALL" : stored.sub) ?? "ALL");
-    setExamTypeFilter(stored.exam ?? "ALL");
+    setExamTypeFilter(filterExamTypeOnArrival(stored, activeExam));
+    filtersExamId.current = activeExam?.id ?? null;
     setSearchQuery(stored.q ?? "");
     const saved = sp.get("saved");
     if (saved) {
@@ -147,12 +154,19 @@ export default function BlueprintsPage() {
       window.scrollTo({ top: 0 });
     }
     setFiltersReady(true);
-  }, []);
+  }, [examReady, filtersReady, activeExam]);
+
+  useEffect(() => {
+    if (!filtersReady || filtersExamId.current === (activeExam?.id ?? null)) return;
+    filtersExamId.current = activeExam?.id ?? null;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- follow the exam switcher
+    setExamTypeFilter(activeExam?.examType ?? "ALL");
+  }, [filtersReady, activeExam]);
 
   useEffect(() => {
     if (!filtersReady) return;
     try {
-      sessionStorage.setItem(FILTER_KEY, JSON.stringify({ cls: classFilter, sub: subjectFilter, exam: examTypeFilter, q: searchQuery }));
+      sessionStorage.setItem(FILTER_KEY, JSON.stringify({ cls: classFilter, sub: subjectFilter, exam: examTypeFilter, q: searchQuery, examId: filtersExamId.current ?? undefined }));
     } catch {}
   }, [filtersReady, classFilter, subjectFilter, examTypeFilter, searchQuery]);
 
@@ -696,7 +710,9 @@ export default function BlueprintsPage() {
           title={
             classFilter !== "ALL" || subjectFilter !== "ALL"
               ? `No blueprints for ${classFilter !== "ALL" ? classFilter : ""} ${subjectFilter !== "ALL" ? `· ${subjectFilter}` : ""}`
-              : "No matching blueprints"
+              : activeExam && examTypeFilter === activeExam.examType
+                ? `No ${EXAM_TYPE_LABEL[activeExam.examType]} blueprints yet`
+                : "No matching blueprints"
           }
           description={
             classFilter !== "ALL" || subjectFilter !== "ALL"
