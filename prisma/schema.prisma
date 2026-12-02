@@ -581,3 +581,23 @@ model PresetOverride {
   @@unique([kind, presetId])
   @@map("preset_overrides")
 }
+
+// The school's picture library: every picture uploaded to a worksheet, named and sorted (by the AI when on) so
+// any teacher can find and reuse it. Removing one from the library leaves the file, which worksheets may still use.
+model Picture {
+  id             String   @id @default(cuid())
+  url            String   @unique // /api/uploads/<name>
+  name           String
+  category       String   @default("Other") // one of PICTURE_CATEGORIES in src/lib/pictureLibrary.ts
+  tags           String   @default("") // comma-separated, lowercase
+  subject        String   @default("")
+  labelledByAi   Boolean  @default(false)
+  uploadedById   String?
+  uploadedByName String   @default("")
+  createdAt      DateTime @default(now())
+  lastUsedAt     DateTime @default(now())
+
+  @@index([category])
+  @@index([lastUsedAt])
+  @@map("pictures")
+}

@@ -113,6 +113,7 @@ export function EditablePicture({ onPick, uploadsOnly, children }: { clipartId?:
       <ClipartPickerModal
         isOpen={open}
         title={uploadsOnly ? "Upload your own picture" : "Change picture"}
+        subject={ctx.subject}
         onClose={() => setOpen(false)}
         onSelect={(item) => {
           if ("customUrl" in item) onPick({ customUrl: item.customUrl });
