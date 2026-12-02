@@ -11,6 +11,7 @@ import { PaperRow } from "@/components/PaperRow";
 import { EmptyState, ErrorBanner, Field, ListSkeleton, Modal, PageHeader, Spinner, useConfirm, useToast } from "@/components/ui";
 import { normalizeSession, useAcademicSession } from "@/lib/academicSession";
 import { useCurrentExam } from "@/lib/currentExam";
+import { blueprintsForExam, copySources, type CopySource } from "@/lib/exams/currentExamRules";
 import { canManageScope, canModifyPaper, hasAnyWriteScope, type Actor } from "@/lib/permissions";
 import { api } from "@/lib/client";
 import { ACADEMIC_SESSIONS, DEFAULT_ACADEMIC_SESSION, DEFAULT_SCHOOL_NAME, EXAM_TYPES, EXAM_TYPE_LABEL, LAYOUTS, LAYOUT_LABEL, defaultLayoutForClass, isPrePrimaryClass, resolvePaperExamType, sortClassNames, type ExamType } from "@/lib/constants";
@@ -46,6 +47,8 @@ export default function PapersPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [modalClassFilter, setModalClassFilter] = useState<string>("ALL");
   const [modalSubjectFilter, setModalSubjectFilter] = useState<string>("ALL");
+  const [examYearBooks, setExamYearBooks] = useState<{ id: string; className: string; subject: string }[]>([]);
+  const [copying, setCopying] = useState<string | null>(null);
   const [form, setForm] = useState({
     title: "",
     blueprintId: "",
@@ -104,13 +107,22 @@ export default function PapersPage() {
     void load();
   }, [load]);
 
+  // New paper offers only the active exam's blueprints (all of them when no exam is current)
+  const examBlueprints = useMemo(() => blueprintsForExam(blueprints, activeExam), [blueprints, activeExam]);
+
   function openCreate() {
-    const matchingBlueprints = blueprints.filter((b) => {
+    if (activeExam) {
+      api<{ id: string; className: string; subject: string }[]>(`/api/books?session=${encodeURIComponent(activeExam.academicSession)}`).then(
+        setExamYearBooks,
+        () => setExamYearBooks([]),
+      );
+    }
+    const matchingBlueprints = examBlueprints.filter((b) => {
       if (classFilter !== "ALL" && b.book.className !== classFilter) return false;
       if (subjectFilter !== "ALL" && b.book.subject !== subjectFilter) return false;
       return true;
     });
-    const defaultBp = matchingBlueprints[0] || blueprints.find((b) => b.id === form.blueprintId) || blueprints[0];
+    const defaultBp = matchingBlueprints[0] || examBlueprints.find((b) => b.id === form.blueprintId) || examBlueprints[0];
     setModalClassFilter(defaultBp?.book.className || classFilter);
     setModalSubjectFilter(defaultBp?.book.subject || subjectFilter);
     setForm((f) => {
@@ -230,12 +242,59 @@ export default function PapersPage() {
 
   const modalBlueprintClass = blueprints.find((b) => b.id === form.blueprintId)?.book.className;
   const modalFilteredBlueprints = useMemo(() => {
-    return blueprints.filter((b) => {
+    return examBlueprints.filter((b) => {
       if (modalClassFilter !== "ALL" && b.book.className !== modalClassFilter) return false;
       if (modalSubjectFilter !== "ALL" && b.book.subject !== modalSubjectFilter) return false;
       return true;
     });
-  }, [blueprints, modalClassFilter, modalSubjectFilter]);
+  }, [examBlueprints, modalClassFilter, modalSubjectFilter]);
+
+  const modalCopySources = useMemo<CopySource[]>(() => {
+    if (!activeExam || modalClassFilter === "ALL" || modalSubjectFilter === "ALL") return [];
+    return copySources({ blueprints, exam: activeExam, className: modalClassFilter, subject: modalSubjectFilter, booksInExamYear: examYearBooks });
+  }, [blueprints, activeExam, modalClassFilter, modalSubjectFilter, examYearBooks]);
+
+  function pickBlueprint(nextBp: Blueprint | undefined, pool: Blueprint[] = blueprints) {
+    setForm((f) => {
+      const shouldUpdateTitle = !f.title.trim() || pool.some((b) => b.name === f.title.trim() || f.title.startsWith(b.name));
+      const resolved = nextBp
+        ? resolveBoardAndSubjectCode({
+            subject: nextBp.book.subject,
+            className: nextBp.book.className,
+            explicitSubjectCode: nextBp.subjectCode,
+            schoolName: f.schoolName,
+            blueprintName: nextBp.name,
+            academicSession: f.academicSession,
+          })
+        : null;
+      return {
+        ...f,
+        blueprintId: nextBp?.id ?? "",
+        examType: (nextBp?.examType as ExamType) || f.examType,
+        ...(nextBp ? { layout: defaultLayoutForClass(nextBp.book.className) } : {}),
+        ...(resolved?.subjectCode || nextBp?.subjectCode ? { subjectCode: resolved?.subjectCode || nextBp?.subjectCode || "" } : {}),
+        ...(nextBp && shouldUpdateTitle ? { title: `${nextBp.name} (${f.paperSet || "SET A"})` } : {}),
+      };
+    });
+  }
+
+  async function copyIntoExam(c: CopySource) {
+    if (!activeExam) return;
+    setCopying(c.source.id);
+    try {
+      const created = await api<Blueprint>(`/api/blueprints/${c.source.id}/copy-to-exam`, {
+        method: "POST",
+        json: { examType: activeExam.examType, academicSession: activeExam.academicSession, bookId: c.targetBookId },
+      });
+      setBlueprints((all) => [created, ...all]);
+      pickBlueprint(created, [created, ...blueprints]);
+      toast.success(`Copied into ${EXAM_TYPE_LABEL[activeExam.examType]}. Check its chapters before building the paper.`);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Could not copy the blueprint");
+    } finally {
+      setCopying(null);
+    }
+  }
 
   const filteredPapers = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
@@ -702,7 +761,8 @@ export default function PapersPage() {
                       const nextCls = e.target.value;
                       setModalClassFilter(nextCls);
                       setModalSubjectFilter("ALL");
-                      const matching = blueprints.filter((b) => nextCls === "ALL" || b.book.className === nextCls);
+                      const matching = examBlueprints.filter((b) => nextCls === "ALL" || b.book.className === nextCls);
+                      if (!matching[0]) pickBlueprint(undefined);
                       if (matching[0]) {
                         setForm((f) => {
                           const resolved = resolveBoardAndSubjectCode({
@@ -738,11 +798,12 @@ export default function PapersPage() {
                     onChange={(e) => {
                       const nextSubj = e.target.value;
                       setModalSubjectFilter(nextSubj);
-                      const matching = blueprints.filter(
+                      const matching = examBlueprints.filter(
                         (b) =>
                           (modalClassFilter === "ALL" || b.book.className === modalClassFilter) &&
                           (nextSubj === "ALL" || b.book.subject === nextSubj),
                       );
+                      if (!matching[0]) pickBlueprint(undefined);
                       if (matching[0]) {
                         setForm((f) => {
                           const resolved = resolveBoardAndSubjectCode({
@@ -779,30 +840,7 @@ export default function PapersPage() {
                     className="input bg-white"
                     required
                     value={form.blueprintId}
-                    onChange={(e) => {
-                      const nextBp = blueprints.find((b) => b.id === e.target.value);
-                      const shouldUpdateTitle = !form.title.trim() || blueprints.some((b) => b.name === form.title.trim() || form.title.startsWith(b.name));
-                      const resolved = nextBp
-                        ? resolveBoardAndSubjectCode({
-                            subject: nextBp.book.subject,
-                            className: nextBp.book.className,
-                            explicitSubjectCode: nextBp.subjectCode,
-                            schoolName: form.schoolName,
-                            blueprintName: nextBp.name,
-                            academicSession: form.academicSession,
-                          })
-                        : null;
-                      setForm({
-                        ...form,
-                        blueprintId: e.target.value,
-                        examType: (nextBp?.examType as ExamType) || "ANNUAL",
-                        ...(nextBp ? { layout: defaultLayoutForClass(nextBp.book.className) } : {}),
-                        ...(resolved?.subjectCode || nextBp?.subjectCode
-                          ? { subjectCode: resolved?.subjectCode || nextBp?.subjectCode || "" }
-                          : {}),
-                        ...(nextBp && shouldUpdateTitle ? { title: `${nextBp.name} (${form.paperSet || "SET A"})` } : {}),
-                      });
-                    }}
+                    onChange={(e) => pickBlueprint(blueprints.find((b) => b.id === e.target.value))}
                   >
                     {modalFilteredBlueprints.map((b) => (
                       <option key={b.id} value={b.id}>
@@ -811,6 +849,32 @@ export default function PapersPage() {
                     ))}
                   </select>
                 </Field>
+
+                {activeExam && modalFilteredBlueprints.length === 0 && (
+                  <div className="sm:col-span-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+                    <p className="font-medium">
+                      No {EXAM_TYPE_LABEL[activeExam.examType]} blueprint
+                      {modalClassFilter !== "ALL" ? ` for ${modalClassFilter}${modalSubjectFilter !== "ALL" ? ` ${modalSubjectFilter}` : ""}` : ""} yet.
+                    </p>
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      {modalCopySources.map((c) => (
+                        <button key={c.source.id} type="button" className="btn btn-secondary btn-sm" disabled={copying !== null} onClick={() => copyIntoExam(c)}>
+                          Copy from {EXAM_TYPE_LABEL[c.examType]}
+                          {normalizeSession(c.source.academicSession) !== normalizeSession(activeExam.academicSession) ? ` ${normalizeSession(c.source.academicSession)}` : ""}
+                        </button>
+                      ))}
+                      <Link
+                        href={`/blueprints/setup${modalClassFilter !== "ALL" ? `?className=${encodeURIComponent(modalClassFilter)}${modalSubjectFilter !== "ALL" ? `&subject=${encodeURIComponent(modalSubjectFilter)}` : ""}` : ""}`}
+                        className="btn btn-ghost btn-sm"
+                      >
+                        Create new
+                      </Link>
+                    </div>
+                    {modalClassFilter === "ALL" || modalSubjectFilter === "ALL" ? (
+                      <p className="mt-1 text-xs">Choose the class and subject to see what can be copied.</p>
+                    ) : null}
+                  </div>
+                )}
 
                 <Field label="Examination Term (Blueprint Specification)" helper="Defined and locked by the selected Blueprint.">
                   <div className="input bg-slate-50 flex items-center justify-between font-semibold text-slate-800">

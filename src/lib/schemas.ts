@@ -383,6 +383,13 @@ export const examCreateSchema = z.object({
 
 export const currentExamSchema = z.object({ examId: z.string().min(1).nullable() });
 
+/** Copy a blueprint into an exam: its type and year, on that year's book of the same class and subject. */
+export const copyBlueprintToExamSchema = z.object({
+  examType: z.enum(EXAM_TYPES),
+  academicSession: examSession,
+  bookId: z.string().min(1),
+});
+
 export const examUpdateSchema = z
   .object({
     name: text(160),
