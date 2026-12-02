@@ -26,7 +26,9 @@ import { api } from "@/lib/client";
 import { USER_ROLE_LABEL } from "@/lib/constants";
 import { normalizeRole } from "@/lib/permissions";
 import { AcademicSessionProvider } from "@/lib/academicSession";
+import { CurrentExamProvider } from "@/lib/currentExam";
 import { AcademicSessionSelector } from "./AcademicSessionSelector";
+import { CurrentExamSelector } from "./CurrentExamSelector";
 import { ViewScopeBar } from "./ViewScopeBar";
 import { BrandMark } from "./BrandMark";
 import { UiProvider } from "./ui";
@@ -217,6 +219,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   return (
     <UiProvider>
       <AcademicSessionProvider>
+      <CurrentExamProvider>
         <a
           href="#main"
           className="no-print sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[90] focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:shadow-lg"
@@ -297,6 +300,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <div className="ml-auto flex shrink-0 items-center gap-2">
             <ViewScopeBar role={user?.role} />
             <AcademicSessionSelector compact tone="light" />
+            <CurrentExamSelector compact />
           </div>
         </header>
 
@@ -307,6 +311,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         >
           <ViewScopeBar role={user?.role} />
           <AcademicSessionSelector tone="light" />
+          <CurrentExamSelector />
         </div>
 
         {/* Mobile drawer */}
@@ -371,6 +376,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             {children}
           </main>
         </div>
+      </CurrentExamProvider>
       </AcademicSessionProvider>
     </UiProvider>
   );
