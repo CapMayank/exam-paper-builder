@@ -9,6 +9,7 @@ import { paperCreateSchema } from "@/lib/schemas";
 import { STANDARD_CURRICULUM_PRESETS } from "@/lib/curriculumPresets";
 import { isSubjectMatching } from "@/lib/schoolCurriculum";
 import { importIntoSubjectBook } from "@/lib/subjectBooks";
+import { setCurrentExam } from "./currentExam";
 import { formatDMY, todayIST } from "./dates";
 import { checkAddClass, checkAddDate, checkCellSubjects, checkMoveDate, copyLayout } from "./grid";
 import { paperCandidateWhere, pickPaper } from "./paperMatch";
@@ -112,9 +113,11 @@ export async function listExams(): Promise<ExamListItem[]> {
   return [...upcoming, ...past];
 }
 
-export async function createExam(input: { name: string; examType: string; academicSession: string }, user: SessionUser) {
-  const exam = await prisma.exam.create({ data: { ...input, createdById: user.id } });
-  await recordAudit(user, "EXAM_CREATE", "EXAM", exam.id, input);
+export async function createExam(input: { name: string; examType: string; academicSession: string; makeCurrent?: boolean }, user: SessionUser) {
+  const { makeCurrent, ...data } = input;
+  const exam = await prisma.exam.create({ data: { ...data, createdById: user.id } });
+  await recordAudit(user, "EXAM_CREATE", "EXAM", exam.id, data);
+  if (makeCurrent) await setCurrentExam(exam.id, user);
   return loadExamView(exam.id);
 }
 

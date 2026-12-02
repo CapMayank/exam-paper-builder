@@ -377,7 +377,11 @@ export const examCreateSchema = z.object({
   name: text(160),
   examType: z.enum(EXAM_TYPES),
   academicSession: examSession,
+  /** Also make it the school's current exam. */
+  makeCurrent: z.boolean().optional().default(false),
 });
+
+export const currentExamSchema = z.object({ examId: z.string().min(1).nullable() });
 
 export const examUpdateSchema = z
   .object({
