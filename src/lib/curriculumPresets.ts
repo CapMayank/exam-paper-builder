@@ -1,6 +1,7 @@
 import type { StandardCurriculumPreset } from "./syllabusImport";
 import { MINOR_SUBJECT_BOOK_PRESETS } from "./minorSubjectPresets";
 import { SCHOOL_CLASS_1_TO_8_PRESETS } from "./schoolBookPresets";
+import { DISASTER_MANAGEMENT_BOOK_PRESETS } from "./disasterManagementPresets";
 
 export const STANDARD_CURRICULUM_PRESETS: StandardCurriculumPreset[] = [
   // ==========================================
@@ -150,6 +151,8 @@ export const STANDARD_CURRICULUM_PRESETS: StandardCurriculumPreset[] = [
   ...SCHOOL_CLASS_1_TO_8_PRESETS,
   // General Knowledge and Drawing, Nursery to Class 8 (topic lists: the school uses no textbook)
   ...MINOR_SUBJECT_BOOK_PRESETS,
+  // Disaster Management, Class 10 and 12 (school topic lists: MPBSE prints no syllabus for it)
+  ...DISASTER_MANAGEMENT_BOOK_PRESETS,
 
   // ==========================================
   // CLASS 9 (Secondary)
