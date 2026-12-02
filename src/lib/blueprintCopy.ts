@@ -85,7 +85,7 @@ export function copiedName(name: string, from: { examType: string; session: stri
   const fromLabel = EXAM_TYPE_LABEL[from.examType as ExamType];
   const toLabel = EXAM_TYPE_LABEL[to.examType];
   let out = name.replace(/\[\s*20\d\d[–-]\d\d\s*\]/, `[${to.session}]`);
-  const typeRe = fromLabel ? new RegExp(fromLabel.replace(/[\s-]+/g, "[\s-]*"), "i") : null;
+  const typeRe = fromLabel ? new RegExp(fromLabel.replace(/[\s-]+/g, () => String.raw`[\s-]*`), "i") : null;
   if (typeRe && typeRe.test(out)) out = out.replace(typeRe, toLabel);
   else if (!out.toLowerCase().includes(toLabel.toLowerCase())) out = `${out} — ${toLabel}`;
   return out;

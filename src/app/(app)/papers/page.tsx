@@ -142,7 +142,7 @@ export default function PapersPage() {
         ...f,
         title: initialTitle,
         blueprintId: defaultBp?.id || "",
-        examType: (defaultBp?.examType as ExamType) || "ANNUAL",
+        examType: (defaultBp?.examType as ExamType) || activeExam?.examType || "ANNUAL",
         layout: defaultBp ? defaultLayoutForClass(defaultBp.book.className) : f.layout,
         schoolName,
         paperSet: f.paperSet || "SET A",

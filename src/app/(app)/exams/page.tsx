@@ -34,7 +34,7 @@ export default function ExamsPage() {
   const router = useRouter();
   const toast = useToast();
   const confirm = useConfirm();
-  const { currentSession } = useAcademicSession();
+  const { currentSession, setSession } = useAcademicSession();
   const currentExam = useCurrentExam();
   const [exams, setExams] = useState<ExamListItem[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -61,6 +61,8 @@ export default function ExamsPage() {
     try {
       const exam = await api<ExamView>("/api/exams", { method: "POST", json: { ...form, makeCurrent: form.makeCurrent ?? true } });
       await currentExam.reload();
+      // a new current exam in another year: move the year switcher to it, so it is the active exam here too
+      if (form.makeCurrent ?? true) setSession(form.academicSession);
       router.push(`/exams/${exam.id}?tab=sheet`);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Could not create the exam");

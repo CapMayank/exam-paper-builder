@@ -82,3 +82,15 @@ describe("copy a blueprint into another exam", () => {
     expect(r.status).toBe(400);
   });
 });
+
+describe("copiedName", () => {
+  it("swaps a spaced exam-type label", async () => {
+    const { copiedName } = await import("./blueprintCopy");
+    expect(copiedName("Half Yearly Hindi", { examType: "HALF_YEARLY", session: "2026–27" }, { examType: "ANNUAL", session: "2026–27" })).toBe("Annual Hindi");
+    expect(copiedName("Unit Test Maths", { examType: "UNIT_TEST", session: "2026–27" }, { examType: "ANNUAL", session: "2026–27" })).toBe("Annual Maths");
+  });
+  it("swaps the year tag", async () => {
+    const { copiedName } = await import("./blueprintCopy");
+    expect(copiedName("[2025–26] Annual Hindi", { examType: "ANNUAL", session: "2025–26" }, { examType: "ANNUAL", session: "2026–27" })).toBe("[2026–27] Annual Hindi");
+  });
+});
