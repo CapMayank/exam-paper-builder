@@ -3,11 +3,12 @@ import { HttpError, type SessionUser } from "@/lib/api";
 import { recordAudit } from "@/lib/audit";
 import { EXAM_TYPES, type ExamType } from "@/lib/constants";
 import { prisma } from "@/lib/prisma";
+import type { ExamOption } from "./types";
+
+export type { ExamOption };
 
 /** The school-wide exam everyone works on by default (one SchoolSetting row; missing = no current exam). */
 const KEY = "currentExamId";
-
-export type ExamOption = { id: string; name: string; examType: ExamType; academicSession: string };
 
 const select = { id: true, name: true, examType: true, academicSession: true } as const;
 const asOption = (e: { id: string; name: string; examType: string; academicSession: string }): ExamOption => ({ ...e, examType: e.examType as ExamType });
