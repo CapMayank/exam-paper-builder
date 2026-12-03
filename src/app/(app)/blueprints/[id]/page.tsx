@@ -98,6 +98,8 @@ function BlueprintEditor({ params, searchParams }: PageProps<"/blueprints/[id]">
   const [durationMin, setDurationMin] = useState(60);
   const [subjectCode, setSubjectCode] = useState("");
   const [marks, setMarks] = useState<Record<string, number>>({});
+  // chapters left out of this exam; every other chapter is in it, a 0-mark one with no fixed share of the marks
+  const [excluded, setExcluded] = useState<Record<string, true>>({});
   // quota groups: lessons of one unit share a quota (the scheme allocates marks by unit)
   const [unitKeys, setUnitKeys] = useState<Record<string, { key: string; title: string }>>({});
   const [sectionGroups, setSectionGroups] = useState<SectionGroup[]>([]);
@@ -159,6 +161,9 @@ function BlueprintEditor({ params, searchParams }: PageProps<"/blueprints/[id]">
           setDurationMin(source.durationMin);
           setSubjectCode(source.subjectCode || "");
           setMarks(Object.fromEntries(source.chapters.map((c) => [c.chapterId, c.marks])));
+          // a saved blueprint lists the chapters in its exam; the book's other chapters were left out
+          const inBlueprint = new Set(source.chapters.map((c) => c.chapterId));
+          setExcluded(Object.fromEntries((matchedBook?.chapters ?? []).filter((c) => !inBlueprint.has(c.id)).map((c) => [c.id, true as const])));
           setUnitKeys(
             Object.fromEntries(
               source.chapters
@@ -226,7 +231,8 @@ function BlueprintEditor({ params, searchParams }: PageProps<"/blueprints/[id]">
   const book = books.find((b) => b.id === bookId);
   // tracing / counting activity types belong to nursery-KG papers only
   const isPrePrimary = /nursery|kg|lkg|ukg|pre[-\s]?primary/i.test(book?.className ?? selectedClassFilter);
-  const chapterQuotas = (book?.chapters ?? []).map((c) => ({
+  const inExam = (chapterId: string) => (marks[chapterId] ?? 0) > 0 || !excluded[chapterId];
+  const chapterQuotas = (book?.chapters ?? []).filter((c) => inExam(c.id)).map((c) => ({
     chapterId: c.id,
     marks: marks[c.id] ?? 0,
     title: c.title,
@@ -296,7 +302,7 @@ function BlueprintEditor({ params, searchParams }: PageProps<"/blueprints/[id]">
 
   const currentBlueprintData = useMemo<BlueprintWithExportRelations>(() => {
     const flatSections = flattenSectionGroups(sectionGroups);
-    const chapterAllocations = (book?.chapters || []).map((ch) => ({
+    const chapterAllocations = (book?.chapters || []).filter((ch) => (marks[ch.id] ?? 0) > 0 || !excluded[ch.id]).map((ch) => ({
       chapterId: ch.id,
       marks: marks[ch.id] || 0,
       chapter: ch,
@@ -312,7 +318,7 @@ function BlueprintEditor({ params, searchParams }: PageProps<"/blueprints/[id]">
       sections: flatSections,
       chapters: chapterAllocations,
     };
-  }, [name, examType, durationMin, academicSession, subjectCode, book, sectionGroups, marks]);
+  }, [name, examType, durationMin, academicSession, subjectCode, book, sectionGroups, marks, excluded]);
 
   const availableClasses = useMemo(() => {
     const classNamesFromClasses = classes.map((c) => c.name);
@@ -360,8 +366,9 @@ function BlueprintEditor({ params, searchParams }: PageProps<"/blueprints/[id]">
    */
   function autoDistributeMarks() {
     if (!book || book.chapters.length === 0 || total === 0) return;
-    const inExam = book.chapters.filter((c) => (marks[c.id] ?? 0) > 0);
-    const pool = inExam.length > 0 ? inExam : book.chapters;
+    const withMarks = book.chapters.filter((c) => (marks[c.id] ?? 0) > 0);
+    const included = book.chapters.filter((c) => inExam(c.id));
+    const pool = withMarks.length > 0 ? withMarks : included.length > 0 ? included : book.chapters;
     // passage, writing and grammar slots go to their own syllabus units, the rest to the lessons
     const slots = slotsWithRoles(sections);
     const nextMarks = distributeMarksByRole(slots, pool.map((c) => ({ id: c.id, title: c.title })), book.subject);
@@ -846,7 +853,7 @@ function BlueprintEditor({ params, searchParams }: PageProps<"/blueprints/[id]">
         curriculumMode,
         curriculumTemplateId,
         curriculumVariantId,
-        chapters: chapterQuotas.filter((c) => c.marks > 0),
+        chapters: chapterQuotas,
         sections: sections.map((s) => ({
           id: s.id,
           title: s.title,
@@ -1765,42 +1772,83 @@ function BlueprintEditor({ params, searchParams }: PageProps<"/blueprints/[id]">
           {!book || book.chapters.length === 0 ? (
             <p className="text-sm text-slate-500">This book has no chapters yet. Add them under Books.</p>
           ) : (
-            <table className="w-full text-sm">
-              <tbody>
-                {book.chapters.map((c, idx) => {
-                  // a combined book prefixes each chapter with its source book: show that once, as a heading
-                  const m = c.title.match(/^\[([^\]]+)\]\s*(.*)$/);
-                  const source = m?.[1] ?? "";
-                  const prev = idx > 0 ? book.chapters[idx - 1].title.match(/^\[([^\]]+)\]/)?.[1] ?? "" : null;
-                  return (
-                    <Fragment key={c.id}>
-                      {source && source !== prev && (
-                        <tr>
-                          <th colSpan={3} className="pt-3 pb-1 text-left text-xs font-semibold text-slate-500">
-                            {source}
-                          </th>
+            <>
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+                <p>
+                  Ticked chapters are in this exam. A ticked chapter with 0 marks can still take questions; it just has no fixed share of the marks.
+                </p>
+                <span className="flex items-center gap-2">
+                  <span className="font-medium text-slate-700">
+                    {chapterQuotas.length} of {book.chapters.length} in exam
+                  </span>
+                  {!isReadOnly && chapterQuotas.length < book.chapters.length && (
+                    <button type="button" className="font-medium text-indigo-700 hover:underline" onClick={() => setExcluded({})}>
+                      Tick all
+                    </button>
+                  )}
+                </span>
+              </div>
+              <table className="w-full text-sm">
+                <tbody>
+                  {book.chapters.map((c, idx) => {
+                    // a combined book prefixes each chapter with its source book: show that once, as a heading
+                    const m = c.title.match(/^\[([^\]]+)\]\s*(.*)$/);
+                    const source = m?.[1] ?? "";
+                    const prev = idx > 0 ? book.chapters[idx - 1].title.match(/^\[([^\]]+)\]/)?.[1] ?? "" : null;
+                    const included = inExam(c.id);
+                    return (
+                      <Fragment key={c.id}>
+                        {source && source !== prev && (
+                          <tr>
+                            <th colSpan={4} className="pt-3 pb-1 text-left text-xs font-semibold text-slate-500">
+                              {source}
+                            </th>
+                          </tr>
+                        )}
+                        <tr className={`border-t border-slate-100 ${included ? "" : "text-slate-400"}`}>
+                          <td className="w-8 py-1.5">
+                            <input
+                              type="checkbox"
+                              className="h-4 w-4 accent-indigo-600"
+                              aria-label={`Chapter ${c.number} is in this exam`}
+                              checked={included}
+                              onChange={(e) => {
+                                const on = e.target.checked;
+                                setExcluded((prev) => {
+                                  const next = { ...prev };
+                                  if (on) delete next[c.id];
+                                  else next[c.id] = true;
+                                  return next;
+                                });
+                                // a chapter left out of the exam gives back its marks
+                                if (!on && (marks[c.id] ?? 0) > 0) setMarks({ ...marks, [c.id]: 0 });
+                              }}
+                            />
+                          </td>
+                          <td className="w-10 py-1.5 text-slate-500">{c.number}</td>
+                          <td className="py-1.5">
+                            {m ? m[2] : c.title}
+                            {!included && <span className="ml-2 text-xs">(not in this exam)</span>}
+                          </td>
+                          <td className="w-24 py-1.5">
+                            <input
+                              type="number"
+                              min={0}
+                              step={0.5}
+                              className="input"
+                              aria-label={`Marks for chapter ${c.number}`}
+                              disabled={!included}
+                              value={marks[c.id] ?? 0}
+                              onChange={(e) => setMarks({ ...marks, [c.id]: marksNum(e.target.value) })}
+                            />
+                          </td>
                         </tr>
-                      )}
-                      <tr className="border-t border-slate-100">
-                        <td className="w-10 py-1.5 text-slate-500">{c.number}</td>
-                        <td className="py-1.5">{m ? m[2] : c.title}</td>
-                        <td className="w-24 py-1.5">
-                          <input
-                            type="number"
-                            min={0}
-                            step={0.5}
-                            className="input"
-                            aria-label={`Marks for chapter ${c.number}`}
-                            value={marks[c.id] ?? 0}
-                            onChange={(e) => setMarks({ ...marks, [c.id]: marksNum(e.target.value) })}
-                          />
-                        </td>
-                      </tr>
-                    </Fragment>
-                  );
-                })}
-              </tbody>
-            </table>
+                      </Fragment>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </>
           )}
         </section>
       </div>

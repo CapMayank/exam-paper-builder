@@ -79,7 +79,7 @@ describe("student blueprint sheet", () => {
     expect(sheet.pattern.map((r) => r.withChoice)).toEqual([4, 0]);
   });
 
-  it("lists chapters in book order with textbook parts, and a shared unit quota once", () => {
+  it("lists chapters in book order with textbook parts, a shared unit quota once, and 0-mark chapters too", () => {
     const ch = (number: number, title: string, marks: number, unitKey = "", unitTitle = "") => ({
       chapterId: `c${number}`,
       marks,
@@ -97,7 +97,7 @@ describe("student blueprint sheet", () => {
           ch(5, "[First Flight] Nelson Mandela", 6),
           ch(7, "[Footprints] A Triumph of Surgery", 3, "u7", "Supplementary reader"),
           ch(8, "[Footprints] The Thief's Story", 1, "u7", "Supplementary reader"),
-          ch(9, "[Footprints] Not in this exam", 0),
+          ch(9, "[Footprints] Bholi", 0),
         ],
       }),
     );
@@ -106,6 +106,7 @@ describe("student blueprint sheet", () => {
       { part: "First Flight", title: "A Letter to God", marks: 6 },
       { part: "First Flight", title: "Nelson Mandela", marks: 6 },
       { part: "Footprints", title: "A Triumph of Surgery, The Thief's Story", marks: 4 },
+      { part: "Footprints", title: "Bholi", marks: 0 },
     ]);
   });
 });
