@@ -148,6 +148,25 @@ export function rowAllowedTypes(
   return out;
 }
 
+/** Half-yearly and annual exams cover the whole book: every chapter is in the blueprint, 0-mark ones too. */
+export function examCoversWholeBook(examType: ExamType): boolean {
+  return examType === "HALF_YEARLY" || examType === "ANNUAL";
+}
+
+/**
+ * The blueprint's chapter rows from each chapter's marks: for a whole-book exam every chapter of the book (a 0-mark
+ * chapter is in the exam with no fixed share), otherwise only the chapters with marks.
+ */
+export function setupChapterRows<T extends { chapterId: string; marks: number }>(
+  book: Pick<SetupBook, "chapters">,
+  rows: T[],
+  examType: ExamType,
+): Array<T | { chapterId: string; marks: number; unitKey: string; unitTitle: string }> {
+  if (!examCoversWholeBook(examType)) return rows.filter((r) => r.marks > 0);
+  const byId = new Map(rows.map((r) => [r.chapterId, r]));
+  return book.chapters.map((c) => byId.get(c.id) ?? { chapterId: c.id, marks: 0, unitKey: "", unitTitle: "" });
+}
+
 export function setupBlueprintName(book: Pick<SetupBook, "className" | "subject">, examType: ExamType): string {
   return `${book.className} ${book.subject} – ${EXAM_TYPE_LABEL[examType]}`;
 }
@@ -178,9 +197,11 @@ export function buildSetupInput(preset: BlueprintPreset, book: SetupBook, exam: 
     curriculumVariantId: null,
     componentsJson: JSON.stringify(preset.components ?? []),
     sections,
-    chapters: Object.entries(marks)
-      .filter(([, m]) => m > 0)
-      .map(([chapterId, m]) => ({ chapterId, marks: m, unitKey: "", unitTitle: "" })),
+    chapters: setupChapterRows(
+      book,
+      Object.entries(marks).map(([chapterId, m]) => ({ chapterId, marks: m, unitKey: "", unitTitle: "" })),
+      exam.examType,
+    ),
   };
 }
 

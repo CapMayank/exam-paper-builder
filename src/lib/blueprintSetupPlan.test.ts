@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { validateBlueprint } from "./blueprint";
-import { buildSetupInput, classLevel, matchSectionIds, presetsForBook, presetTotals, suggestPreset } from "./blueprintSetupPlan";
+import { buildSetupInput, classLevel, matchSectionIds, presetsForBook, presetTotals, setupChapterRows, suggestPreset } from "./blueprintSetupPlan";
 import { builtInBlueprintPresets } from "./presets";
 
 const presets = builtInBlueprintPresets();
@@ -89,6 +89,29 @@ describe("the blueprint a pattern makes", () => {
       durationMin: 90,
     });
     expect(input.durationMin).toBe(90);
+  });
+  it("puts every chapter of the book in a half-yearly or annual blueprint, even with more chapters than questions", () => {
+    const preset = suggestPreset(presets, { className: "Class 6", subject: "Science" })!;
+    const book = { id: "b", className: "Class 6", subject: "Science", chapters: chapters(60) };
+    for (const examType of ["HALF_YEARLY", "ANNUAL"] as const) {
+      const input = buildSetupInput(preset, book, { examType, academicSession: "2026–27" });
+      expect(input.chapters.map((c) => c.chapterId)).toEqual(book.chapters.map((c) => c.id));
+      expect(input.chapters.some((c) => c.marks === 0)).toBe(true);
+      expect(validateBlueprint(input)).toEqual([]);
+    }
+    // a shorter exam lists only the chapters given marks
+    const unitTest = buildSetupInput(preset, book, { examType: "QUARTERLY", academicSession: "2026–27" });
+    expect(unitTest.chapters.every((c) => c.marks > 0)).toBe(true);
+  });
+
+  it("keeps the board's chapter marks and adds the book's other chapters at 0 for a whole-book exam", () => {
+    const official = [{ chapterId: "c2", marks: 10, unitKey: "u", unitTitle: "Unit" }, { chapterId: "c3", marks: 0, unitKey: "", unitTitle: "" }];
+    expect(setupChapterRows({ chapters: chapters(3) }, official, "ANNUAL")).toEqual([
+      { chapterId: "c1", marks: 0, unitKey: "", unitTitle: "" },
+      official[0],
+      official[1],
+    ]);
+    expect(setupChapterRows({ chapters: chapters(3) }, official, "UNIT_TEST")).toEqual([official[0]]);
   });
 });
 

@@ -7,7 +7,7 @@ import type { SessionUser } from "@/lib/api";
 import { recordAudit } from "@/lib/audit";
 import { diagnosePaperImplications, validateBlueprint } from "@/lib/blueprint";
 import { mapCurriculumTemplateToBlueprintInput, type BlueprintInput } from "@/lib/blueprints";
-import { absorbingRows, buildSetupInput, matchSectionIds, presetTotals, type SetupExam } from "@/lib/blueprintSetupPlan";
+import { absorbingRows, buildSetupInput, matchSectionIds, presetTotals, setupChapterRows, type SetupExam } from "@/lib/blueprintSetupPlan";
 import { createBlueprint, updateBlueprintWithPapers, type BlueprintUpdateResult } from "@/lib/blueprintWrite";
 import { WORKSHEET_MODE } from "@/lib/constants";
 import { canManageScope, isAdmin } from "@/lib/permissions";
@@ -109,7 +109,7 @@ async function inputFor(preset: BlueprintPreset, book: SetupBookRow, exam: Setup
       const official = await mapCurriculumTemplateToBlueprintInput(preset.templateCode || preset.id, book.id);
       const officialTotal = official.chapters.reduce((s, c) => s + c.marks, 0);
       if (officialTotal === presetTotals(preset).marks) {
-        input.chapters = official.chapters.filter((c) => c.marks > 0);
+        input.chapters = setupChapterRows(book, official.chapters, exam.examType) as BlueprintInput["chapters"];
         input.subjectCode = official.subjectCode || input.subjectCode;
         input.verificationStatus = official.verificationStatus;
         input.sourceRef = official.sourceRef;
