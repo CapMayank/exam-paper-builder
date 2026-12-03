@@ -66,11 +66,14 @@ export default function PapersPage() {
     setSessionFilter(currentSession);
   }, [currentSession]);
 
-  // the list opens on the active exam's papers, and follows the exam switcher
+  // the list opens on the active exam's papers, and follows the exam switcher. Keyed on the exam's id, so a
+  // refreshed exam list (same exam, new object) leaves a filter the user picked alone.
+  const activeExamId = activeExam?.id;
+  const activeExamType = activeExam?.examType;
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- follow the exam switcher
-    setExamFilter(activeExam?.examType ?? "ALL");
-  }, [activeExam]);
+    setExamFilter(activeExamType ?? "ALL");
+  }, [activeExamId, activeExamType]);
 
   useEffect(() => {
     if (typeof window === "undefined") return;

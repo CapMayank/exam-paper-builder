@@ -62,6 +62,15 @@ export function CurrentExamProvider({ children }: { children: React.ReactNode })
     void reload();
   }, [reload]);
 
+  // another tab may have changed or deleted the current exam: catch up when this tab is shown again
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void reload();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [reload]);
+
   // a tab with no pick of its own opens on the school's current exam's year
   useEffect(() => {
     if (!state?.current || overrideId) return;

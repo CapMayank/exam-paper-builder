@@ -81,6 +81,21 @@ describe("copy a blueprint into another exam", () => {
     await prisma.book.delete({ where: { id: other.id } });
     expect(r.status).toBe(400);
   });
+
+  it("refuses a book from another year than the exam", async () => {
+    const r = await call(ids.admin, ids.source, { examType: "QUARTERLY", academicSession: "2026–27", bookId: ids.oldBook });
+    expect(r.status).toBe(400);
+  });
+
+  it("hands back the exam's existing blueprint instead of copying twice", async () => {
+    const first = await call(ids.admin, ids.source, { examType: "PRE_BOARD", academicSession: "2026–27", bookId: ids.newBook });
+    made.push(first.json.id);
+    const second = await call(ids.admin, ids.source, { examType: "PRE_BOARD", academicSession: "2026-27", bookId: ids.newBook });
+    if (second.json.id !== first.json.id) made.push(second.json.id);
+    expect(second.status).toBe(200);
+    expect(second.json.id).toBe(first.json.id);
+    expect(await prisma.blueprint.count({ where: { bookId: ids.newBook, examType: "PRE_BOARD" } })).toBe(1);
+  });
 });
 
 describe("copiedName", () => {
