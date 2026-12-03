@@ -1,5 +1,10 @@
 /** Shapes shared by the exams API and pages. */
 
+import type { ExamType } from "@/lib/constants";
+
+/** An exam as the current-exam switcher lists it. */
+export type ExamOption = { id: string; name: string; examType: ExamType; academicSession: string };
+
 export type SlotStatus = "NO_BLUEPRINT" | "NO_PAPER" | "DRAFT" | "FINAL" | "PRINTED";
 export type SlotWarning = "PAPER_CHANGED_AFTER_PRINT" | "DATE_CHANGED_AFTER_PRINT";
 

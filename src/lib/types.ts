@@ -66,6 +66,7 @@ export type Blueprint = {
   academicSession?: string;
   examType: string;
   durationMin: number;
+  updatedAt?: string;
   subjectCode: string;
   language?: PaperLanguage;
   book: { id: string; title: string; subject: string; className: string };

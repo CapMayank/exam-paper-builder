@@ -71,7 +71,7 @@ export function assertCanCopyPaper(user: SessionUser, paper: PaperRef): void {
 
 /** Loads a book and checks the user may manage its class/subject. */
 export async function assertCanManageBook(user: SessionUser, bookId: string) {
-  const book = await prisma.book.findUnique({ where: { id: bookId }, select: { id: true, title: true, className: true, subject: true } });
+  const book = await prisma.book.findUnique({ where: { id: bookId }, select: { id: true, title: true, className: true, subject: true, academicSession: true } });
   if (!book) throw new HttpError(404, "Book not found");
   assertCanManageScope(user, book);
   return book;

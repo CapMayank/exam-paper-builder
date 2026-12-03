@@ -5,7 +5,7 @@ import { Field, Modal } from "@/components/ui";
 import { useAcademicSession } from "@/lib/academicSession";
 import { EXAM_TYPE_LABEL, EXAM_TYPES, type ExamType } from "@/lib/constants";
 
-export type ExamDetails = { name: string; examType: ExamType; academicSession: string };
+export type ExamDetails = { name: string; examType: ExamType; academicSession: string; makeCurrent?: boolean };
 
 /**
  * Name, exam type and session, changed only on Save. The exam type decides which blueprints and papers belong to
@@ -17,6 +17,7 @@ export function ExamDetailsModal({
   linkedPapers = 0,
   saveLabel,
   busy,
+  showMakeCurrent = false,
   onSave,
   onClose,
 }: {
@@ -25,6 +26,8 @@ export function ExamDetailsModal({
   linkedPapers?: number;
   saveLabel: string;
   busy?: boolean;
+  /** New exams only: offer to make it the school's current exam (ticked unless the initial details say otherwise). */
+  showMakeCurrent?: boolean;
   onSave: (d: ExamDetails) => void;
   onClose: () => void;
 }) {
@@ -88,6 +91,20 @@ export function ExamDetailsModal({
             </select>
           </Field>
         </div>
+        {showMakeCurrent && (
+          <label className="flex items-start gap-2 text-sm text-slate-700">
+            <input
+              type="checkbox"
+              className="mt-0.5"
+              checked={form.makeCurrent ?? true}
+              onChange={(e) => setForm({ ...form, makeCurrent: e.target.checked })}
+            />
+            <span>
+              Make this the current exam for everyone
+              <span className="block text-xs text-slate-500">Blueprints and Papers will open on this exam for every teacher.</span>
+            </span>
+          </label>
+        )}
         {touchesPapers && (
           <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
             {linkedPapers} linked paper{linkedPapers === 1 ? "" : "s"} will change to{" "}

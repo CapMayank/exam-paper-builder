@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarDays, Copy, History, Lock, Plus, Trash2 } from "lucide-react";
+import { CalendarDays, Copy, History, Lock, Plus, Star, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
@@ -10,6 +10,7 @@ import { useExamsGate } from "@/components/exams/useExamsGate";
 import { EmptyState, ErrorBanner, ListSkeleton, PageHeader, useConfirm, useToast } from "@/components/ui";
 import { normalizeSession, useAcademicSession } from "@/lib/academicSession";
 import { api } from "@/lib/client";
+import { useCurrentExam } from "@/lib/currentExam";
 import { EXAM_TYPE_LABEL, type ExamType } from "@/lib/constants";
 import { formatDMY } from "@/lib/exams/dates";
 import type { ExamListItem, ExamView } from "@/lib/exams/types";
@@ -33,7 +34,8 @@ export default function ExamsPage() {
   const router = useRouter();
   const toast = useToast();
   const confirm = useConfirm();
-  const { currentSession } = useAcademicSession();
+  const { currentSession, setSession } = useAcademicSession();
+  const currentExam = useCurrentExam();
   const [exams, setExams] = useState<ExamListItem[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
@@ -57,7 +59,10 @@ export default function ExamsPage() {
   const create = async (form: ExamDetails) => {
     setBusy(true);
     try {
-      const exam = await api<ExamView>("/api/exams", { method: "POST", json: form });
+      const exam = await api<ExamView>("/api/exams", { method: "POST", json: { ...form, makeCurrent: form.makeCurrent ?? true } });
+      await currentExam.reload();
+      // a new current exam in another year: move the year switcher to it, so it is the active exam here too
+      if (form.makeCurrent ?? true) setSession(form.academicSession);
       router.push(`/exams/${exam.id}?tab=sheet`);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Could not create the exam");
@@ -81,8 +86,24 @@ export default function ExamsPage() {
     try {
       await api(`/api/exams/${e.id}`, { method: "DELETE" });
       setExams((all) => all?.filter((x) => x.id !== e.id) ?? null);
+      await currentExam.reload();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Could not delete the exam");
+    }
+  };
+
+  const setCurrent = async (e: ExamListItem | null) => {
+    const ok = await confirm(
+      e
+        ? { title: "Make this the current exam?", message: `Everyone will now work on ${e.name} ${e.academicSession}.` }
+        : { title: "Clear the current exam?", message: "Blueprints and Papers will open on all exams for everyone." },
+    );
+    if (!ok) return;
+    try {
+      await currentExam.makeCurrent(e?.id ?? null);
+      toast.success(e ? `${e.name} is now the current exam.` : "No exam is current now.");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not change the current exam");
     }
   };
 
@@ -135,10 +156,15 @@ export default function ExamsPage() {
                       {EXAM_TYPE_LABEL[e.examType as ExamType] ?? e.examType} · {e.academicSession} · {span(e)}
                     </p>
                   </Link>
+                  <span className="flex shrink-0 items-center gap-1">
+                  {currentExam.schoolCurrent?.id === e.id && (
+                    <span className="rounded-full bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-700">Current</span>
+                  )}
                   <span
                     className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${e.status === "CIRCULATED" ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-600"}`}
                   >
                     {e.status === "CIRCULATED" ? "Circulated" : "Draft"}
+                  </span>
                   </span>
                 </div>
                 <div>
@@ -154,6 +180,15 @@ export default function ExamsPage() {
                   <Link href={`/exams/${e.id}`} className="btn btn-secondary btn-sm">
                     Open
                   </Link>
+                  {currentExam.schoolCurrent?.id === e.id ? (
+                    <button type="button" className="btn btn-ghost btn-sm" onClick={() => setCurrent(null)}>
+                      Clear current exam
+                    </button>
+                  ) : (
+                    <button type="button" className="btn btn-ghost btn-sm" onClick={() => setCurrent(e)}>
+                      <Star size={14} /> Make current
+                    </button>
+                  )}
                   <button type="button" className="btn btn-ghost btn-sm" onClick={() => copy(e)}>
                     <Copy size={14} /> Copy
                   </button>
@@ -175,6 +210,7 @@ export default function ExamsPage() {
           initial={{ name: "", examType: "HALF_YEARLY", academicSession: normalizeSession(currentSession) }}
           saveLabel="Create and build date sheet"
           busy={busy}
+          showMakeCurrent
           onClose={() => setCreating(false)}
           onSave={create}
         />
