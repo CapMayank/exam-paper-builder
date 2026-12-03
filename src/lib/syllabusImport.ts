@@ -154,6 +154,29 @@ export const JUNIOR_HINDI_GRAMMAR: Record<number, string> = {
   8: "संधि, समास, उपसर्ग-प्रत्यय, पर्यायवाची, विलोम, अनेकार्थी शब्द, वर्तनी, अलंकार, मुहावरे",
 };
 
+/** The writing each class of 1-8 does, class by class (the board list asks for notices, posters and reports). */
+export const JUNIOR_ENGLISH_WRITING: Record<number, string> = {
+  1: "Picture Description, Writing Simple Sentences",
+  2: "Picture Description, Sentences on a Topic",
+  3: "Picture Composition, Paragraph of 5-6 Sentences",
+  4: "Picture Composition, Paragraph, Leave Application",
+  5: "Leave Application, Paragraph, Story Completion",
+  6: "Application, Informal Letter, Paragraph, Story Writing",
+  7: "Application, Letter, Paragraph, Story Writing, Notice",
+  8: "Application, Formal and Informal Letter, Paragraph, Story Writing, Notice",
+};
+
+export const JUNIOR_HINDI_WRITING: Record<number, string> = {
+  1: "चित्र देखकर शब्द और वाक्य लिखना",
+  2: "चित्र वर्णन, सरल वाक्य लिखना",
+  3: "चित्र वर्णन, 5-6 वाक्यों में किसी विषय पर लिखना",
+  4: "चित्र वर्णन, अवकाश हेतु प्रार्थना पत्र, अनुच्छेद",
+  5: "प्रार्थना पत्र, अनुच्छेद, कहानी पूरी करना",
+  6: "प्रार्थना पत्र, पत्र लेखन, अनुच्छेद, निबंध",
+  7: "पत्र लेखन (औपचारिक-अनौपचारिक), अनुच्छेद, निबंध, संवाद लेखन",
+  8: "पत्र लेखन (औपचारिक-अनौपचारिक), निबंध, अनुच्छेद, संवाद लेखन",
+};
+
 /**
  * Returns the official standard non-chapter examination units for a given language.
  * Uses official bilingual board terminology for English, Hindi, and Sanskrit.
@@ -172,7 +195,7 @@ export function getLanguageNonChapterUnits(subject?: string | null, className?: 
     if (isHindi) {
       return [
         { domain: "reading", title: "अपठित गद्यांश (Unseen Passage)" },
-        { domain: "writing", title: "रचनात्मक लेखन: पत्र लेखन, निबंध, अनुच्छेद (Writing Skills)" },
+        { domain: "writing", title: `रचनात्मक लेखन: ${JUNIOR_HINDI_WRITING[level]} (Writing Skills)` },
         { domain: "grammar", title: `व्याकरण: ${JUNIOR_HINDI_GRAMMAR[level]} (Grammar)` },
       ];
     }
@@ -186,7 +209,7 @@ export function getLanguageNonChapterUnits(subject?: string | null, className?: 
     if (isEnglish) {
       return [
         { domain: "reading", title: "Reading Skills: Unseen Passage" },
-        { domain: "writing", title: "Writing Skills: Application, Letter, Paragraph, Story, Notice" },
+        { domain: "writing", title: `Writing Skills: ${JUNIOR_ENGLISH_WRITING[level]}` },
         { domain: "grammar", title: `Grammar: ${JUNIOR_ENGLISH_GRAMMAR[level]}` },
       ];
     }

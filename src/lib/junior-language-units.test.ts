@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chapterRole } from "./paperAutogen";
+import { chapterRole, chapterRoles } from "./paperAutogen";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
@@ -7,7 +7,9 @@ import {
   getLanguageNonChapterUnits,
   hasDomainCovered,
   JUNIOR_ENGLISH_GRAMMAR,
+  JUNIOR_ENGLISH_WRITING,
   JUNIOR_HINDI_GRAMMAR,
+  JUNIOR_HINDI_WRITING,
 } from "./syllabusImport";
 
 const ROLE = { reading: "PASSAGE", writing: "WRITING", grammar: "GRAMMAR" } as const;
@@ -54,6 +56,29 @@ describe("language units for Classes 1-8", () => {
     expect(new Set([1, 2, 3, 4, 5, 6, 7, 8].map((c) => grammar("English", c))).size).toBe(8);
   });
 
+  it("names only the writing each class does, and a plain unseen passage", () => {
+    const unit = (subject: string, cls: number, domain: "reading" | "writing") =>
+      getLanguageNonChapterUnits(subject, `Class ${cls}`).find((u) => u.domain === domain)!.title;
+    for (const subject of ["English", "Hindi"]) {
+      const titles = new Set<string>();
+      for (let cls = 1; cls <= 8; cls++) {
+        for (const domain of ["reading", "writing"] as const) {
+          const title = unit(subject, cls, domain);
+          expect(chapterRoles(title, subject), title).toEqual([ROLE[domain]]);
+          expect(hasDomainCovered(title, domain), title).toBe(true);
+          expect(title).not.toMatch(/note making|poster|advertisement|report|article|विज्ञापन|संदेश|खंड/i);
+        }
+        titles.add(unit(subject, cls, "writing"));
+      }
+      expect(titles.size, subject).toBe(8);
+    }
+    for (const cls of [1, 2, 3]) {
+      expect(unit("English", cls, "writing")).not.toMatch(/letter|application|notice|story/i);
+      expect(unit("Hindi", cls, "writing")).not.toMatch(/पत्र|निबंध/);
+    }
+    expect(unit("Hindi", 5, "writing")).not.toMatch(/निबंध|संवाद/);
+  });
+
   it("a lesson about grammar is a lesson, so the book still gets its grammar unit", () => {
     const lessons = [
       { number: 4, title: "अपना हिन्दुस्तान कहाँ है? (Where Is Our India?)" },
@@ -68,7 +93,7 @@ describe("language units for Classes 1-8", () => {
 
   it("the one-off rename script uses the same class lists", () => {
     const script = readFileSync(join(__dirname, "../../scripts/fix-junior-grammar-units.mjs"), "utf8");
-    for (const list of [JUNIOR_ENGLISH_GRAMMAR, JUNIOR_HINDI_GRAMMAR]) {
+    for (const list of [JUNIOR_ENGLISH_GRAMMAR, JUNIOR_HINDI_GRAMMAR, JUNIOR_ENGLISH_WRITING, JUNIOR_HINDI_WRITING]) {
       for (const [cls, topics] of Object.entries(list)) expect(script, `Class ${cls}`).toContain(`${cls}: "${topics}"`);
     }
   });
