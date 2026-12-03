@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { chapterRole } from "./paperAutogen";
-import { ensureLanguageNonChapterUnits, getLanguageNonChapterUnits, hasDomainCovered } from "./syllabusImport";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import {
+  ensureLanguageNonChapterUnits,
+  getLanguageNonChapterUnits,
+  hasDomainCovered,
+  JUNIOR_ENGLISH_GRAMMAR,
+  JUNIOR_HINDI_GRAMMAR,
+} from "./syllabusImport";
 
 const ROLE = { reading: "PASSAGE", writing: "WRITING", grammar: "GRAMMAR" } as const;
 
@@ -20,6 +28,50 @@ describe("language units for Classes 1-8", () => {
       expect(all).not.toMatch(/note making|narration|clauses|रस|छंद/i);
     });
   }
+
+  it("names only the grammar each class studies", () => {
+    const grammar = (subject: string, cls: number) =>
+      getLanguageNonChapterUnits(subject, `Class ${cls}`).find((u) => u.domain === "grammar")!.title;
+    for (let cls = 1; cls <= 8; cls++) {
+      for (const subject of ["English", "Hindi"]) {
+        const title = grammar(subject, cls);
+        expect(chapterRole(title, subject), title).toBe("GRAMMAR");
+        expect(hasDomainCovered(title, "grammar"), title).toBe(true);
+      }
+    }
+    // the primary classes never see upper-primary topics
+    for (const cls of [1, 2, 3, 4]) {
+      expect(grammar("English", cls)).not.toMatch(/modals|voice|tenses|homophones|conjunction/i);
+      expect(grammar("Hindi", cls)).not.toMatch(/संधि|समास|अलंकार|उपसर्ग|प्रत्यय|अनेकार्थी/);
+    }
+    expect(grammar("Hindi", 5)).not.toMatch(/संधि|समास|अलंकार/);
+    expect(grammar("Hindi", 6)).not.toMatch(/समास|अलंकार/);
+    expect(grammar("English", 6)).not.toMatch(/modals|voice/i);
+    expect(grammar("Hindi", 8)).toMatch(/अलंकार/);
+    expect(grammar("English", 8)).toMatch(/Voice/);
+    // every class has its own list
+    expect(new Set([1, 2, 3, 4, 5, 6, 7, 8].map((c) => grammar("Hindi", c))).size).toBe(8);
+    expect(new Set([1, 2, 3, 4, 5, 6, 7, 8].map((c) => grammar("English", c))).size).toBe(8);
+  });
+
+  it("a lesson about grammar is a lesson, so the book still gets its grammar unit", () => {
+    const lessons = [
+      { number: 4, title: "अपना हिन्दुस्तान कहाँ है? (Where Is Our India?)" },
+      { number: 5, title: "व्याकरण परिवार (The Grammar Family)" },
+    ];
+    expect(chapterRole(lessons[1].title, "Hindi")).toBe("LESSON");
+    expect(hasDomainCovered(lessons[1].title, "grammar")).toBe(false);
+    const { chapters, addedUnits } = ensureLanguageNonChapterUnits(lessons, "Hindi", "Class 6");
+    expect(addedUnits).toContain("grammar");
+    expect(chapters.at(-1)!.title).toMatch(/^व्याकरण: संज्ञा के भेद/);
+  });
+
+  it("the one-off rename script uses the same class lists", () => {
+    const script = readFileSync(join(__dirname, "../../scripts/fix-junior-grammar-units.mjs"), "utf8");
+    for (const list of [JUNIOR_ENGLISH_GRAMMAR, JUNIOR_HINDI_GRAMMAR]) {
+      for (const [cls, topics] of Object.entries(list)) expect(script, `Class ${cls}`).toContain(`${cls}: "${topics}"`);
+    }
+  });
 
   it("keeps the senior titles for Classes 9-12", () => {
     expect(getLanguageNonChapterUnits("English", "Class 10")[0].title).toMatch(/Note Making/);

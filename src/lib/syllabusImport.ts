@@ -122,6 +122,39 @@ export function isPrePrimaryClass(className?: string | null): boolean {
 }
 
 /**
+ * The grammar each class of 1-8 studies, class by class. The blueprint prints the grammar unit's title, so a list
+ * with topics a class has not been taught (अलंकार or modals in Class 2) confuses students and parents; the AI also
+ * takes the title as the topic of its grammar items.
+ */
+export const JUNIOR_ENGLISH_GRAMMAR: Record<number, string> = {
+  1: "Naming Words, Action Words, a / an, One and Many, Opposites",
+  2: "Naming Words, Action Words, Describing Words, a / an / the, One and Many, Opposites",
+  3: "Nouns, Pronouns, Verbs, Adjectives, Articles, Singular and Plural, Gender, Opposites",
+  4: "Nouns, Pronouns, Verbs, Adjectives, Articles, Prepositions, Gender, Number, Simple Present and Past",
+  5: "Parts of Speech, Articles, Prepositions, Simple Tenses, Degrees of Comparison, Homophones",
+  6: "Parts of Speech, Tenses, Articles, Prepositions, Conjunctions, Homophones, Sentence Making",
+  7: "Tenses, Verb Forms, Modals, Adverbs, Prepositions, Conjunctions, Homophones, Sentence Making",
+  8: "Tenses, Verb Forms, Modals, Active and Passive Voice, Prepositions, Conjunctions, Homophones, Sentence Making",
+};
+
+/**
+ * Textbook lessons whose title names grammar (Class 6 Hindi "व्याकरण परिवार", a story about the parts of speech).
+ * They are lessons: taken for the grammar unit, the book never gets one and the grammar marks land on the lesson.
+ */
+export const LESSON_NAMING_GRAMMAR = /व्याकरण\s*परिवार|grammar\s*family/i;
+
+export const JUNIOR_HINDI_GRAMMAR: Record<number, string> = {
+  1: "वर्णमाला, मात्राएँ, शब्द बनाना, एक-अनेक, विलोम शब्द",
+  2: "मात्राएँ, संज्ञा, एक-अनेक, लिंग, विलोम शब्द, वाक्य बनाना",
+  3: "संज्ञा, सर्वनाम, क्रिया, विशेषण, लिंग, वचन, विलोम, पर्यायवाची शब्द",
+  4: "संज्ञा, सर्वनाम, क्रिया, विशेषण, लिंग, वचन, विलोम, पर्यायवाची शब्द, मुहावरे",
+  5: "संज्ञा, सर्वनाम, क्रिया, विशेषण, लिंग, वचन, पर्यायवाची, विलोम, वर्तनी, मुहावरे",
+  6: "संज्ञा के भेद, विशेषण, उपसर्ग-प्रत्यय, पर्यायवाची, विलोम, अनेकार्थी शब्द, वर्तनी, मुहावरे",
+  7: "संधि, उपसर्ग-प्रत्यय, पर्यायवाची, विलोम, अनेकार्थी शब्द, वर्तनी, मुहावरे-लोकोक्तियाँ",
+  8: "संधि, समास, उपसर्ग-प्रत्यय, पर्यायवाची, विलोम, अनेकार्थी शब्द, वर्तनी, अलंकार, मुहावरे",
+};
+
+/**
  * Returns the official standard non-chapter examination units for a given language.
  * Uses official bilingual board terminology for English, Hindi, and Sanskrit.
  */
@@ -140,7 +173,7 @@ export function getLanguageNonChapterUnits(subject?: string | null, className?: 
       return [
         { domain: "reading", title: "अपठित गद्यांश (Unseen Passage)" },
         { domain: "writing", title: "रचनात्मक लेखन: पत्र लेखन, निबंध, अनुच्छेद (Writing Skills)" },
-        { domain: "grammar", title: "व्याकरण: संधि, उपसर्ग-प्रत्यय, पर्यायवाची, विलोम, अनेकार्थी शब्द, वर्तनी, अलंकार, मुहावरे (Grammar)" },
+        { domain: "grammar", title: `व्याकरण: ${JUNIOR_HINDI_GRAMMAR[level]} (Grammar)` },
       ];
     }
     if (canon === "Sanskrit" || s.includes("sanskrit") || s.includes("संस्कृत")) {
@@ -154,7 +187,7 @@ export function getLanguageNonChapterUnits(subject?: string | null, className?: 
       return [
         { domain: "reading", title: "Reading Skills: Unseen Passage" },
         { domain: "writing", title: "Writing Skills: Application, Letter, Paragraph, Story, Notice" },
-        { domain: "grammar", title: "Grammar: Parts of Speech, Tenses, Verb Forms, Modals, Articles, Prepositions, Sentence Making" },
+        { domain: "grammar", title: `Grammar: ${JUNIOR_ENGLISH_GRAMMAR[level]}` },
       ];
     }
   }
@@ -265,6 +298,7 @@ export function hasDomainCovered(title: string, domain: LanguageUnitDomain): boo
         /composition/i.test(t)
       );
     case "grammar":
+      if (LESSON_NAMING_GRAMMAR.test(t)) return false;
       return (
         /grammar/i.test(t) ||
         /व्याकरण/i.test(t) ||

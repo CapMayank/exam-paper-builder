@@ -13,6 +13,7 @@ import { componentTitle, slotComponentKey, suggestSlotComponents } from "./compo
 import { parseComponents } from "./languageComponents";
 import { detectPaperLanguage, type PaperLanguage } from "./localization";
 import { openSlotSpecs } from "./slotPlan";
+import { LESSON_NAMING_GRAMMAR } from "./syllabusImport";
 import type { PaperData, Section } from "./types";
 
 export interface PaperAutogenSlot {
@@ -135,6 +136,7 @@ export function chapterRoles(title: string, subject?: string | null): ChapterRol
   if (/अपठित|unseen|section a:\s*reading|reading.*passage/.test(t)) roles.push("PASSAGE");
   if (/पत्र\s*लेखन|आवेदन\s*पत्र|आवेदनपत्र|निबन्ध|निबंध|अनुच्छेद|संवाद\s*लेखन|लेखनम्|लेखन\s*कौशल|writing skill|section b:\s*writing|letter writing|essay writing|report writing|note[\s-]*making|\bnotice\b|\bposter\b|advertisement/.test(t)) roles.push("WRITING");
   if (roles.length > 0) return roles;
+  if (LESSON_NAMING_GRAMMAR.test(t)) return ["LESSON"];
   if (/व्याकरण|grammar|शब्दरूप|धातुरूप|सन्धि|संधि|समास|प्रत्यय|उपसर्ग|अव्यय|पर्याय|विलोम|विशेषण|कारक|वाच्य|प्रश्ननिर्माण|एकपदेन|मुहावर|लोकोक्ति|अलंकार|छंद|छन्द|वर्तनी|वाक्य\s*भेद|पद\s*परिचय/.test(t)) return ["GRAMMAR"];
   return ["LESSON"];
 }
