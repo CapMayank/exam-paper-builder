@@ -103,9 +103,8 @@ export function exportBlueprintToJsonObject(
     }),
   }));
 
-  // Map chapter allocations with chapter numbers and titles
+  // every chapter in the exam, a 0-mark one included (it has no fixed share of the marks)
   const chapters = (blueprint.chapters || [])
-    .filter((c) => c.marks > 0)
     .map((c, idx) => ({
       chapterNumber: c.chapter?.number ?? idx + 1,
       chapterTitle: c.chapter?.title ?? `Chapter ${c.chapter?.number ?? idx + 1}`,

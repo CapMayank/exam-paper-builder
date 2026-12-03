@@ -42,6 +42,8 @@ export function BlueprintExportModal({
   const forExam = useMemo(() => blueprints.filter((b) => b.examType === examType), [blueprints, examType]);
   const classNames = useMemo(() => sortClassNames(Array.from(new Set(forExam.map((b) => b.book.className)))), [forExam]);
   const [picked, setPicked] = useState<Set<string> | null>(null); // null = every class
+  // many books have too many chapters to give each a share of the marks: the sheet can list them without marks
+  const [showChapterMarks, setShowChapterMarks] = useState(true);
   const chosen = picked ? classNames.filter((c) => picked.has(c)) : classNames;
 
   const selected = useMemo(
@@ -60,6 +62,7 @@ export function BlueprintExportModal({
 
   function open() {
     const q = new URLSearchParams({ session, exam: examType, classes: chosen.join("|") });
+    if (!showChapterMarks) q.set("marks", "hide");
     window.open(`/blueprints/print?${q.toString()}`, "_blank", "noopener");
   }
 
@@ -70,7 +73,7 @@ export function BlueprintExportModal({
     <Modal
       size="lg"
       title="Export blueprints"
-      subtitle={`One page per subject with the question pattern and marks per chapter, ready to print or save as PDF for students. Session ${session}.`}
+      subtitle={`One page per subject with the question pattern and the chapters in the exam, ready to print or save as PDF for students. Session ${session}.`}
       onClose={onClose}
       footer={
         <div className="flex w-full flex-wrap items-center justify-between gap-3">
@@ -169,6 +172,36 @@ export function BlueprintExportModal({
                   );
                 })}
               </div>
+            </fieldset>
+
+            <fieldset className="space-y-2">
+              <legend className="text-sm font-semibold text-slate-900">Chapters</legend>
+              <div role="radiogroup" aria-label="Chapters" className="flex flex-wrap gap-2">
+                {[
+                  { on: true, label: "With marks per chapter" },
+                  { on: false, label: "Chapter list only" },
+                ].map((o) => (
+                  <button
+                    key={o.label}
+                    type="button"
+                    role="radio"
+                    aria-checked={showChapterMarks === o.on}
+                    onClick={() => setShowChapterMarks(o.on)}
+                    className={`rounded-lg border px-3 py-1.5 text-sm font-medium transition ${
+                      showChapterMarks === o.on
+                        ? "border-indigo-600 bg-indigo-600 text-white"
+                        : "border-slate-200 bg-white text-slate-700 hover:border-indigo-300 hover:bg-indigo-50"
+                    }`}
+                  >
+                    {o.label}
+                  </button>
+                ))}
+              </div>
+              <p className="text-xs text-slate-500">
+                {showChapterMarks
+                  ? "Each chapter shows its share of the marks; a chapter with no fixed share shows a dash."
+                  : "Lists the chapters in each exam without marks, for books with too many chapters to give each a share."}
+              </p>
             </fieldset>
           </div>
 

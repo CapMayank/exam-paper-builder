@@ -14,7 +14,7 @@ export const GET = route(async (_req, { id }) => {
 
 export const PUT = route(async (req, { id }, user) => {
   const input = await body(req, blueprintSchema);
-  input.chapters = input.chapters.filter((c) => c.marks > 0);
+  // a 0-mark chapter stays: it is in the exam with no fixed share of the marks
   const existing = await prisma.blueprint.findUnique({
     where: { id },
     include: {

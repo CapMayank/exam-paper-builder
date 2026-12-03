@@ -47,7 +47,7 @@ export type BlueprintSheet = {
   totalMarks: number;
   questionCount: number;
   pattern: PatternRow[];
-  /** Chapter (or unit) and its marks; a unit lists its chapters together. */
+  /** Chapter (or unit) and its marks; a unit lists its chapters together. A 0-mark row is in the exam with no fixed share. */
   chapters: ChapterRow[];
 };
 
@@ -105,7 +105,7 @@ export function buildBlueprintSheet(bp: Blueprint): BlueprintSheet {
   });
 
   // chapters in book order; chapters sharing a unit quota are one row whose marks are the unit's total
-  const ordered = [...bp.chapters].filter((c) => c.marks > 0).sort((a, b) => a.chapter.number - b.chapter.number);
+  const ordered = [...bp.chapters].sort((a, b) => a.chapter.number - b.chapter.number);
   const chapters: ChapterRow[] = [];
   const units = new Map<string, ChapterRow>();
   for (const c of ordered) {

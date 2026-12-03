@@ -33,7 +33,7 @@ export const GET = route(async (req) => {
 export const POST = route(async (req, _params, user) => {
   const input = await body(req, blueprintSchema);
   await assertCanManageBook(user, input.bookId);
-  input.chapters = input.chapters.filter((c) => c.marks > 0);
+  // a 0-mark chapter stays: it is in the exam with no fixed share of the marks
   await assertBlueprintValid(input);
 
   return loadBlueprint(await createBlueprint(input));

@@ -18,6 +18,8 @@ export default function BlueprintPrintPage({ searchParams }: PageProps<"/bluepri
   const session = one(sp.session);
   const exam = one(sp.exam) || "ALL";
   const classesParam = one(sp.classes);
+  // ?marks=hide prints the chapters in the exam without their share of the marks
+  const showMarks = one(sp.marks) !== "hide";
 
   const [list, setList] = useState<Blueprint[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -62,14 +64,14 @@ export default function BlueprintPrintPage({ searchParams }: PageProps<"/bluepri
           <p className="no-print rounded-lg bg-white px-4 py-6 text-sm text-slate-600 shadow-xs">No blueprints match this exam and these classes.</p>
         )}
         {sheets.map((s) => (
-          <Sheet key={s.id} sheet={s} />
+          <Sheet key={s.id} sheet={s} showMarks={showMarks} />
         ))}
       </main>
     </div>
   );
 }
 
-function Sheet({ sheet: s }: { sheet: BlueprintSheet }) {
+function Sheet({ sheet: s, showMarks }: { sheet: BlueprintSheet; showMarks: boolean }) {
   return (
     <article className="bp-sheet bg-white text-slate-900 shadow-sm print:shadow-none">
       <header className="flex items-center gap-4 border-b-2 border-slate-900 pb-3">
@@ -139,13 +141,13 @@ function Sheet({ sheet: s }: { sheet: BlueprintSheet }) {
 
       {s.chapters.length > 0 && (
         <>
-          <h2 className="mt-5 text-[13px] font-semibold">Marks by chapter</h2>
+          <h2 className="mt-5 text-[13px] font-semibold">{showMarks ? "Marks by chapter" : "Chapters in this exam"}</h2>
           <table className="bp-table mt-1.5">
             <thead>
               <tr>
                 <th className="w-[8%] text-center">No.</th>
                 <th>Chapter</th>
-                <th className="w-[12%] text-center">Marks</th>
+                {showMarks && <th className="w-[12%] text-center">Marks</th>}
               </tr>
             </thead>
             <tbody>
@@ -155,16 +157,18 @@ function Sheet({ sheet: s }: { sheet: BlueprintSheet }) {
                   index={i + 1}
                   heading={c.part !== null && c.part !== s.chapters[i - 1]?.part ? c.part : null}
                   title={c.title}
-                  marks={c.marks}
+                  marks={showMarks ? c.marks : null}
                 />
               ))}
             </tbody>
-            <tfoot>
-              <tr>
-                <td colSpan={2}>Total</td>
-                <td className="text-center tabular-nums">{s.chapters.reduce((n, c) => n + c.marks, 0)}</td>
-              </tr>
-            </tfoot>
+            {showMarks && (
+              <tfoot>
+                <tr>
+                  <td colSpan={2}>Total</td>
+                  <td className="text-center tabular-nums">{s.chapters.reduce((n, c) => n + c.marks, 0)}</td>
+                </tr>
+              </tfoot>
+            )}
           </table>
         </>
       )}
@@ -172,18 +176,19 @@ function Sheet({ sheet: s }: { sheet: BlueprintSheet }) {
   );
 }
 
-function ChapterRows({ index, heading, title, marks }: { index: number; heading: string | null; title: string; marks: number }) {
+/** `marks` null leaves the marks column out; a 0-mark chapter (in the exam, no fixed share) shows a dash. */
+function ChapterRows({ index, heading, title, marks }: { index: number; heading: string | null; title: string; marks: number | null }) {
   return (
     <>
       {heading && (
         <tr className="bp-part">
-          <td colSpan={3}>{heading}</td>
+          <td colSpan={marks === null ? 2 : 3}>{heading}</td>
         </tr>
       )}
       <tr>
         <td className="text-center tabular-nums">{index}</td>
         <td>{title}</td>
-        <td className="text-center tabular-nums">{marks}</td>
+        {marks !== null && <td className="text-center tabular-nums">{marks > 0 ? marks : "—"}</td>}
       </tr>
     </>
   );
