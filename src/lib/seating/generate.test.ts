@@ -320,4 +320,24 @@ describe("invalid pins (F2)", () => {
     }
     expect(gaps).toBeGreaterThan(0);
   });
+
+  it("spread classes are spread over the whole room, with gaps, instead of a block of tables", () => {
+    const r = mkRoom("R1", "Room 1", 4, 3, 2);
+    const classes = [cls("6", "601", "604"), cls("7", "701", "704")];
+    const placement = Object.fromEntries(classes.map((c) => [c.className, { mode: "spread" as const, roomIds: [] }]));
+    const res = run(classes, [r], { lanes: 2, placement });
+    expect(res.unseated).toEqual([]);
+    expect(sameClassNeighbours(r, res, classes)).toBe(0);
+    const lane = laneOf(r.layout.tables, 2);
+    for (const l of [0, 1]) {
+      const seats = walkSeats(r.layout.tables, [...lane].filter(([, x]) => x === l).map(([s]) => s), { walk: "col", corner: "frontLeft" });
+      const used = seats.map((s, i) => (res.seats.R1[s] ? i : -1)).filter((i) => i >= 0);
+      expect(used.length).toBe(4);
+      // 4 students over 12 seats: every third seat, not the first four in a row
+      expect(used).toEqual([0, 3, 6, 9]);
+      // and the rolls still run in order along the walk
+      const rolls = used.map((i) => res.seats.R1[seats[i]]);
+      expect(rolls).toEqual([...rolls].sort());
+    }
+  });
 });

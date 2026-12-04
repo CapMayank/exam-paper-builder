@@ -156,8 +156,52 @@ export function generate(input: Input): GenResult {
   };
 
   // Fill each lane: classes in queue order, each taking its quota from the lane's free seats.
+  const quotaOf = (c: string, ctx: RoomCtx, ri: number, lane: number, free: number) => {
+    const left = rolls.get(c)!.length;
+    if (options.placement[c]?.mode !== "spread") return Math.min(free, left);
+    const remaining = ctxs.slice(ri).filter((x) => allowedIn(c, x)).reduce((n, x) => n + x.laneSeats[lane].length, 0);
+    return Math.min(Math.ceil((left * ctx.laneSeats[lane].length) / Math.max(1, remaining)), left);
+  };
+  /**
+   * Spread classes: instead of each class taking a block of tables one after another, the seats of the lane are
+   * dealt out so every class's students are spread evenly over the room, with gaps between them when the room is
+   * not full. Returns false (and does nothing) when the lane holds a class filled in order.
+   */
+  const spreadLane = (ctx: RoomCtx, ri: number, lane: number, queue: string[], occ?: Map<SeatRef, string>): boolean => {
+    if (queue.some((c) => options.placement[c]?.mode !== "spread")) return false;
+    const free = walkSeats(ctx.tables, ctx.laneSeats[lane].filter((s) => ctx.avail.has(s)), options.order);
+    const want = new Map<string, number>();
+    let room = free.length;
+    for (const c of queue) {
+      if (!rolls.get(c)!.length || !allowedIn(c, ctx) || room <= 0) continue;
+      const q = Math.min(quotaOf(c, ctx, ri, lane, room), room);
+      if (q > 0) { want.set(c, q); room -= q; }
+    }
+    const total = [...want.values()].reduce((n, x) => n + x, 0);
+    if (!total) return true;
+    // evenly spaced seats over the lane, then dealt to the classes so each one is spread out too
+    const slots = Array.from({ length: total }, (_, k) => free[Math.floor((k * free.length) / total)]);
+    const got = new Map<string, SeatRef[]>([...want.keys()].map((c) => [c, []]));
+    slots.forEach((s, j) => {
+      let best = "", score = -Infinity;
+      for (const [c, q] of want) {
+        if (got.get(c)!.length >= q) continue;
+        const d = (q * (j + 1)) / total - got.get(c)!.length;
+        if (d > score + 1e-9) { best = c; score = d; }
+      }
+      got.get(best)!.push(s);
+    });
+    for (const [c, q] of want) {
+      const n = take(ctx, c, got.get(c)!, q, occ).length;
+      // a seat refused (one per table) is made up from the lane's other free seats
+      if (n < q) take(ctx, c, ctx.laneSeats[lane].filter((s) => ctx.avail.has(s)), q - n, occ);
+    }
+    return true;
+  };
+
   const fillRoom = (ctx: RoomCtx, ri: number, occ?: Map<SeatRef, string>) => {
     queues.forEach((queue, lane) => {
+      if (spreadLane(ctx, ri, lane, queue, occ)) return;
       for (const c of queue) {
         const left = rolls.get(c)!.length;
         const free = ctx.laneSeats[lane].filter((s) => ctx.avail.has(s));
