@@ -6,11 +6,15 @@ import { SeatEditor } from "./SeatEditor";
 import type { SeatingPlan } from "./useSeatingPlan";
 import { blocking, repeatText } from "./wizard";
 
+const ALL = "__all__";
+
 /** Step 4: check the seating, fix seats by hand, shuffle again, save versions. */
 export function StepCheck({ plan, colors }: { plan: SeatingPlan; colors: Record<string, string> }) {
   const { arr, draft, shown, shownRev, stale, busy, patching, previewRooms, previewSeats, problems, repeat, base, ranges, taken, editable, saveStatus, shownOptions } = plan;
   const [roomPick, setRoomPick] = useState<string | null>(null);
-  const roomId = previewRooms.some((r) => r.id === roomPick) ? roomPick : previewRooms[0]?.id ?? null;
+  // "all" shows every room stacked, so a student can be dragged into another room
+  const all = roomPick === ALL;
+  const roomId = all ? null : previewRooms.some((r) => r.id === roomPick) ? roomPick : previewRooms[0]?.id ?? null;
   const errors = blocking(problems);
   const warnings = problems.length - errors.length;
 
@@ -19,7 +23,7 @@ export function StepCheck({ plan, colors }: { plan: SeatingPlan; colors: Record<
       <h2 className="font-display text-xl font-semibold text-slate-900">Check the seating</h2>
 
       <div className="flex flex-wrap items-center gap-2">
-        <button type="button" className="btn btn-sm" onClick={() => plan.doGenerate(true)} disabled={busy || patching > 0}><Shuffle size={14} /> Shuffle again</button>
+        <button type="button" className="btn btn-sm" onClick={() => void plan.doGenerate(true)} disabled={busy || patching > 0}><Shuffle size={14} /> Shuffle again</button>
         {draft && <button type="button" className="btn btn-primary btn-sm" onClick={() => void plan.save()} disabled={busy || stale}><Check size={14} /> Save this version</button>}
       </div>
 
@@ -69,6 +73,7 @@ export function StepCheck({ plan, colors }: { plan: SeatingPlan; colors: Record<
 
       {previewSeats && previewRooms.length > 1 && (
         <div className="flex flex-wrap gap-2" role="group" aria-label="Room">
+          <button type="button" className="chip" aria-pressed={all} onClick={() => setRoomPick(ALL)}>All rooms</button>
           {previewRooms.map((r) => (
             <button key={r.id} type="button" className="chip" aria-pressed={roomId === r.id} onClick={() => setRoomPick(r.id)}>{r.name}</button>
           ))}
@@ -88,7 +93,7 @@ export function StepCheck({ plan, colors }: { plan: SeatingPlan; colors: Record<
           readOnly={!editable}
           status={shownRev && saveStatus?.revId === shownRev.id ? saveStatus.s : null}
           visibleRoomId={roomId}
-          onFocusRoom={setRoomPick}
+          onFocusRoom={(id) => setRoomPick((p) => (p === ALL ? p : id))}
           hideAllClear
           onChange={(next) => (shownRev ? plan.editRevision(shownRev.id, next) : plan.editDraft(next))}
           onPinsChange={plan.changePins}
