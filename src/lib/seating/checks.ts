@@ -111,7 +111,18 @@ export function checkArrangement(input: {
       : !valid.get(p.roomId)!.has(p.seat) ? `seat ${p.seat} no longer exists in ${nameOf(p.roomId)}`
       : !classOf.has(p.roll) ? "the roll is not enrolled"
       : null;
-    if (why) out.push({ level: "warning", code: "PIN_DROPPED", rolls: [p.roll], message: `The pin for roll ${p.roll} was dropped: ${why}` });
+    if (why) {
+      out.push({ level: "warning", code: "PIN_DROPPED", rolls: [p.roll], message: `The pin for roll ${p.roll} was dropped: ${why}` });
+      continue;
+    }
+    if (seats[p.roomId]?.[p.seat] !== p.roll) {
+      const at = where.get(p.roll) ?? [];
+      const now = at.length ? at.map((x) => nameOf(x.roomId)).join(", ") : "no seat";
+      out.push({
+        level: "warning", code: "PIN_MOVED", rolls: [p.roll], rooms: [...new Set([p.roomId, ...at.map((x) => x.roomId)])], seats: [p.seat],
+        message: `Roll ${p.roll} is pinned to seat ${p.seat} in ${nameOf(p.roomId)} but sits in ${now}`,
+      });
+    }
   }
   return out;
 }

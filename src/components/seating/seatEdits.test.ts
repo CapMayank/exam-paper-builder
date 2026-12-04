@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { buildRows } from "@/lib/seating/geometry";
 import type { Assignment, Pin, Room } from "@/lib/seating/types";
-import { clearSeat, lanePaths, moveOrSwap, pinHere, unpin } from "./seatEdits";
+import { clearSeat, lanePaths, moveOrSwap, pinHere, pinsAfterClear, pinsAfterMove, unpin } from "./seatEdits";
 
 const room = (id: string, blocked: number[] = []): Room => {
   const tables = buildRows([{ tables: [{ seats: 2 }, { seats: 2 }] }]).map((t, i) => ({ ...t, id: `${id}t${t.id}`, blocked: i === 0 ? blocked : [] }));
@@ -51,5 +51,33 @@ describe("seat edits", () => {
     const paths = lanePaths(r2, full, { lanes: 2, order: { walk: "row", corner: "frontLeft", descending: false }, classOrder: {} }, () => "A");
     expect(paths).toHaveLength(2);
     expect(paths.flat()).toHaveLength(4);
+    const row = (o: object) => lanePaths(r2, full, { lanes: 2, order: { walk: "row", corner: "frontLeft", descending: false }, classOrder: { A: o } }, () => "A");
+    expect(paths[0]).toEqual(["r2tt1:0", "r2tt2:0"]);
+    expect(row({ corner: "frontRight" })[0]).toEqual(["r2tt2:0", "r2tt1:0"]);
+  });
+
+  describe("pins follow their roll", () => {
+    const A = { roomId: "r1", seat: `${a.id}:0` };
+    const B = { roomId: "r1", seat: `${b.id}:0` };
+    const C = { roomId: "r2", seat: `${r2.layout.tables[1].id}:1` };
+    it("moves a pinned roll's pin", () => {
+      expect(pinsAfterMove([{ roll: "1001", ...A }], seats, A, C)).toEqual([{ roll: "1001", ...C }]);
+    });
+    it("swaps two pinned rolls with their pins", () => {
+      const out = pinsAfterMove([{ roll: "1001", ...A }, { roll: "1002", ...B }], seats, A, B);
+      expect(out).toEqual([{ roll: "1001", ...B }, { roll: "1002", ...A }]);
+    });
+    it("swaps a pinned with an unpinned roll", () => {
+      expect(pinsAfterMove([{ roll: "1002", ...B }], seats, A, B)).toEqual([{ roll: "1002", ...A }]);
+    });
+    it("leaves unrelated pins alone (same array)", () => {
+      const pins = [{ roll: "2001", roomId: "r2", seat: `${r2.layout.tables[0].id}:0` }];
+      expect(pinsAfterMove(pins, seats, A, B)).toBe(pins);
+    });
+    it("removes the pin when its seat is cleared", () => {
+      expect(pinsAfterClear([{ roll: "1001", ...A }, { roll: "1002", ...B }], seats, A)).toEqual([{ roll: "1002", ...B }]);
+      const pins = [{ roll: "1002", ...B }];
+      expect(pinsAfterClear(pins, seats, A)).toBe(pins);
+    });
   });
 });

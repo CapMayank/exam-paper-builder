@@ -8,7 +8,7 @@ import { classCounts, ownerOfRoll } from "./arrangements";
 import { shortRoll } from "./classColors";
 import { ChecksPanel } from "./ChecksPanel";
 import { RoomCanvas, type SeatLook } from "./RoomCanvas";
-import { clearSeat, lanePaths, moveOrSwap, pinHere, pinOf, unpin, type SeatAt } from "./seatEdits";
+import { clearSeat, lanePaths, moveOrSwap, pinHere, pinOf, pinsAfterClear, pinsAfterMove, unpin, type SeatAt } from "./seatEdits";
 
 export type SaveStatus = "saving" | "saved" | "error" | null;
 const DRAG_MIN = 4;
@@ -43,12 +43,18 @@ export function SeatEditor({ rooms, classes, seats, pins, readOnly, onChange, on
   const [active, setActive] = useState<Problem | null>(null);
   const [ghost, setGhost] = useState<Ghost | null>(null);
   const [pop, setPop] = useState<Pop | null>(null);
+  // every seat edit also moves the pins with their rolls, and clears the selected check
+  function edit(next: Assignment, nextPins: Pin[]) {
+    setActive(null);
+    onChange(next);
+    if (nextPins !== pins) onPinsChange(nextPins);
+  }
   const cards = useRef(new Map<string, HTMLElement>());
   const press = useRef<Press | null>(null);
   const stop = useRef<(() => void) | null>(null);
-  const latest = useRef({ rooms, seats, readOnly, onChange });
+  const latest = useRef({ rooms, seats, pins, readOnly, edit });
   useEffect(() => {
-    latest.current = { rooms, seats, readOnly, onChange };
+    latest.current = { rooms, seats, pins, readOnly, edit };
   });
   useEffect(() => () => stop.current?.(), []);
 
@@ -130,8 +136,9 @@ export function SeatEditor({ rooms, classes, seats, pins, readOnly, onChange, on
       const roomEl = hit?.closest<HTMLElement>("[data-room]");
       if (!seatEl || !roomEl) return;
       const cur = latest.current;
-      const next = moveOrSwap(cur.rooms, cur.seats, st.at, { roomId: roomEl.dataset.room!, seat: seatEl.dataset.seat! });
-      if (next) cur.onChange(next);
+      const to = { roomId: roomEl.dataset.room!, seat: seatEl.dataset.seat! };
+      const next = moveOrSwap(cur.rooms, cur.seats, st.at, to);
+      if (next) cur.edit(next, pinsAfterMove(cur.pins, cur.seats, st.at, to));
     };
     const cleanup = () => {
       window.removeEventListener("pointermove", move);
@@ -291,7 +298,7 @@ export function SeatEditor({ rooms, classes, seats, pins, readOnly, onChange, on
                 {!(popPin && popPin.roomId === pop.at.roomId && popPin.seat === pop.at.seat) && (
                   <button type="button" className="btn btn-sm" onClick={() => { onPinsChange(pinHere(pins, popRoll, pop.at)); setPop(null); }}><PinIcon size={14} /> Pin here</button>
                 )}
-                <button type="button" className="btn btn-sm btn-danger" onClick={() => { onChange(clearSeat(seats, pop.at)); setPop(null); }}><Trash2 size={14} /> Clear seat</button>
+                <button type="button" className="btn btn-sm btn-danger" onClick={() => { edit(clearSeat(seats, pop.at), pinsAfterClear(pins, seats, pop.at)); setPop(null); }}><Trash2 size={14} /> Clear seat</button>
               </div>
             )}
           </div>

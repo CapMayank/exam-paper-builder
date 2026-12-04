@@ -173,6 +173,10 @@ export function ArrangementCard({ examId, arr, view, work, onWork, colors, onPat
     }
   }, []);
   const editRevision = (revId: string, next: Assignment) => {
+    if (pending.current && pending.current.revId !== revId) {
+      if (timer.current) clearTimeout(timer.current);
+      flush();
+    }
     pending.current = { revId, seats: next };
     setEdits({ revId, seats: next });
     setSaveStatus({ revId, s: "saving" });

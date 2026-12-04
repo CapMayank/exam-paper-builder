@@ -82,6 +82,16 @@ describe("checkArrangement", () => {
     ]);
     expect(p.every((x) => x.level === "warning")).toBe(true);
   });
+  it("PIN_MOVED when the pinned roll is not on the pin's seat", () => {
+    const p = base(good, { pins: [
+      { roll: "1001", roomId: "r1", seat: "t1:0" },
+      { roll: "1003", roomId: "r1", seat: "t3:0" },
+    ] }).filter((x) => x.code === "PIN_MOVED");
+    expect(p).toEqual([{
+      level: "warning", code: "PIN_MOVED", rolls: ["1003"], rooms: ["r1", "r2"], seats: ["t3:0"],
+      message: "Roll 1003 is pinned to seat t3:0 in Room 1 but sits in Room 2",
+    }]);
+  });
 });
 
 describe("repeatNeighbours", () => {

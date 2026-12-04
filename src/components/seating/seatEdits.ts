@@ -66,3 +66,25 @@ export function lanePaths(room: Room, seats: Record<SeatRef, Roll>, options: Pic
     })
     .filter((p) => p.length > 1);
 }
+
+const at = (p: Pin, a: SeatAt) => p.roomId === a.roomId && p.seat === a.seat;
+
+/** Pins after `moveOrSwap(seats, from, to)`: each pin that sits on a moved roll's seat follows that roll. Same array when nothing changes. */
+export function pinsAfterMove(pins: Pin[], seats: Assignment, from: SeatAt, to: SeatAt): Pin[] {
+  const a = seats[from.roomId]?.[from.seat];
+  const b = seats[to.roomId]?.[to.seat];
+  let changed = false;
+  const out = pins.map((p) => {
+    if (a && p.roll === a && at(p, from)) { changed = true; return { ...p, roomId: to.roomId, seat: to.seat }; }
+    if (b && p.roll === b && at(p, to)) { changed = true; return { ...p, roomId: from.roomId, seat: from.seat }; }
+    return p;
+  });
+  return changed ? out : pins;
+}
+
+/** Pins after clearing a seat: the pin of the roll that sat there goes. Same array when nothing changes. */
+export function pinsAfterClear(pins: Pin[], seats: Assignment, seat: SeatAt): Pin[] {
+  const roll = seats[seat.roomId]?.[seat.seat];
+  const out = roll ? pins.filter((p) => !(p.roll === roll && at(p, seat))) : pins;
+  return out.length === pins.length ? pins : out;
+}
