@@ -36,7 +36,7 @@ const DOT: Record<SlotStatus, string> = {
 };
 
 /** The date sheet as the school prints it: blocks of date columns × class rows. Click a cell to pick its subject. */
-export function DateSheetBuilder({ exam, classes, onChange }: { exam: ExamView; classes: AcademicClassDto[]; onChange: (v: ExamView) => void }) {
+export function DateSheetBuilder({ exam, classes, onChange, locked }: { exam: ExamView; classes: AcademicClassDto[]; onChange: (v: ExamView) => void; locked: boolean }) {
   const toast = useToast();
   const confirm = useConfirm();
   const [ambiguous, setAmbiguous] = useState<Ambiguous | null>(null);
@@ -215,11 +215,11 @@ export function DateSheetBuilder({ exam, classes, onChange }: { exam: ExamView; 
               {exam.slots.length === 1 ? "" : "s"}
             </p>
           </div>
-          <p className="text-xs text-slate-500">Click a cell to choose its subject. “Next day” skips Sundays.</p>
+          <p className="text-xs text-slate-500">{locked ? "Circulated, locked. Unlock to edit." : "Click a cell to choose its subject. “Next day” skips Sundays."}</p>
         </div>
       )}
 
-      {blocks.length === 0 && (
+      {blocks.length === 0 && !locked && (
         <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center">
           <p className="font-semibold text-slate-800">Start your date sheet</p>
           <p className="mx-auto mt-1 max-w-md text-sm text-slate-500">
@@ -238,6 +238,7 @@ export function DateSheetBuilder({ exam, classes, onChange }: { exam: ExamView; 
               key={`t-${b.title}`}
               className="min-w-[200px] flex-1 rounded-lg border border-transparent bg-transparent px-2 py-1 font-display text-base font-semibold text-slate-900 hover:border-slate-200 focus:border-indigo-300 focus:bg-white focus:outline-none"
               defaultValue={b.title}
+              readOnly={locked}
               aria-label="Block title"
               onBlur={(e) => e.target.value.trim() && e.target.value !== b.title && patchBlock(b, { title: e.target.value.trim() })}
               onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
@@ -248,6 +249,7 @@ export function DateSheetBuilder({ exam, classes, onChange }: { exam: ExamView; 
                 key={`tm-${b.timeText}`}
                 className="w-40 bg-transparent text-sm text-slate-800 focus:outline-none"
                 defaultValue={b.timeText}
+                readOnly={locked}
                 aria-label="Exam time"
                 placeholder="11:00 am to 02:00 pm"
                 onBlur={(e) => e.target.value !== b.timeText && patchBlock(b, { timeText: e.target.value })}
@@ -257,15 +259,17 @@ export function DateSheetBuilder({ exam, classes, onChange }: { exam: ExamView; 
             <span className="hidden text-xs text-slate-400 sm:inline">
               {b.dates.length} day{b.dates.length === 1 ? "" : "s"} · {b.classes.length} class{b.classes.length === 1 ? "" : "es"}
             </span>
-            <button
-              type="button"
-              className="btn btn-icon btn-ghost text-slate-400 hover:text-red-700"
-              title="Delete block"
-              aria-label={`Delete ${b.title}`}
-              onClick={() => deleteBlock(b)}
-            >
-              <Trash2 size={15} />
-            </button>
+            {!locked && (
+              <button
+                type="button"
+                className="btn btn-icon btn-ghost text-slate-400 hover:text-red-700"
+                title="Delete block"
+                aria-label={`Delete ${b.title}`}
+                onClick={() => deleteBlock(b)}
+              >
+                <Trash2 size={15} />
+              </button>
+            )}
           </header>
 
           <div className="overflow-x-auto">
@@ -280,8 +284,9 @@ export function DateSheetBuilder({ exam, classes, onChange }: { exam: ExamView; 
                       <th key={d} className="min-w-[116px] border-l border-slate-100 px-1.5 py-1.5">
                         <button
                           type="button"
-                          className="w-full rounded-lg px-2 py-1 text-center hover:bg-slate-100"
-                          title="Change or remove this day"
+                          disabled={locked}
+                          className="w-full rounded-lg px-2 py-1 text-center enabled:hover:bg-slate-100"
+                          title={locked ? undefined : "Change or remove this day"}
                           onClick={(e) =>
                             setOpen({
                               kind: "date",
@@ -298,6 +303,7 @@ export function DateSheetBuilder({ exam, classes, onChange }: { exam: ExamView; 
                     );
                   })}
                   <th className="w-[124px] border-l border-slate-100 px-1.5 py-1.5">
+                    {!locked && (
                     <div className="flex items-center gap-1">
                       <button
                         type="button"
@@ -326,6 +332,7 @@ export function DateSheetBuilder({ exam, classes, onChange }: { exam: ExamView; 
                         </button>
                       )}
                     </div>
+                    )}
                   </th>
                 </tr>
               </thead>
@@ -339,15 +346,17 @@ export function DateSheetBuilder({ exam, classes, onChange }: { exam: ExamView; 
                       <th className="sticky left-0 z-10 whitespace-nowrap bg-white px-3 py-1.5 text-left align-middle">
                         <div className="flex items-center gap-1">
                           <span className="font-semibold text-slate-900">{shortClassLabel(c)}</span>
-                          <button
-                            type="button"
-                            className="rounded p-0.5 text-slate-300 opacity-0 hover:text-red-600 focus:opacity-100 group-hover:opacity-100"
-                            title={`Remove ${c}`}
-                            aria-label={`Remove ${c}`}
-                            onClick={() => removeClass(b, c)}
-                          >
-                            <X size={12} />
-                          </button>
+                          {!locked && (
+                            <button
+                              type="button"
+                              className="rounded p-0.5 text-slate-300 opacity-0 hover:text-red-600 focus:opacity-100 group-hover:opacity-100"
+                              title={`Remove ${c}`}
+                              aria-label={`Remove ${c}`}
+                              onClick={() => removeClass(b, c)}
+                            >
+                              <X size={12} />
+                            </button>
+                          )}
                         </div>
                         {subjects.length === 0 ? (
                           <Link href="/classes" className="block text-[10px] font-normal text-indigo-700 hover:underline">
@@ -371,6 +380,7 @@ export function DateSheetBuilder({ exam, classes, onChange }: { exam: ExamView; 
                             <button
                               type="button"
                               aria-label={`${shortClassLabel(c)} on ${shortDateLabel(d)}: ${inCell.map((s) => s.subject).join(" and ") || "empty"}`}
+                              disabled={locked}
                               onClick={(e) =>
                                 setOpen({
                                   kind: "cell",
@@ -381,7 +391,7 @@ export function DateSheetBuilder({ exam, classes, onChange }: { exam: ExamView; 
                                   anchor: e.currentTarget,
                                 })
                               }
-                              className={`flex min-h-[38px] w-full flex-col justify-center gap-0.5 rounded-lg px-2 py-1 text-left transition ${isOpen ? "bg-indigo-50 ring-2 ring-indigo-400" : inCell.length ? "hover:bg-slate-100" : "border border-dashed border-transparent text-slate-300 hover:border-slate-300 hover:text-slate-500"}`}
+                              className={`flex min-h-[38px] w-full flex-col justify-center gap-0.5 rounded-lg px-2 py-1 text-left transition ${isOpen ? "bg-indigo-50 ring-2 ring-indigo-400" : inCell.length ? (locked ? "" : "hover:bg-slate-100") : locked ? "text-transparent" : "border border-dashed border-transparent text-slate-300 hover:border-slate-300 hover:text-slate-500"}`}
                             >
                               {inCell.length === 0 ? (
                                 <span className="text-center text-sm">+</span>
@@ -405,7 +415,7 @@ export function DateSheetBuilder({ exam, classes, onChange }: { exam: ExamView; 
             </table>
           </div>
 
-          {(freeClasses.length > 0 || b.classes.length === 0) && (
+          {!locked && (freeClasses.length > 0 || b.classes.length === 0) && (
             <footer className="flex flex-wrap items-center gap-3 border-t border-slate-100 px-4 py-2.5">
               <select className="input w-48 py-1.5 text-sm" value="" aria-label="Add a class" onChange={(e) => e.target.value && patchBlock(b, { addClass: e.target.value })}>
                 <option value="">+ Add class…</option>
@@ -421,7 +431,7 @@ export function DateSheetBuilder({ exam, classes, onChange }: { exam: ExamView; 
         </section>
       ))}
 
-      {blocks.length > 0 && (
+      {blocks.length > 0 && !locked && (
         <button
           type="button"
           className="flex w-full items-center justify-center gap-1.5 rounded-2xl border border-dashed border-slate-300 py-3 text-sm font-semibold text-slate-600 hover:border-indigo-300 hover:bg-indigo-50/40 hover:text-indigo-700"

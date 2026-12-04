@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, CalendarDays, ListChecks, Lock, Pencil, Printer, Send, Table2, Undo2, type LucideIcon } from "lucide-react";
+import { ArrowLeft, CalendarDays, ListChecks, IdCard, Lock, LockOpen, Pencil, Printer, Send, Table2, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { use, useCallback, useEffect, useState } from "react";
 import { DateSheetBuilder } from "@/components/exams/DateSheetBuilder";
@@ -85,8 +85,12 @@ export default function ExamPage({ params }: PageProps<"/exams/[id]">) {
     const toCirculated = exam.status === "DRAFT";
     const ok = await confirm(
       toCirculated
-        ? { title: "Mark this date sheet circulated?", message: "It prints without the DRAFT watermark. Later changes show a reminder to recirculate.", confirmLabel: "Mark circulated" }
-        : { title: "Move back to draft?", message: "The date sheet prints with a DRAFT watermark again.", confirmLabel: "Back to draft" },
+        ? { title: "Mark this date sheet circulated?", message: "It prints without the DRAFT watermark. The date sheet locks; unlock it to edit.", confirmLabel: "Mark circulated" }
+        : {
+            title: "Unlock to edit?",
+            message: "This moves the date sheet back to Draft. It prints with the DRAFT watermark and admit cards can't be printed until you mark it circulated again.",
+            confirmLabel: "Unlock to edit",
+          },
     );
     if (ok) await update({ status: toCirculated ? "CIRCULATED" : "DRAFT" });
   };
@@ -121,13 +125,13 @@ export default function ExamPage({ params }: PageProps<"/exams/[id]">) {
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setEditing(true)}>
+            <button type="button" className="btn btn-ghost btn-sm" disabled={circulated} title={circulated ? "Unlock to edit" : undefined} onClick={() => setEditing(true)}>
               <Pencil size={14} /> Edit details
             </button>
             <button type="button" className="btn btn-secondary btn-sm" disabled={saving} onClick={toggleStatus}>
               {circulated ? (
                 <>
-                  <Undo2 size={14} /> Back to draft
+                  <LockOpen size={14} /> Unlock to edit
                 </>
               ) : (
                 <>
@@ -138,6 +142,11 @@ export default function ExamPage({ params }: PageProps<"/exams/[id]">) {
             <Link href={`/exams/${id}/print`} className="btn btn-primary btn-sm" target="_blank">
               <Printer size={14} /> Print date sheet
             </Link>
+            {gate.isSuperAdmin && (
+              <Link href={`/exams/${id}/admit-cards`} className="btn btn-secondary btn-sm" target="_blank">
+                <IdCard size={14} /> Admit cards
+              </Link>
+            )}
           </div>
         </div>
       </header>
@@ -179,12 +188,15 @@ export default function ExamPage({ params }: PageProps<"/exams/[id]">) {
       {current === "calendar" && <ExamCalendar exam={exam} isAdmin={gate.isAdmin} onChange={setExam} onEditSheet={() => setTab("sheet")} />}
       {current === "sheet" && (
         <>
-          {exam.status === "CIRCULATED" && (
-            <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
-              This date sheet is already circulated. Reprint and recirculate it after making changes.
+          {circulated && (
+            <p className="flex flex-wrap items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+              <Lock size={14} /> Circulated, locked.
+              <button type="button" className="font-semibold underline hover:no-underline disabled:opacity-50" disabled={saving} onClick={toggleStatus}>
+                Unlock to edit
+              </button>
             </p>
           )}
-          <DateSheetBuilder exam={exam} classes={classes} onChange={setExam} />
+          <DateSheetBuilder exam={exam} classes={classes} onChange={setExam} locked={circulated} />
         </>
       )}
     </div>

@@ -124,6 +124,8 @@ export default function DateSheetPrintPage({ params }: PageProps<"/exams/[id]/pr
   }
 
   const signed = exam.signatureMode === "SIGNED" && !!signature;
+  // the server refuses these edits on a circulated date sheet
+  const locked = exam.status === "CIRCULATED";
   const blocks = [...exam.blocks].sort((a, b) => a.position - b.position).filter((b) => b.dates.length && b.classes.length);
   // two papers on one day (GK and Drawing) share the cell: "GK/Draw."
   const subjectAt = (blockId: string, c: string, d: string) =>
@@ -148,8 +150,8 @@ export default function DateSheetPrintPage({ params }: PageProps<"/exams/[id]/pr
                 key={m}
                 type="button"
                 aria-pressed={exam.signatureMode === m}
-                disabled={m === "SIGNED" && !signature}
-                title={m === "SIGNED" && !signature ? "Upload the Principal's signature on the Exams page first" : undefined}
+                disabled={locked || (m === "SIGNED" && !signature)}
+                title={locked ? "Unlock to edit" : m === "SIGNED" && !signature ? "Upload the Principal's signature on the Exams page first" : undefined}
                 onClick={() => setMode(m)}
                 className={`rounded-md px-2.5 py-1 text-xs font-semibold disabled:opacity-40 ${exam.signatureMode === m ? "bg-white text-slate-900 shadow-xs" : "text-slate-600"}`}
               >
@@ -157,12 +159,12 @@ export default function DateSheetPrintPage({ params }: PageProps<"/exams/[id]/pr
               </button>
             ))}
           </div>
-          <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-semibold text-slate-700">
-            <input type="checkbox" className="h-4 w-4 accent-indigo-600" checked={exam.showInstructions} onChange={(e) => toggleNotes(e.target.checked)} />
+          <label className={`inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 ${locked ? "opacity-40" : "cursor-pointer"}`} title={locked ? "Unlock to edit" : undefined}>
+            <input type="checkbox" className="h-4 w-4 accent-indigo-600" checked={exam.showInstructions} disabled={locked} onChange={(e) => toggleNotes(e.target.checked)} />
             Instructions
           </label>
           {exam.showInstructions && (
-            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setDraftNotes(exam.instructions || DEFAULT_INSTRUCTIONS)}>
+            <button type="button" className="btn btn-ghost btn-sm" disabled={locked} title={locked ? "Unlock to edit" : undefined} onClick={() => setDraftNotes(exam.instructions || DEFAULT_INSTRUCTIONS)}>
               <Pencil size={13} /> Edit instructions
             </button>
           )}
