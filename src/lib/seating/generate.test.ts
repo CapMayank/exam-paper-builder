@@ -1,0 +1,199 @@
+import { describe, it, expect } from "vitest";
+import { buildRows, gridOf, neighbours } from "./geometry";
+import { defaultOptions, generate } from "./generate";
+import { laneOf } from "./pattern";
+import { rollClassMap } from "./rolls";
+import { walkSeats } from "./walk";
+import type { ClassRange, GenOptions, GenResult, KeepApart, Pin, Room } from "./types";
+
+const mkRoom = (id: string, name: string, rows: number, tables: number, seats: number): Room => ({
+  id, name, boardSide: "top", doorSide: null,
+  layout: { mode: "rows", rows: [], tables: buildRows(Array.from({ length: rows }, () => ({ tables: Array.from({ length: tables }, () => ({ seats })) }))) },
+});
+const cls = (className: string, from: string, to: string): ClassRange => ({ className, from, to, excluded: [], extra: [] });
+const opts = (classes: ClassRange[], rooms: Room[], patch: Partial<GenOptions> = {}): GenOptions => ({
+  ...defaultOptions(classes.map((c) => c.className), rooms.map((r) => r.id)), ...patch,
+});
+const run = (classes: ClassRange[], rooms: Room[], patch: Partial<GenOptions> = {}, pins: Pin[] = [], keepApart: KeepApart[] = []) =>
+  generate({ classes, rooms, options: opts(classes, rooms, patch), pins, keepApart });
+const rowsOf = (room: Room, res: GenResult) => {
+  const g = gridOf(room.layout.tables);
+  const byRow = new Map<number, [number, string][]>();
+  for (const [s, c] of g) byRow.set(c.row, [...(byRow.get(c.row) ?? []), [c.col, res.seats[room.id]?.[s] ?? ""]]);
+  return [...byRow.keys()].sort((a, b) => a - b).map((r) => byRow.get(r)!.sort((a, b) => a[0] - b[0]).map((x) => x[1]));
+};
+const count = (room: Room, res: GenResult, pred: (r: string) => boolean) => Object.values(res.seats[room.id] ?? {}).filter(pred).length;
+const sameClassNeighbours = (room: Room, res: GenResult, classes: ClassRange[]) => {
+  const cm = rollClassMap(classes);
+  const nb = neighbours(room.layout.tables);
+  let bad = 0;
+  for (const [s, ns] of nb) for (const n of ns) {
+    const a = res.seats[room.id]?.[s], b = res.seats[room.id]?.[n];
+    if (a && b && cm.get(a) === cm.get(b)) bad++;
+  }
+  return bad;
+};
+
+describe("generate", () => {
+  it("defaultOptions", () => {
+    expect(defaultOptions(["6", "7"], ["a", "b"])).toMatchObject({
+      lanes: 2, order: { walk: "col", corner: "frontLeft", descending: false }, leftover: "onePerTable",
+      roomOrder: ["a", "b"], pairing: "auto", startClass: null,
+      placement: { "6": { mode: "inOrder", roomIds: [] }, "7": { mode: "inOrder", roomIds: [] } },
+    });
+  });
+
+  it("two classes in one room alternate and each runs consecutively", () => {
+    const r = mkRoom("R1", "Room 1", 2, 3, 2);
+    const classes = [cls("10", "7720701001", "7720701006"), cls("6", "1001", "1006")];
+    const res = run(classes, [r]);
+    expect(res.unseated).toEqual([]);
+    expect(sameClassNeighbours(r, res, classes)).toBe(0);
+    const lane = laneOf(r.layout.tables, 2);
+    const lane0 = [...lane].filter(([, l]) => l === 0).map(([s]) => s);
+    const rolls = walkSeats(r.layout.tables, lane0, { walk: "col", corner: "frontLeft" }).map((s) => res.seats.R1[s]);
+    expect(rolls).toEqual(["1001", "1002", "1003", "1004", "1005", "1006"]);
+  });
+
+  it("user's example reproduces exactly", () => {
+    const r = mkRoom("R1", "Room 1", 3, 1, 2);
+    const classes = [cls("X", "649", "651"), cls("10", "7720701001", "7720701003")];
+    const res = run(classes, [r], { pairing: [["X"], ["10"]] });
+    expect(rowsOf(r, res)).toEqual([["649", "7720701001"], ["7720701002", "650"], ["651", "7720701003"]]);
+  });
+
+  it("lane takeover: when class 6 runs out, class 7 continues in its lane, never same-class neighbours", () => {
+    const r = mkRoom("R1", "Room 1", 2, 3, 2);
+    const classes = [cls("6", "1001", "1002"), cls("7", "2001", "2004"), cls("10", "7720701001", "7720701006")];
+    const res = run(classes, [r], { pairing: [["6", "7"], ["10"]] });
+    expect(res.unseated).toEqual([]);
+    expect(sameClassNeighbours(r, res, classes)).toBe(0);
+    const lane = laneOf(r.layout.tables, 2);
+    const lane0 = [...lane].filter(([, l]) => l === 0).map(([s]) => s);
+    const rolls = walkSeats(r.layout.tables, lane0, { walk: "col", corner: "frontLeft" }).map((s) => res.seats.R1[s]);
+    expect(rolls).toEqual(["1001", "1002", "2001", "2002", "2003", "2004"]);
+  });
+
+  it("inOrder fills Room 1 before Room 2; spread puts ~equal share of class 10 in each room", () => {
+    const r1 = mkRoom("R1", "Room 1", 2, 2, 2), r2 = mkRoom("R2", "Room 2", 2, 2, 2);
+    const classes = [cls("6", "1001", "1004"), cls("10", "7720701001", "7720701004")];
+    const a = run(classes, [r1, r2]);
+    expect(Object.keys(a.seats.R1 ?? {}).length).toBe(8);
+    expect(Object.keys(a.seats.R2 ?? {}).length).toBe(0);
+    const b = run(classes, [r1, r2], { pairing: [["6"], ["10"]], placement: { "6": { mode: "inOrder", roomIds: [] }, "10": { mode: "spread", roomIds: [] } } });
+    const is10 = (x: string) => x.length === 10;
+    expect(count(r1, b, is10)).toBe(2);
+    expect(count(r2, b, is10)).toBe(2);
+    expect(count(r1, b, (x) => !is10(x))).toBe(4);
+    expect(count(r2, b, (x) => !is10(x))).toBe(0);
+  });
+
+  it("onlyRooms keeps class 12 in R1 only; allowedClasses keeps class 6 out of R2", () => {
+    const r1 = mkRoom("R1", "Room 1", 2, 2, 2), r2 = mkRoom("R2", "Room 2", 2, 2, 2);
+    const classes = [cls("6", "1001", "1004"), cls("7", "2001", "2004"), cls("12", "3001", "3004")];
+    const res = run(classes, [r1, r2], {
+      pairing: [["6", "7"], ["12"]],
+      placement: { "12": { mode: "onlyRooms", roomIds: ["R1"] } },
+      roomRules: { R2: { allowedClasses: ["7"], maxSeats: null, skip: false } },
+    });
+    expect(count(r2, res, (x) => x.startsWith("3"))).toBe(0);
+    expect(count(r2, res, (x) => x.startsWith("1"))).toBe(0);
+    expect(count(r1, res, (x) => x.startsWith("3"))).toBe(4);
+    expect(count(r2, res, (x) => x.startsWith("2"))).toBe(4);
+    expect(res.unseated).toEqual([]);
+  });
+
+  it("pins: pinned roll sits on its seat, run skips that seat, pinned roll not seated twice", () => {
+    const r = mkRoom("R1", "Room 1", 3, 1, 2);
+    const classes = [cls("X", "649", "651"), cls("10", "7720701001", "7720701003")];
+    const pins: Pin[] = [{ roll: "7720701001", roomId: "R1", seat: "t2:0" }];
+    const res = run(classes, [r], { pairing: [["X"], ["10"]] }, pins);
+    expect(res.seats.R1["t2:0"]).toBe("7720701001");
+    expect(count(r, res, (x) => x === "7720701001")).toBe(1);
+    expect(res.seats.R1["t1:1"]).toBe("7720701002");
+    expect(res.seats.R1["t3:1"]).toBe("7720701003");
+    expect(res.unseated).toEqual([]);
+  });
+
+  it("maxSeats and skip are respected", () => {
+    const r1 = mkRoom("R1", "Room 1", 1, 1, 2), r2 = mkRoom("R2", "Room 2", 2, 2, 2), r3 = mkRoom("R3", "Room 3", 2, 2, 2);
+    const classes = [cls("6", "1001", "1006"), cls("10", "7720701001", "7720701006")];
+    const res = run(classes, [r1, r2, r3], {
+      roomRules: { R1: { allowedClasses: null, maxSeats: null, skip: true }, R2: { allowedClasses: null, maxSeats: 4, skip: false } },
+    });
+    expect(Object.keys(res.seats.R1 ?? {}).length).toBe(0);
+    const g = gridOf(r2.layout.tables);
+    const used = Object.keys(res.seats.R2);
+    expect(used.length).toBe(4);
+    expect(used.every((s) => g.get(s)!.row === 0)).toBe(true);
+    expect(Object.keys(res.seats.R3).length).toBe(8);
+    expect(res.unseated).toEqual([]);
+  });
+
+  it("descending and startClass change the result", () => {
+    const r = mkRoom("R1", "Room 1", 3, 1, 2);
+    const classes = [cls("X", "649", "651"), cls("10", "7720701001", "7720701003")];
+    const base = run(classes, [r], { pairing: [["X"], ["10"]] });
+    const desc = run(classes, [r], { pairing: [["X"], ["10"]], order: { walk: "col", corner: "frontLeft", descending: true } });
+    expect(base.seats.R1["t1:0"]).toBe("649");
+    expect(desc.seats.R1["t1:0"]).toBe("651");
+    const perClass = run(classes, [r], { pairing: [["X"], ["10"]], classOrder: { X: { descending: true } } });
+    expect(perClass.seats.R1["t1:0"]).toBe("651");
+    expect(perClass.seats.R1["t1:1"]).toBe("7720701001");
+    const auto = run(classes, [r]);
+    const started = run(classes, [r], { startClass: "10" });
+    expect(auto.seats.R1["t1:0"]).toBe("649");
+    expect(started.seats.R1["t1:0"]).toBe("7720701001");
+  });
+
+  it("onePerTable leaves seats empty when only one class remains; allowSame fills them and reports relaxed", () => {
+    const r = mkRoom("R1", "Room 1", 2, 3, 2);
+    const classes = [cls("6", "1001", "1008"), cls("10", "7720701001", "7720701002")];
+    const base = { pairing: [["6"], ["10"]] };
+    const a = run(classes, [r], { ...base, leftover: "onePerTable" });
+    expect(a.unseated).toEqual(["1007", "1008"]);
+    expect(a.relaxed).toEqual([]);
+    expect(Object.keys(a.seats.R1).length).toBe(8);
+    const g = run(classes, [r], { ...base, leftover: "gapSeat" });
+    expect(g.unseated).toEqual(["1007", "1008"]);
+    const c = run(classes, [r], { ...base, leftover: "allowSame" });
+    expect(c.unseated).toEqual([]);
+    expect(c.relaxed).toEqual(["Same-class neighbours allowed in Room 1: only Class 6 was left"]);
+    expect(Object.keys(c.seats.R1).length).toBe(10);
+  });
+
+  it("keep-apart pair is not seated as neighbours", () => {
+    const r = mkRoom("R1", "Room 1", 3, 1, 2);
+    const classes = [cls("X", "649", "651"), cls("10", "7720701001", "7720701003")];
+    const nb = neighbours(r.layout.tables);
+    const adjacent = (res: GenResult, a: string, b: string) => {
+      const sa = Object.keys(res.seats.R1).find((s) => res.seats.R1[s] === a)!;
+      const sb = Object.keys(res.seats.R1).find((s) => res.seats.R1[s] === b)!;
+      return nb.get(sa)!.includes(sb);
+    };
+    const plain = run(classes, [r], { pairing: [["X"], ["10"]] });
+    expect(adjacent(plain, "649", "7720701001")).toBe(true);
+    const res = run(classes, [r], { pairing: [["X"], ["10"]] }, [], [["649", "7720701001"]]);
+    expect(adjacent(res, "649", "7720701001")).toBe(false);
+    expect(res.relaxed).toEqual([]);
+    expect(res.unseated).toEqual([]);
+    const tiny = mkRoom("R1", "Room 1", 1, 1, 2);
+    const t = run([cls("X", "5", "5"), cls("10", "77", "77")], [tiny], { pairing: [["X"], ["10"]] }, [], [["5", "77"]]);
+    expect(t.relaxed).toEqual(["Keep-apart 5 / 77 could not be resolved in Room 1"]);
+  });
+
+  it("more students than seats → unseated lists the overflow, nothing thrown", () => {
+    const r = mkRoom("R1", "Room 1", 1, 1, 2);
+    const classes = [cls("6", "1001", "1003"), cls("10", "7720701001", "7720701003")];
+    const res = run(classes, [r]);
+    expect(Object.keys(res.seats.R1).length).toBe(2);
+    expect(res.unseated.length).toBe(4);
+  });
+
+  it("is deterministic for the same input", () => {
+    const r1 = mkRoom("R1", "Room 1", 2, 3, 2), r2 = mkRoom("R2", "Room 2", 2, 2, 2);
+    const classes = [cls("6", "1001", "1007"), cls("7", "2001", "2007"), cls("10", "7720701001", "7720701007")];
+    const go = () => run(classes, [r1, r2], { placement: { "10": { mode: "spread", roomIds: [] } } }, [], [["1001", "2001"]]);
+    expect(JSON.stringify(go())).toBe(JSON.stringify(go()));
+  });
+});
