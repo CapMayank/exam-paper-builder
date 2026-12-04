@@ -121,7 +121,7 @@ export function OptionsForm({ options, onChange, classes, rooms, pinCount, keepA
 
         <div className="space-y-2 border-t border-slate-100 pt-3">
           <p className="text-xs font-medium text-slate-600">Room rules (the fill order is set in the Rooms list above)</p>
-          {options.roomOrder.map((id, i) => {
+          {options.roomOrder.map((id) => {
             const r = rule(id);
             return (
               <div key={id} className="flex flex-wrap items-center gap-2 text-sm">

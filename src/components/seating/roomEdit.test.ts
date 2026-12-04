@@ -26,8 +26,11 @@ describe("room editing", () => {
     const t = toggleBlocked(applyRows(rows, []), "t1:3");
     expect(applyRows(patchTable(rows, 0, 0, { seats: 2 }), t)[0].blocked).toEqual([]);
   });
-  it("small table goes on the front row", () => {
-    expect(addSmallTable(fillRows(2, 2, 3, 3))[0].tables).toHaveLength(3);
+  it("small table gets its own front row before the existing rows", () => {
+    const out = addSmallTable(fillRows(2, 2, 3, 3));
+    expect(out).toHaveLength(3);
+    expect(out[0].tables).toEqual([{ seats: 2, examSeats: 2 }]);
+    expect(out[1].tables).toHaveLength(2);
     expect(addSmallTable([])[0].tables[0].seats).toBe(2);
   });
   it("moves rows", () => {

@@ -113,10 +113,9 @@ export function patchTable(rows: RowSpec[], ri: number, ti: number, patch: { sea
 export const removeRowTable = (rows: RowSpec[], ri: number, ti: number): RowSpec[] =>
   rows.map((r, i) => (i === ri ? { tables: r.tables.filter((_, j) => j !== ti) } : r));
 
-/** A small (1 to 2 seat) table goes at the end of the front row. */
+/** A small (1 to 2 seat) table gets its own short front row (centred by buildRows), before the existing rows. */
 export function addSmallTable(rows: RowSpec[], seats: 1 | 2 = 2): RowSpec[] {
-  if (!rows.length) return [{ tables: [{ seats, examSeats: seats }] }];
-  return rows.map((r, i) => (i === 0 ? { tables: [...r.tables, { seats, examSeats: seats }] } : r));
+  return [{ tables: [{ seats, examSeats: seats }] }, ...rows];
 }
 
 /** Lay the rows out, keeping ids and blocked seats by position; blocked seats past a shrunk table are dropped. */

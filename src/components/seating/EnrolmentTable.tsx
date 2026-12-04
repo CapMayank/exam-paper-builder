@@ -110,13 +110,16 @@ export function EnrolmentTable({ examId, initial, dateSheetClasses, otherExams, 
         </p>
       ) : (
         <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
-          <table className="w-full min-w-[820px] text-sm">
+          <table className="w-full table-fixed text-sm">
+            <colgroup>
+              <col className="w-[15%]" /><col className="w-[16%]" /><col className="w-[16%]" /><col className="w-[22%]" /><col className="w-[18%]" /><col className="w-[8%]" /><col className="w-10" />
+            </colgroup>
             <thead>
               <tr className="border-b border-slate-200 bg-slate-50 text-left text-xs font-semibold text-slate-600">
                 <th className="px-3 py-2">Class</th>
                 <th className="px-2 py-2">Roll from</th>
                 <th className="px-2 py-2">Roll to</th>
-                <th className="px-2 py-2">Excluded (comma list)</th>
+                <th className="px-2 py-2">Excluded</th>
                 <th className="px-2 py-2">Extra</th>
                 <th className="px-2 py-2 text-right">Count</th>
                 <th className="w-10" />
@@ -129,12 +132,12 @@ export function EnrolmentTable({ examId, initial, dateSheetClasses, otherExams, 
                 return (
                   <tr key={r.key} className="border-b border-slate-100 align-top last:border-0">
                     <td className="px-3 py-2">
-                      <input className={`${cell} w-32 ${bad}`} aria-label="Class" aria-invalid={!!msg} value={r.className} onChange={(e) => patch(r.key, { className: e.target.value })} />
+                      <input className={`${cell} w-full ${bad}`} aria-label="Class" aria-invalid={!!msg} value={r.className} onChange={(e) => patch(r.key, { className: e.target.value })} />
                     </td>
-                    <td className="px-2 py-2"><input className={`${cell} w-32 ${bad}`} inputMode="numeric" aria-label={`Roll from, ${r.className}`} aria-invalid={!!msg} value={r.from} onChange={(e) => patch(r.key, { from: e.target.value })} /></td>
-                    <td className="px-2 py-2"><input className={`${cell} w-32 ${bad}`} inputMode="numeric" aria-label={`Roll to, ${r.className}`} aria-invalid={!!msg} value={r.to} onChange={(e) => patch(r.key, { to: e.target.value })} /></td>
-                    <td className="px-2 py-2"><input className={`${cell} w-full min-w-40 ${bad}`} aria-label={`Excluded rolls, ${r.className}`} placeholder="1005, 1017" value={r.excluded} onChange={(e) => patch(r.key, { excluded: e.target.value })} /></td>
-                    <td className="px-2 py-2"><input className={`${cell} w-full min-w-32 ${bad}`} aria-label={`Extra rolls, ${r.className}`} placeholder="2001" value={r.extra} onChange={(e) => patch(r.key, { extra: e.target.value })} /></td>
+                    <td className="px-2 py-2"><input className={`${cell} w-full ${bad}`} inputMode="numeric" aria-label={`Roll from, ${r.className}`} aria-invalid={!!msg} value={r.from} onChange={(e) => patch(r.key, { from: e.target.value })} /></td>
+                    <td className="px-2 py-2"><input className={`${cell} w-full ${bad}`} inputMode="numeric" aria-label={`Roll to, ${r.className}`} aria-invalid={!!msg} value={r.to} onChange={(e) => patch(r.key, { to: e.target.value })} /></td>
+                    <td className="px-2 py-2"><input className={`${cell} w-full ${bad}`} aria-label={`Excluded rolls, ${r.className}`} placeholder="1005, 1017" value={r.excluded} onChange={(e) => patch(r.key, { excluded: e.target.value })} /></td>
+                    <td className="px-2 py-2"><input className={`${cell} w-full ${bad}`} aria-label={`Extra rolls, ${r.className}`} placeholder="2001" value={r.extra} onChange={(e) => patch(r.key, { extra: e.target.value })} /></td>
                     <td className="px-2 py-2 text-right tabular-nums">
                       <span className="inline-block pt-2 font-medium text-slate-800">{check.counts[i] ?? "—"}</span>
                     </td>
