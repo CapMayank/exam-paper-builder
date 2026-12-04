@@ -140,11 +140,11 @@ describe("one-canvas editing", () => {
     expect(out.slice(0, 6)).toEqual(moved);
     expect(out[6]).toMatchObject({ y: 120, seats: 1 });
   });
-  it("new tables take the next unused id, not one derived from position", () => {
+  it("new tables never reuse the id of a deleted table", () => {
     const t = room().filter((x) => x.id !== "t2");
-    expect(addRowOfTables(t, 1, 3)[5].id).toBe("t2");
-    expect(addRowOfTables(t, 2, 3).slice(5).map((x) => x.id)).toEqual(["t2", "t7"]);
-    expect(addFreeTable(t, { x: 0, y: 0 })[5].id).toBe("t2");
+    expect(addRowOfTables(t, 1, 3)[5].id).toBe("t7");
+    expect(addRowOfTables(t, 2, 3).slice(5).map((x) => x.id)).toEqual(["t7", "t8"]);
+    expect(addFreeTable(t, { x: 0, y: 0 })[5].id).toBe("t7");
   });
   it("duplicates beside a table, or below when taken, with its own id", () => {
     const t = duplicateTable(room(), "t3");

@@ -36,10 +36,13 @@ export function canvasBox(tables: Table[], free: boolean): Box {
 }
 
 export const newTableId = (tables: Table[]): string => {
-  const used = new Set(tables.map((t) => t.id));
-  let n = 1;
-  while (used.has(`t${n}`)) n++;
-  return `t${n}`;
+  // max + 1, never a freed id: arrangement pins are keyed by table id
+  let max = 0;
+  for (const t of tables) {
+    const m = /^t(\d+)$/.exec(t.id);
+    if (m) max = Math.max(max, Number(m[1]));
+  }
+  return `t${max + 1}`;
 };
 
 export const splitSeatRef = (ref: string): { tableId: string; seat: number } => {
