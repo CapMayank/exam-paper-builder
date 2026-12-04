@@ -158,8 +158,25 @@ describe("generate", () => {
     expect(g.unseated).toEqual(["1007", "1008"]);
     const c = run(classes, [r], { ...base, leftover: "allowSame" });
     expect(c.unseated).toEqual([]);
-    expect(c.relaxed).toEqual(["Same-class neighbours allowed in Room 1: only Class 6 was left"]);
+    expect(c.relaxed).toEqual(["Same-class neighbours allowed in Room 1 (Class 6) to seat everyone"]);
     expect(Object.keys(c.seats.R1).length).toBe(10);
+  });
+
+  it("leftover options differ on 3-seat tables when one class is left", () => {
+    const r = mkRoom("R1", "Room 1", 1, 3, 3);
+    const classes = [cls("B", "1001", "1002"), cls("A", "2001", "2005")];
+    const base = { pairing: [["B"], ["A"]] };
+    const count = (res: GenResult) => Object.keys(res.seats.R1).length;
+    const one = run(classes, [r], { ...base, leftover: "onePerTable" });
+    expect([count(one), one.unseated.length]).toEqual([5, 2]);
+    const perTable = new Map<string, number>();
+    for (const [s, roll] of Object.entries(one.seats.R1)) if (roll.startsWith("2")) perTable.set(s.split(":")[0], (perTable.get(s.split(":")[0]) ?? 0) + 1);
+    expect(Math.max(...perTable.values())).toBe(1);
+    const gap = run(classes, [r], { ...base, leftover: "gapSeat" });
+    expect([count(gap), gap.unseated.length]).toEqual([6, 1]);
+    const same = run(classes, [r], { ...base, leftover: "allowSame" });
+    expect([count(same), same.unseated.length]).toEqual([7, 0]);
+    expect(same.relaxed.length).toBe(1);
   });
 
   it("keep-apart pair is not seated as neighbours", () => {

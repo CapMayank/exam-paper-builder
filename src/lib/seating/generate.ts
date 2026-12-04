@@ -62,6 +62,7 @@ export function generate(input: Input): GenResult {
     (seats[p.roomId] ??= {})[p.seat] = p.roll;
     pinned.add(p.roll);
   }
+  const rollClass = rollClassMap(classes);
   const orderOf = (c: string): RollOrder => ({ ...options.order, ...options.classOrder[c] });
   const rolls = new Map<string, Roll[]>();
   for (const c of classes) {
@@ -119,6 +120,7 @@ export function generate(input: Input): GenResult {
         take(ctx, c, free, Math.min(quota, left));
       }
     });
+    if (options.leftover === "onePerTable") enforceOnePerTable(ctx, seats[ctx.room.id], rolls, rollClass, pinned, orderOf);
   });
 
   // Leftovers: onePerTable / gapSeat leave the seats empty; allowSame lets other classes use them.
@@ -131,8 +133,8 @@ export function generate(input: Input): GenResult {
       }
       if (used.length) {
         relaxed.push(used.length === 1
-          ? `Same-class neighbours allowed in ${ctx.room.name}: only Class ${used[0]} was left`
-          : `Same-class neighbours allowed in ${ctx.room.name}: Classes ${used.join(", ")} were left`);
+          ? `Same-class neighbours allowed in ${ctx.room.name} (Class ${used[0]}) to seat everyone`
+          : `Same-class neighbours allowed in ${ctx.room.name} (Classes ${used.join(", ")}) to seat everyone`);
       }
     }
   }
@@ -142,6 +144,37 @@ export function generate(input: Input): GenResult {
   const unseated = queues.flat().flatMap((c) => rolls.get(c)!);
   for (const p of pins) if (!byId.has(p.roomId)) unseated.push(p.roll);
   return { seats, unseated, relaxed };
+}
+
+/**
+ * onePerTable: a table holding only one class may hold at most one of its students (a table shared with
+ * another class is fine). Extras are taken off and returned to the front of their class so later rooms (or unseated) get them.
+ */
+function enforceOnePerTable(
+  ctx: RoomCtx, assigned: Record<SeatRef, Roll>, rolls: Map<string, Roll[]>, rollClass: Map<Roll, string>,
+  pinned: Set<Roll>, orderOf: (c: string) => RollOrder,
+) {
+  const byTable = new Map<string, SeatRef[]>();
+  for (const s of Object.keys(assigned)) byTable.set(s.slice(0, s.lastIndexOf(":")), [...(byTable.get(s.slice(0, s.lastIndexOf(":"))) ?? []), s]);
+  const back = new Map<string, Roll[]>();
+  for (const seatsOnTable of byTable.values()) {
+    const classesHere = new Set(seatsOnTable.map((s) => rollClass.get(assigned[s]) ?? `#${assigned[s]}`));
+    if (classesHere.size !== 1 || seatsOnTable.length < 2) continue;
+    const c = rollClass.get(assigned[seatsOnTable[0]]);
+    if (!c) continue;
+    const movable = walkSeats(ctx.tables, seatsOnTable, orderOf(c)).filter((s) => !pinned.has(assigned[s]));
+    const keep = seatsOnTable.length - movable.length >= 1 ? 0 : 1;
+    for (const s of movable.slice(keep)) {
+      back.set(c, [...(back.get(c) ?? []), assigned[s]]);
+      delete assigned[s];
+      ctx.avail.add(s);
+    }
+  }
+  for (const [c, r] of back) {
+    r.sort(compareRoll);
+    if (orderOf(c).descending) r.reverse();
+    rolls.get(c)!.unshift(...r);
+  }
 }
 
 /** Swap a roll of a keep-apart pair with the nearest same-class roll in its room that separates the pair. */
