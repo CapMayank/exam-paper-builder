@@ -1,5 +1,6 @@
 import { neighbours, usableSeats } from "./geometry";
 import { compareRoll, rollClassMap } from "./rolls";
+import { pinProblem } from "./pins";
 import type { Assignment, ClassRange, KeepApart, Pin, Problem, Room, Roll, SeatRef } from "./types";
 
 const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
@@ -107,10 +108,7 @@ export function checkArrangement(input: {
 
   // PIN_DROPPED
   for (const p of pins) {
-    const why = !roomName.has(p.roomId) ? "its room no longer exists"
-      : !valid.get(p.roomId)!.has(p.seat) ? `seat ${p.seat} no longer exists in ${nameOf(p.roomId)}`
-      : !classOf.has(p.roll) ? "the roll is not enrolled"
-      : null;
+    const why = pinProblem(p, rooms, classOf);
     if (why) {
       out.push({ level: "warning", code: "PIN_DROPPED", rolls: [p.roll], message: `The pin for roll ${p.roll} was dropped: ${why}` });
       continue;

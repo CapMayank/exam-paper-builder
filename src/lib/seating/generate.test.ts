@@ -223,3 +223,19 @@ describe("generate", () => {
     expect(JSON.stringify(go())).toBe(JSON.stringify(go()));
   });
 });
+
+describe("invalid pins (F2)", () => {
+  it("drops pins on missing seats or unenrolled rolls, keeps the roll in its run, and warns", () => {
+    const room = mkRoom("r1", "R1", 2, 2, 3);
+    const classes = [cls("A", "1", "6")];
+    const pins: Pin[] = [
+      { roll: "3", roomId: "r1", seat: "nope:9" },
+      { roll: "999", roomId: "r1", seat: `${room.layout.tables[0].id}:0` },
+    ];
+    const res = run(classes, [room], { leftover: "allowSame" }, pins);
+    expect(Object.values(res.seats.r1)).toContain("3");
+    expect(Object.values(res.seats.r1)).not.toContain("999");
+    expect(res.unseated).toEqual([]);
+    expect(res.relaxed.filter((m) => m.startsWith("Pin for roll"))).toHaveLength(2);
+  });
+});

@@ -1,5 +1,6 @@
 import { neighbours, seatPoint, usableSeats } from "./geometry";
 import { laneOf } from "./pattern";
+import { validPins } from "./pins";
 import { compareRoll, expandClass, rollClassMap } from "./rolls";
 import { walkSeats } from "./walk";
 import type { Assignment, ClassRange, ClassPlacement, GenOptions, GenResult, KeepApart, Pin, Roll, Room, RollOrder, RoomRule, SeatRef, Table } from "./types";
@@ -50,15 +51,16 @@ function buildQueues(input: Input, size: Map<string, number>, first: Map<string,
 }
 
 export function generate(input: Input): GenResult {
-  const { classes, rooms, options, pins, keepApart } = input;
+  const { classes, rooms, options, keepApart } = input;
   const seats: Assignment = {};
   const relaxed: string[] = [];
   const byId = new Map(rooms.map((r) => [r.id, r]));
 
   // Rolls per class (pinned rolls are placed first and left out of the runs).
   const pinned = new Set<Roll>();
+  const { valid: pins, dropped } = validPins(rooms, classes, input.pins);
+  for (const d of dropped) relaxed.push(`Pin for roll ${d.pin.roll} ignored: ${d.why}`);
   for (const p of pins) {
-    if (!byId.has(p.roomId)) continue;
     (seats[p.roomId] ??= {})[p.seat] = p.roll;
     pinned.add(p.roll);
   }
@@ -171,7 +173,6 @@ export function generate(input: Input): GenResult {
   resolveKeepApart(ctxs, seats, classes, pinned, keepApart, relaxed);
 
   const unseated = queues.flat().flatMap((c) => rolls.get(c)!);
-  for (const p of pins) if (!byId.has(p.roomId)) unseated.push(p.roll);
   return { seats, unseated, relaxed };
 }
 
