@@ -26,7 +26,7 @@ function formatDob(c: Cell | undefined): string {
 
 function photoKeys(path: string, dsc: string): string[] {
   const keys: string[] = [];
-  const file = path.split(/[\/]/).pop() ?? "";
+  const file = path.split(/[\\/]/).pop() ?? "";
   const base = file.replace(/\.[^.]*$/, "").trim().toLowerCase();
   if (base) keys.push(base);
   if (/^\d+$/.test(dsc)) keys.push(`dsc${dsc.padStart(5, "0")}`);
