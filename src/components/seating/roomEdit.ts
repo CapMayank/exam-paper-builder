@@ -1,4 +1,4 @@
-import { buildRows, SEAT_H, SEAT_W, usableSeats } from "@/lib/seating/geometry";
+import { buildRows, ROW_GAP, SEAT_H, SEAT_W, TABLE_GAP_X, usableSeats } from "@/lib/seating/geometry";
 import type { RoomLayout, RowSpec, Table } from "@/lib/seating/types";
 
 export const MAX_SEATS = 6;
@@ -64,6 +64,101 @@ export function addFreeTable(tables: Table[], at: { x: number; y: number }, seat
 }
 
 export const removeFreeTable = (tables: Table[], id: string): Table[] => tables.filter((t) => t.id !== id);
+
+// ---- one-canvas editing: every table is placed by x/y, ids never come from position ----
+
+const shift = (tables: Table[], dx: number, dy: number): Table[] => (dx || dy ? tables.map((t) => ({ ...t, x: t.x + dx, y: t.y + dy })) : tables);
+
+/** Seat index under a point (room coordinates) of a table, clamped to the table. */
+export function seatIndexAt(t: Table, p: { x: number; y: number }): number {
+  const i = Math.floor(t.rot === 90 ? (p.y - t.y) / SEAT_H : (p.x - t.x) / SEAT_W);
+  return Math.min(t.seats - 1, Math.max(0, i));
+}
+
+/**
+ * A new row of `count` tables behind the last row, centred on the tables already there.
+ * Existing tables keep their ids and positions, except that everything moves right together
+ * when the new row is wider than the room so far.
+ */
+export function addRowOfTables(tables: Table[], count: number, seats: number, examSeats = seats): Table[] {
+  const n = clamp(count, 1, 8);
+  const s = clamp(seats, 1, MAX_SEATS);
+  const e = clamp(examSeats, 0, s);
+  const width = n * s * SEAT_W + (n - 1) * TABLE_GAP_X;
+  const b = tableBounds(tables);
+  const y = tables.length ? snap(b.maxY + ROW_GAP) : 0;
+  const x0 = tables.length ? snap((b.minX + b.maxX) / 2 - width / 2) : 0;
+  const dx = Math.max(0, -x0);
+  const base = shift(tables, dx, 0);
+  const out = [...base];
+  for (let i = 0; i < n; i++) {
+    out.push({ id: newTableId(out), x: Math.max(0, x0) + i * (s * SEAT_W + TABLE_GAP_X), y, rot: 0, seats: s, examSeats: e, blocked: [] });
+  }
+  return out;
+}
+
+/**
+ * A small table (1 or 2 seats) centred in front of the first row. If that needs room above
+ * y = 0 the whole room moves down together, so relative positions and ids are untouched.
+ */
+export function addFrontTable(tables: Table[], seats: 1 | 2 = 2): Table[] {
+  const t0 = { seats, examSeats: seats, blocked: [] as number[], rot: 0 as const };
+  if (!tables.length) return [{ id: "t1", x: 0, y: 0, ...t0 }];
+  const b = tableBounds(tables);
+  const w = seats * SEAT_W;
+  const x = Math.max(0, snap((b.minX + b.maxX) / 2 - w / 2));
+  const y = snap(b.minY - SEAT_H - ROW_GAP);
+  const dy = Math.max(0, -y);
+  const base = shift(tables, 0, dy);
+  return [...base, { id: newTableId(base), x, y: Math.max(0, y), ...t0 }];
+}
+
+const overlaps = (a: Table, b: Table) => {
+  const p = tableSize(a);
+  const q = tableSize(b);
+  return a.x < b.x + q.w && b.x < a.x + p.w && a.y < b.y + q.h && b.y < a.y + p.h;
+};
+
+/** A copy of a table (blocked seats too) beside it, or below it when the space beside is taken. */
+export function duplicateTable(tables: Table[], id: string): Table[] {
+  const t = tables.find((x) => x.id === id);
+  if (!t) return tables;
+  const { w, h } = tableSize(t);
+  const copy = { ...t, id: newTableId(tables), blocked: [...t.blocked] };
+  const beside = { ...copy, x: snap(t.x + w + TABLE_GAP_X) };
+  const below = { ...copy, y: snap(t.y + h + ROW_GAP) };
+  const free = (c: Table) => !tables.some((o) => overlaps(c, o));
+  return [...tables, free(beside) ? beside : below];
+}
+
+/** Change seats and students per table; blocked seats past the new size are dropped. */
+export function setTableSeats(tables: Table[], id: string, seats: number, examSeats: number): Table[] {
+  const s = clamp(seats, 1, MAX_SEATS);
+  const e = clamp(examSeats, 0, s);
+  return tables.map((t) => (t.id === id ? { ...t, seats: s, examSeats: e, blocked: t.blocked.filter((b) => b < s) } : t));
+}
+
+/**
+ * Tidy up: tables whose tops are within half a seat of each other share one row y, and
+ * everything lands on the 10 px grid. Ids, seats and blocked seats are untouched.
+ */
+export function tidyUp(tables: Table[]): Table[] {
+  const order = tables.map((_, i) => i).sort((a, b) => tables[a].y - tables[b].y);
+  const rowY = new Map<number, number>();
+  let group: number[] = [];
+  const close = () => {
+    if (!group.length) return;
+    const y = snap(group.reduce((sum, i) => sum + tables[i].y, 0) / group.length);
+    for (const i of group) rowY.set(i, y);
+    group = [];
+  };
+  for (const i of order) {
+    if (group.length && tables[i].y - tables[group[0]].y > SEAT_H / 2) close();
+    group.push(i);
+  }
+  close();
+  return tables.map((t, i) => ({ ...t, x: Math.max(0, snap(t.x)), y: Math.max(0, rowY.get(i) ?? snap(t.y)) }));
+}
 
 // ---- rows mode: edits on RowSpec[], then buildRows() lays them out ----
 

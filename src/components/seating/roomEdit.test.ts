@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { checkEnrolment, type EnrolRow } from "./enrolment";
 import {
-  addFreeTable, addSmallTable, applyRows, canvasBox, fillRows, isCustomLayout, moveRow, patchTable, roomSeatCount, rotateTable, rowPosition, snap, toggleBlocked,
+  addFreeTable, addFrontTable, addRowOfTables, addSmallTable, duplicateTable, seatIndexAt, setTableSeats, tidyUp, applyRows, canvasBox, fillRows, isCustomLayout, moveRow, patchTable, roomSeatCount, rotateTable, rowPosition, snap, toggleBlocked,
 } from "./roomEdit";
 
 const row = (className: string, from: string, to: string, excluded = "", extra = ""): EnrolRow => ({ key: className, className, from, to, excluded, extra });
@@ -104,5 +104,80 @@ describe("enrolment checks", () => {
   it("does not confuse class 1 with class 10", () => {
     const c = checkEnrolment([row("1", "5001", "5010"), row("10", "5005", "5020"), row("2", "9001", "9005")]);
     expect(c.messages[2]).toBeNull();
+  });
+});
+
+describe("one-canvas editing", () => {
+  const room = () => applyRows(fillRows(2, 3, 3, 3), []); // 2 rows x 3 tables of 3 seats, ids t1..t6, width 420
+  it("adds a row behind the last row, centred", () => {
+    const out = addRowOfTables(room(), 2, 3);
+    expect(out.slice(0, 6)).toEqual(room());
+    const added = out.slice(6);
+    expect(added.map((t) => t.id)).toEqual(["t7", "t8"]);
+    expect(added.every((t) => t.y === 160 && t.rot === 0 && t.seats === 3 && t.examSeats === 3)).toBe(true);
+    // 2 tables x 120 + 30 gap = 270 wide inside 420: starts at 75, snapped to 80
+    expect(added.map((t) => t.x)).toEqual([80, 230]);
+  });
+  it("adds the first row of an empty room at the origin", () => {
+    expect(addRowOfTables([], 1, 2).map((t) => [t.id, t.x, t.y])).toEqual([["t1", 0, 0]]);
+  });
+  it("moves the room right together when the new row is wider", () => {
+    const small = addRowOfTables([], 1, 2); // 80 wide
+    const out = addRowOfTables(small, 2, 3); // 270 wide
+    expect(out[0]).toMatchObject({ id: "t1", x: 90 });
+    expect(out.slice(1).map((t) => t.x)).toEqual([0, 150]);
+  });
+  it("adds a small table in front, centred, shifting the room down together", () => {
+    const base = room();
+    const out = addFrontTable(base, 2);
+    const added = out[out.length - 1];
+    expect(added).toMatchObject({ id: "t7", seats: 2, examSeats: 2, x: 170, y: 0 });
+    expect(out.slice(0, 6).map((t) => [t.id, t.x, t.y - 80])).toEqual(base.map((t) => [t.id, t.x, t.y]));
+  });
+  it("does not shift anything when there is space above", () => {
+    const moved = room().map((t) => ({ ...t, y: t.y + 200 }));
+    const out = addFrontTable(moved, 1);
+    expect(out.slice(0, 6)).toEqual(moved);
+    expect(out[6]).toMatchObject({ y: 120, seats: 1 });
+  });
+  it("new tables take the next unused id, not one derived from position", () => {
+    const t = room().filter((x) => x.id !== "t2");
+    expect(addRowOfTables(t, 1, 3)[5].id).toBe("t2");
+    expect(addRowOfTables(t, 2, 3).slice(5).map((x) => x.id)).toEqual(["t2", "t7"]);
+    expect(addFreeTable(t, { x: 0, y: 0 })[5].id).toBe("t2");
+  });
+  it("duplicates beside a table, or below when taken, with its own id", () => {
+    const t = duplicateTable(room(), "t3");
+    expect(t[6]).toMatchObject({ id: "t7", x: 450, y: 0 });
+    const lone = duplicateTable(addRowOfTables([], 1, 3), "t1");
+    expect(lone[1]).toMatchObject({ id: "t2", x: 150, y: 0 });
+    const crowded = duplicateTable(room(), "t1"); // beside t1 is t2
+    expect(crowded[6]).toMatchObject({ id: "t7", x: 0, y: 80 });
+    const blocked = toggleBlocked(room(), "t1:1");
+    expect(duplicateTable(blocked, "t1")[6].blocked).toEqual([1]);
+  });
+  it("tidy up snaps rows and columns to the grid and keeps ids", () => {
+    const messy = [
+      { id: "a", x: 3, y: 4, rot: 0 as const, seats: 3, examSeats: 3, blocked: [1] },
+      { id: "b", x: 157, y: 11, rot: 0 as const, seats: 3, examSeats: 3, blocked: [] },
+      { id: "c", x: 21, y: 93, rot: 0 as const, seats: 3, examSeats: 3, blocked: [] },
+    ];
+    const out = tidyUp(messy);
+    expect(out.map((t) => t.id)).toEqual(["a", "b", "c"]);
+    expect(out.map((t) => [t.x, t.y])).toEqual([[0, 10], [160, 10], [20, 90]]);
+    expect(out[0].blocked).toEqual([1]);
+    expect(tidyUp(out)).toEqual(out);
+  });
+  it("sets seats, trimming blocked seats and exam seats", () => {
+    const t = toggleBlocked(room(), "t1:2");
+    const out = setTableSeats(t, "t1", 2, 5);
+    expect(out[0]).toMatchObject({ seats: 2, examSeats: 2, blocked: [] });
+    expect(out[1]).toEqual(t[1]);
+  });
+  it("finds the seat under a point", () => {
+    const t = room()[0];
+    expect(seatIndexAt(t, { x: 50, y: 10 })).toBe(1);
+    expect(seatIndexAt({ ...t, rot: 90 }, { x: 10, y: 85 })).toBe(2);
+    expect(seatIndexAt(t, { x: 999, y: 0 })).toBe(2);
   });
 });
