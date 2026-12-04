@@ -7,7 +7,7 @@ import { api } from "@/lib/client";
 import type { Room, RoomLayout, Table } from "@/lib/seating/types";
 import { RoomCanvas } from "./RoomCanvas";
 import {
-  addFrontTable, addRowOfTables, duplicateTable, MAX_SEATS, removeFreeTable, roomSeatCount, rotateTable, setTableSeats, tidyUp, toggleBlocked,
+  addFrontTable, addRowOfTables, duplicateTable, GRID, MAX_SEATS, removeFreeTable, roomSeatCount, rotateTable, setTableSeats, tidyUp, toggleBlocked,
 } from "./roomEdit";
 
 type SaveState = "idle" | "saving" | "saved" | "error";
@@ -15,6 +15,8 @@ type Saved = Pick<Room, "boardSide" | "doorSide" | "layout">;
 
 const SIDES = ["top", "bottom", "left", "right"] as const;
 const AUTOSAVE_MS = 600;
+
+const clampInt = (v: string, lo: number, hi: number) => Math.min(hi, Math.max(lo, Math.round(Number(v)) || lo));
 
 const numberInput = "input h-8 w-16 px-2 py-1 text-sm";
 
@@ -44,7 +46,7 @@ export function RoomEditor({ examId, room, allSeats, enrolled, onChange }: {
   const toast = useToast();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [save, setSave] = useState<SaveState>("idle");
-  const [fill, setFill] = useState({ tables: 3, seats: 3 });
+  const [fill, setFill] = useState({ tables: "3", seats: "3" });
   const [front, setFront] = useState<1 | 2>(2);
   const wrapRef = useRef<HTMLDivElement>(null);
   const popRef = useRef<HTMLDivElement>(null);
@@ -119,6 +121,11 @@ export function RoomEditor({ examId, room, allSeats, enrolled, onChange }: {
     editTables(tables);
     setSelectedId(null);
   };
+  const closePopover = () => {
+    const id = selectedId;
+    setSelectedId(null);
+    if (id) requestAnimationFrame(() => wrapRef.current?.querySelector<SVGGElement>(`[data-table="${id}"]`)?.focus());
+  };
   const deleteTable = (t: Table) => {
     setSelectedId(null);
     editTables(removeFreeTable(layout.tables, t.id));
@@ -150,16 +157,19 @@ export function RoomEditor({ examId, room, allSeats, enrolled, onChange }: {
           className="flex flex-wrap items-end gap-3"
           onSubmit={(e) => {
             e.preventDefault();
-            add(addRowOfTables(layout.tables, fill.tables, fill.seats));
+            const n = clampInt(fill.tables, 1, 8);
+            const k = clampInt(fill.seats, 1, MAX_SEATS);
+            setFill({ tables: String(n), seats: String(k) });
+            add(addRowOfTables(layout.tables, n, k));
           }}
         >
           <label className="block">
             <span className="label !mb-1">Tables in the row</span>
-            <input type="number" className={numberInput} min={1} max={8} value={fill.tables} onChange={(e) => setFill({ ...fill, tables: Math.min(8, Math.max(1, Number(e.target.value) || 1)) })} />
+            <input type="number" className={numberInput} min={1} max={8} value={fill.tables} onChange={(e) => setFill({ ...fill, tables: e.target.value })} onBlur={() => setFill((f) => ({ ...f, tables: String(clampInt(f.tables, 1, 8)) }))} />
           </label>
           <label className="block">
             <span className="label !mb-1">Seats per table</span>
-            <input type="number" className={numberInput} min={1} max={MAX_SEATS} value={fill.seats} onChange={(e) => setFill({ ...fill, seats: Math.min(MAX_SEATS, Math.max(1, Number(e.target.value) || 1)) })} />
+            <input type="number" className={numberInput} min={1} max={MAX_SEATS} value={fill.seats} onChange={(e) => setFill({ ...fill, seats: e.target.value })} onBlur={() => setFill((f) => ({ ...f, seats: String(clampInt(f.seats, 1, MAX_SEATS)) }))} />
           </label>
           <button type="submit" className="btn btn-primary btn-sm"><Plus size={14} /> Add a row of tables</button>
           <span className="inline-flex items-center gap-1.5">
@@ -189,11 +199,22 @@ export function RoomEditor({ examId, room, allSeats, enrolled, onChange }: {
         <p className="text-xs text-slate-500">Drag a table to move it. Click a table to change its seats, then click a seat to block it or bring it back.</p>
       </div>
 
-      <div ref={wrapRef} className="relative overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
+      <div ref={wrapRef} className="relative min-h-[22rem] rounded-xl border border-slate-200 bg-slate-50">
         {layout.tables.length === 0 && (
           <p className="absolute inset-x-0 top-4 z-10 text-center text-sm text-slate-500">No tables yet. Add a row of tables above to start.</p>
         )}
         <RoomCanvas
+          onTableKey={(id, key) => {
+            const t = layout.tables.find((x) => x.id === id);
+            if (!t) return;
+            if (key === "select") setSelectedId(id);
+            else if (key === "delete") deleteTable(t);
+            else {
+              const dx = key === "left" ? -GRID : key === "right" ? GRID : 0;
+              const dy = key === "up" ? -GRID : key === "down" ? GRID : 0;
+              editTables(layout.tables.map((x) => (x.id === id ? { ...x, x: Math.max(0, x.x + dx), y: Math.max(0, x.y + dy) } : x)));
+            }
+          }}
           tables={layout.tables}
           boardSide={room.boardSide}
           doorSide={room.doorSide}
@@ -205,10 +226,10 @@ export function RoomEditor({ examId, room, allSeats, enrolled, onChange }: {
           onCanvasPoint={() => setSelectedId(null)}
         />
         {selected && (
-          <div ref={popRef} className="absolute z-20 w-72 max-w-[calc(100%-16px)] space-y-2 rounded-xl border border-slate-200 bg-white p-3 shadow-lg" role="dialog" aria-label="Table">
+          <div ref={popRef} onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); closePopover(); } }} className="absolute z-20 w-72 max-w-[calc(100%-16px)] space-y-2 rounded-xl border border-slate-200 bg-white p-3 shadow-lg" role="dialog" aria-label="Table">
             <div className="flex items-start justify-between gap-2">
               <Stepper label="Seats" value={selected.seats} min={1} max={MAX_SEATS} onChange={(n) => editTables(setTableSeats(layout.tables, selected.id, n, Math.min(selected.examSeats, n)))} />
-              <button type="button" className="btn btn-sm btn-ghost btn-icon" aria-label="Close" onClick={() => setSelectedId(null)}><X size={14} /></button>
+              <button type="button" className="btn btn-sm btn-ghost btn-icon" aria-label="Close" onClick={closePopover}><X size={14} /></button>
             </div>
             <Stepper label="Students per table" value={selected.examSeats} min={0} max={selected.seats} onChange={(n) => editTables(setTableSeats(layout.tables, selected.id, selected.seats, n))} />
             <div className="flex flex-wrap gap-2">

@@ -37,6 +37,8 @@ export type RoomCanvasProps = {
   onTableClick?: (id: string, e: ReactPointerEvent<SVGGElement>) => void;
   /** free mode: click on empty floor, in room coordinates. */
   onCanvasPoint?: (pt: { x: number; y: number }) => void;
+  /** free mode: keyboard on a focused table: Enter/Space selects, arrows nudge by 10 px, Delete removes. */
+  onTableKey?: (id: string, key: "select" | "left" | "right" | "up" | "down" | "delete") => void;
   className?: string;
 };
 
@@ -44,11 +46,11 @@ const WALL = 24;
 const INSET = 4;
 const OUTLINE = { red: "#dc2626", pin: "#4338ca", focus: "#f59e0b" } as const;
 
-type Drag = { id: string; dx: number; dy: number; box: Box; wasSelected: boolean; moved: boolean; at: { x: number; y: number } };
+type Drag = { id: string; dx: number; dy: number; box: Box; wasSelected: boolean; moved: boolean; at: { x: number; y: number }; cx: number; cy: number };
 
 /** The room as an SVG: walls, board, door, tables with their seats. Shared by the editor and the prints. */
 export function RoomCanvas(props: RoomCanvasProps) {
-  const { tables, boardSide, doorSide, seatFill, mode, onChange, onSeatPointer, path, selectedId, onTableClick, onCanvasPoint, className } = props;
+  const { tables, boardSide, doorSide, seatFill, mode, onChange, onSeatPointer, path, selectedId, onTableClick, onCanvasPoint, onTableKey, className } = props;
   const svgRef = useRef<SVGSVGElement>(null);
   const dragRef = useRef<Drag | null>(null);
   const [frozen, setFrozen] = useState<Box | null>(null);
@@ -75,7 +77,7 @@ export function RoomCanvas(props: RoomCanvasProps) {
     const p = toRoom(e);
     if (!p || !onChange) return;
     e.currentTarget.setPointerCapture(e.pointerId);
-    dragRef.current = { id: t.id, dx: p.x - t.x, dy: p.y - t.y, box: canvasBox(tables, true), wasSelected: t.id === selectedId, moved: false, at: p };
+    dragRef.current = { id: t.id, dx: p.x - t.x, dy: p.y - t.y, box: canvasBox(tables, true), wasSelected: t.id === selectedId, moved: false, at: p, cx: e.clientX, cy: e.clientY };
     setFrozen(dragRef.current.box);
     e.stopPropagation();
   };
@@ -99,7 +101,8 @@ export function RoomCanvas(props: RoomCanvasProps) {
     dragRef.current = null;
     // a plain click on a seat of an already selected table blocks or unblocks it
     const t = tables.find((x) => x.id === d.id);
-    if (t && !d.moved && d.wasSelected && e.type === "pointerup" && onSeatPointer) onSeatPointer(`${t.id}:${seatIndexAt(t, d.at)}`, e);
+    const far = Math.hypot(e.clientX - d.cx, e.clientY - d.cy) >= 4;
+    if (t && !d.moved && !far && d.wasSelected && e.type === "pointerup" && onSeatPointer) onSeatPointer(`${t.id}:${seatIndexAt(t, d.at)}`, e);
     setFrozen(null);
     if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
   };
@@ -200,6 +203,20 @@ export function RoomCanvas(props: RoomCanvasProps) {
           <g
             key={t.id}
             data-table={t.id}
+            {...(free && onTableKey
+              ? {
+                  tabIndex: 0,
+                  role: "button",
+                  "aria-label": `Table ${t.id}, ${t.seats} ${t.seats === 1 ? "seat" : "seats"}`,
+                  onKeyDown: (e: React.KeyboardEvent<SVGGElement>) => {
+                    if (e.target !== e.currentTarget) return;
+                    const k = e.key === "Enter" || e.key === " " ? "select" : e.key === "ArrowLeft" ? "left" : e.key === "ArrowRight" ? "right" : e.key === "ArrowUp" ? "up" : e.key === "ArrowDown" ? "down" : e.key === "Delete" || e.key === "Backspace" ? "delete" : null;
+                    if (!k) return;
+                    e.preventDefault();
+                    onTableKey(t.id, k);
+                  },
+                }
+              : {})}
             style={{ cursor: free ? "grab" : undefined }}
             onPointerDown={free ? (e) => startDrag(t, e) : undefined}
             onPointerMove={free ? moveDrag : undefined}
