@@ -3,6 +3,8 @@ import type { SubjectRow } from "@/lib/admitCards/layout";
 import type { Student } from "@/lib/admitCards/students";
 
 const SERIF = { fontFamily: '"Times New Roman", Times, serif' };
+/** Strength of the background logo watermark; kept very low so it never competes with the text. */
+const WATERMARK_OPACITY = 0.07;
 
 /** One admit card, a fixed quarter of an A4 landscape sheet (148.5 x 105 mm including its padding). */
 export function AdmitCard({
@@ -29,7 +31,17 @@ export function AdmitCard({
   return (
     <div aria-label={`Admit card, ${classLabel}`} className="box-border h-[105mm] w-[148.5mm] overflow-hidden p-[3mm] text-black" style={SERIF}>
       <div className="flex h-full flex-col border-[0.35mm] border-solid p-[0.6mm]" style={{ borderColor: "#444" }}>
-        <div className="flex h-full flex-col border-[0.15mm] border-solid px-[2.5mm] py-[1.5mm]" style={{ borderColor: "#888" }}>
+        <div className="relative isolate flex h-full flex-col border-[0.15mm] border-solid px-[2.5mm] py-[1.5mm]" style={{ borderColor: "#888" }}>
+          {/* faint logo watermark, painted behind everything in the card */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={DEFAULT_SCHOOL_LOGO}
+            alt=""
+            aria-hidden
+            data-watermark
+            className="pointer-events-none absolute inset-0 -z-10 m-auto h-[58mm] w-[58mm] select-none object-contain"
+            style={{ opacity: WATERMARK_OPACITY }}
+          />
           <header className="flex shrink-0 items-center gap-[2.5mm] border-b-[0.2mm] border-solid pb-[1mm]" style={line}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={DEFAULT_SCHOOL_LOGO} alt="" className="h-[11mm] w-[11mm] object-contain" />
@@ -94,7 +106,7 @@ export function AdmitCard({
                 <col style={{ width: "24mm" }} />
               </colgroup>
               <thead>
-                <tr className="font-bold" style={{ background: "#f1f3f5", fontSize: "12px", height: "1px" }}>
+                <tr className="font-bold" style={{ background: "rgba(15, 23, 42, 0.05)", fontSize: "12px", height: "1px" }}>
                   <th className={`${cell} py-[0.6mm] text-left`} style={line}>Subject</th>
                   <th className={`${cell} py-[0.6mm] text-center`} style={line}>Date</th>
                   <th className={`${cell} py-[0.6mm] text-center`} style={line}>Day</th>
