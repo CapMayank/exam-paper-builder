@@ -296,9 +296,8 @@ function rng(seed: number): () => number {
 
 /**
  * Cross-room shuffle. Every seat keeps its class (so mixing, neighbours and counts do not change); for each class
- * that is spread over the rooms, its rolls are dealt to the rooms again with a seed, each class differently:
- * - by default in unbroken runs, the runs going to the rooms in a random order (a room gets e.g. 601 to 605);
- * - scatter true: roll by roll at random, so a room gets e.g. 603, 611, 640 (gaps in between).
+ * that is spread over the rooms, its unbroken runs of rolls go to the rooms in a seeded random order, each class
+ * differently (a room gets e.g. 601 to 605 on one shuffle, 630 to 634 on the next).
  * Inside a room the seat that held the lowest roll gets the lowest roll again, so the walk order stays.
  * Classes filled "in order" and pinned rolls are left alone.
  */
@@ -316,7 +315,6 @@ function mixRooms(roomIds: string[], seats: Assignment, rollClass: Map<Roll, str
       runs.set(c, [...(runs.get(c) ?? []), { room, seats: list.map((x) => x[0]), rolls: list.map((x) => x[1]) }]);
     }
   }
-  const scatter = options.scatter === true;
   for (const [c, list] of [...runs].sort((a, b) => a[0].localeCompare(b[0]))) {
     if (list.length < 2) continue;
     let h = options.mix! >>> 0;
@@ -331,16 +329,6 @@ function mixRooms(roomIds: string[], seats: Assignment, rollClass: Map<Roll, str
       return out;
     };
     const all = list.flatMap((x) => x.rolls).sort(compareRoll);
-    if (scatter) {
-      const deck = shuffled(all);
-      let k = 0;
-      for (const run of list) {
-        const mine = deck.slice(k, k + run.seats.length).sort(compareRoll);
-        k += run.seats.length;
-        run.seats.forEach((s, n) => { seats[run.room][s] = mine[n]; });
-      }
-      continue;
-    }
     if ({ ...options.order, ...options.classOrder[c] }.descending) all.reverse();
     let k = 0;
     for (const i of shuffled(list.map((_, n) => n))) {

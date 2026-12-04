@@ -35,12 +35,6 @@ describe("lists", () => {
     expect(row).toEqual({ className: "C", roomId: "r1", roomName: "Room 1", from: "1001", to: "1007", count: 7, except: ["1003"], also: ["1010"] });
     expect(formatRange(row)).toBe("1001–1007 (except 1003) · also 1010");
   });
-  it("scattered rolls are listed, short runs joined, instead of a range with many exceptions", () => {
-    const C = cls("C", "601", "640");
-    const [row] = classWise([C], [rooms[0]], { r1: seatsOf(["603", "611", "612", "620", "621", "622", "640"]) });
-    expect(row).toMatchObject({ from: "603", to: "640", count: 7, except: [], also: [], list: "603, 611, 612, 620–622, 640" });
-    expect(formatRange(row)).toBe("603, 611, 612, 620–622, 640");
-  });
   it("unseated roll inside the range is an exception too", () => {
     const C = cls("C", "1001", "1005");
     const [row] = classWise([C], [rooms[0]], { r1: seatsOf(["1001", "1002", "1004", "1005"]) });

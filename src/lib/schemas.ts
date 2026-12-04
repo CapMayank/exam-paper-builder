@@ -600,7 +600,6 @@ const seatingOptions = z.object({
   leftover: z.enum(["onePerTable", "gapSeat", "allowSame"]),
   startClass: z.string().max(80).nullable(),
   mix: z.number().int().min(0).max(2 ** 32).optional(),
-  scatter: z.boolean().optional(),
 });
 export const seatingRevisionSeatsSchema = z.object({ seats: z.record(z.string(), z.record(z.string(), seatingRoll)) });
 export const seatingRevisionSchema = seatingRevisionSeatsSchema.extend({ options: seatingOptions });
