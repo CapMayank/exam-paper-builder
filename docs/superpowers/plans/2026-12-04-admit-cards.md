@@ -278,7 +278,7 @@ There are no new API routes and no schema change.
   - A Draft exam is blocked.
   - Circulate it, upload the file: the duplicate blocks printing.
   - Fix the duplicate and re-upload. Pick a folder of 3 synthetic jpgs: `3 of 9 photos matched`.
-  - The preview shows 3 sheets; sheet 1 holds rolls #1, #4, #7 and #… in TL/TR/BL/BR per `cutStackPages`.
+  - The preview shows 3 sheets; sheet 1 holds students #1, #4, #7 in TL/TR/BL with BR empty, and sheet 3 holds #3, #6, #9 (9 cards on 12 spots).
   - The print dialog preview (or `emulateMedia print` screenshot) shows exactly 3 landscape pages.
   - Run `npx tsc --noEmit`, `npm run lint` and `npx vitest run src/lib/admitCards`.
 
