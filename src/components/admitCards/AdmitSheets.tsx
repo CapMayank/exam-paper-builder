@@ -1,5 +1,20 @@
 import type { ReactNode } from "react";
 
+/**
+ * Extra space on the paper-edge sides of each card. Printers cannot print the outer few
+ * millimetres of a sheet, so a card's border needs to sit well inside the edge.
+ * With the card's own 3 mm padding the border is 6 mm from each paper edge.
+ */
+const EDGE_MARGIN = "3mm";
+
+/** Padding for slot i (0 top-left, 1 top-right, 2 bottom-left, 3 bottom-right): only on its paper-edge sides. */
+const edgePadding = (i: number) => ({
+  paddingLeft: i % 2 === 0 ? EDGE_MARGIN : 0,
+  paddingRight: i % 2 === 1 ? EDGE_MARGIN : 0,
+  paddingTop: i < 2 ? EDGE_MARGIN : 0,
+  paddingBottom: i >= 2 ? EDGE_MARGIN : 0,
+});
+
 /** One 297 x 210 mm sheet per page, each a 2x2 grid of cards; null slots stay empty. */
 export function AdmitSheets({ pages }: { pages: (ReactNode | null)[][] }) {
   return (
@@ -15,7 +30,7 @@ export function AdmitSheets({ pages }: { pages: (ReactNode | null)[][] }) {
           style={p < pages.length - 1 ? { breakAfter: "page" } : undefined}
         >
           {slots.map((card, i) => (
-            <div key={i} className="overflow-hidden">
+            <div key={i} className="box-border min-h-0 min-w-0 overflow-hidden" style={edgePadding(i)}>
               {card}
             </div>
           ))}

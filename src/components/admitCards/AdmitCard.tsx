@@ -6,7 +6,7 @@ const SERIF = { fontFamily: '"Times New Roman", Times, serif' };
 /** Strength of the background logo watermark; kept very low so it never competes with the text. */
 const WATERMARK_OPACITY = 0.07;
 
-/** One admit card, a fixed quarter of an A4 landscape sheet (148.5 x 105 mm including its padding). */
+/** One admit card; it fills its quarter of the sheet, which AdmitSheets sizes and pads. */
 export function AdmitCard({
   student,
   rows,
@@ -29,7 +29,7 @@ export function AdmitCard({
   const line = { borderColor: "#8a8a8a" };
   const label = "text-[8.5px] font-bold uppercase text-[#666]";
   return (
-    <div aria-label={`Admit card, ${classLabel}`} className="box-border h-[105mm] w-[148.5mm] overflow-hidden p-[3mm] text-black" style={SERIF}>
+    <div aria-label={`Admit card, ${classLabel}`} className="box-border h-full w-full overflow-hidden p-[3mm] text-black" style={SERIF}>
       <div className="flex h-full flex-col border-[0.35mm] border-solid p-[0.6mm]" style={{ borderColor: "#444" }}>
         <div className="relative isolate flex h-full flex-col border-[0.15mm] border-solid px-[2.5mm] py-[1.5mm]" style={{ borderColor: "#888" }}>
           {/* faint logo watermark, painted behind everything in the card */}
