@@ -49,17 +49,6 @@ export function StepMixing({ plan, colors }: { plan: SeatingPlan; colors: Record
         <input type="checkbox" checked={spread} onChange={(e) => setOptions(applyMixing(options, arr.classes, { spread: e.target.checked }))} />
         Spread every class over all rooms
       </label>
-      {spread && (
-        <label className="-mt-2 ml-6 flex items-start gap-2 text-sm text-slate-800">
-          <input type="checkbox" className="mt-0.5" checked={options.scatter === false} onChange={(e) => setOptions({ ...options, scatter: !e.target.checked })} />
-          <span>
-            Keep roll numbers together in each room
-            <span className="block text-xs text-slate-500">
-              {options.scatter === false ? "A room gets an unbroken run of each class, like 601 to 605. Tidier lists." : "Now roll numbers are mixed between rooms, like 603, 611 and 640 in one room. Tick for tidier lists."}
-            </span>
-          </span>
-        </label>
-      )}
 
       <div>
         <button type="button" className="btn btn-sm" aria-expanded={more} onClick={() => setMore((v) => !v)}>{more ? "Fewer choices" : "More choices"}</button>

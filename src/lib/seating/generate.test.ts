@@ -254,7 +254,7 @@ describe("invalid pins (F2)", () => {
     for (const r of rooms) expect(sameClassNeighbours(r, four, classes)).toBe(0);
   });
 
-  it("mix with scatter off deals each spread class's roll runs to the rooms in a seeded order, keeping every seat's class", () => {
+  it("mix (unbroken runs by default) deals each spread class's roll runs to the rooms in a seeded order, keeping every seat's class", () => {
     const classes = [cls("6", "601", "648"), cls("7", "701", "748"), cls("8", "801", "848")];
     const rooms = Array.from({ length: 4 }, (_, i) => mkRoom(`r${i}`, `Room ${i}`, 4, 3, 3));
     const placement = Object.fromEntries(classes.map((c) => [c.className, { mode: "spread" as const, roomIds: [] }]));
@@ -264,8 +264,8 @@ describe("invalid pins (F2)", () => {
     const ranges = (res: GenResult) => rooms.map((r) => classes.map((c) => rangeOf(res, r.id, c.className)[0]).join(","));
     const seen = new Set<string>();
     for (const mix of [1, 2, 3, 4, 5, 6]) {
-      const res = run(classes, rooms, { lanes: 3, placement, mix, scatter: false });
-      expect(run(classes, rooms, { lanes: 3, placement, mix, scatter: false })).toEqual(res); // same seed, same seating
+      const res = run(classes, rooms, { lanes: 3, placement, mix });
+      expect(run(classes, rooms, { lanes: 3, placement, mix })).toEqual(res); // same seed, same seating
       expect(res.unseated).toEqual([]);
       for (const r of rooms) {
         expect(sameClassNeighbours(r, res, classes)).toBe(0);
@@ -305,8 +305,8 @@ describe("invalid pins (F2)", () => {
     const rooms = Array.from({ length: 4 }, (_, i) => mkRoom(`r${i}`, `Room ${i}`, 4, 3, 3));
     const placement = Object.fromEntries(classes.map((c) => [c.className, { mode: "spread" as const, roomIds: [] }]));
     const plain = run(classes, rooms, { lanes: 3, placement });
-    const res = run(classes, rooms, { lanes: 3, placement, mix: 7 });
-    expect(run(classes, rooms, { lanes: 3, placement, mix: 7 })).toEqual(res);
+    const res = run(classes, rooms, { lanes: 3, placement, mix: 7, scatter: true });
+    expect(run(classes, rooms, { lanes: 3, placement, mix: 7, scatter: true })).toEqual(res);
     const cm = rollClassMap(classes);
     const all = rooms.flatMap((r) => Object.values(res.seats[r.id])).sort();
     expect(all).toEqual(rooms.flatMap((r) => Object.values(plain.seats[r.id])).sort()); // nobody lost or doubled
