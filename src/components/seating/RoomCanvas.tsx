@@ -4,7 +4,7 @@ import { useId, useRef, useState, type PointerEvent as ReactPointerEvent } from 
 import { SEAT_H, SEAT_W, seatPoint, usableSeats } from "@/lib/seating/geometry";
 import { rollLabels } from "@/lib/seating/labels";
 import type { Room, SeatRef, Table } from "@/lib/seating/types";
-import { canvasBox, snap, tableBounds, tableSize, type Box } from "./roomEdit";
+import { canvasBox, seatIndexAt, snap, tableBounds, tableSize, type Box } from "./roomEdit";
 
 export type SeatLook = {
   /** Text shown when `roll` is not given. */
@@ -25,15 +25,15 @@ export type RoomCanvasProps = {
   doorSide: string | null;
   /** Look of a seat that is in use. null means an empty seat. */
   seatFill?: (s: SeatRef) => SeatLook | null;
-  /** view: look only (seats clickable via onSeatPointer); rows: tables clickable; free: tables draggable; seats: seats clickable. */
-  mode: "view" | "rows" | "free" | "seats";
+  /** view: look only (seats clickable via onSeatPointer); free: tables draggable, a click on a seat of the selected table calls onSeatPointer. */
+  mode: "view" | "free";
   /** Free mode: called with the new table list while a table is dragged. */
   onChange?: (tables: Table[]) => void;
   onSeatPointer?: (s: SeatRef, e: ReactPointerEvent) => void;
   /** Walk path: seats in order, drawn as a line through the seats. A list of lists draws one faint arrowed path per lane, with step numbers. */
   path?: SeatRef[] | SeatRef[][];
   selectedId?: string | null;
-  /** rows and free modes: a table was clicked (free: on pointer down). */
+  /** free mode: a table was pressed (on pointer down, before any drag). */
   onTableClick?: (id: string, e: ReactPointerEvent<SVGGElement>) => void;
   /** free mode: click on empty floor, in room coordinates. */
   onCanvasPoint?: (pt: { x: number; y: number }) => void;
@@ -44,7 +44,7 @@ const WALL = 24;
 const INSET = 4;
 const OUTLINE = { red: "#dc2626", pin: "#4338ca", focus: "#f59e0b" } as const;
 
-type Drag = { id: string; dx: number; dy: number; box: Box };
+type Drag = { id: string; dx: number; dy: number; box: Box; wasSelected: boolean; moved: boolean; at: { x: number; y: number } };
 
 /** The room as an SVG: walls, board, door, tables with their seats. Shared by the editor and the prints. */
 export function RoomCanvas(props: RoomCanvasProps) {
@@ -75,7 +75,7 @@ export function RoomCanvas(props: RoomCanvasProps) {
     const p = toRoom(e);
     if (!p || !onChange) return;
     e.currentTarget.setPointerCapture(e.pointerId);
-    dragRef.current = { id: t.id, dx: p.x - t.x, dy: p.y - t.y, box: canvasBox(tables, true) };
+    dragRef.current = { id: t.id, dx: p.x - t.x, dy: p.y - t.y, box: canvasBox(tables, true), wasSelected: t.id === selectedId, moved: false, at: p };
     setFrozen(dragRef.current.box);
     e.stopPropagation();
   };
@@ -88,11 +88,18 @@ export function RoomCanvas(props: RoomCanvasProps) {
     const { w, h } = tableSize(t);
     const nx = Math.min(Math.max(0, snap(p.x - d.dx)), Math.max(0, snap(d.box.x + d.box.w - w - WALL)));
     const ny = Math.min(Math.max(0, snap(p.y - d.dy)), Math.max(0, snap(d.box.y + d.box.h - h - WALL)));
-    if (nx !== t.x || ny !== t.y) onChange(tables.map((x) => (x.id === d.id ? { ...x, x: nx, y: ny } : x)));
+    if (nx !== t.x || ny !== t.y) {
+      d.moved = true;
+      onChange(tables.map((x) => (x.id === d.id ? { ...x, x: nx, y: ny } : x)));
+    }
   };
   const endDrag = (e: ReactPointerEvent<SVGGElement>) => {
-    if (!dragRef.current) return;
+    const d = dragRef.current;
+    if (!d) return;
     dragRef.current = null;
+    // a plain click on a seat of an already selected table blocks or unblocks it
+    const t = tables.find((x) => x.id === d.id);
+    if (t && !d.moved && d.wasSelected && e.type === "pointerup" && onSeatPointer) onSeatPointer(`${t.id}:${seatIndexAt(t, d.at)}`, e);
     setFrozen(null);
     if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
   };
@@ -110,7 +117,7 @@ export function RoomCanvas(props: RoomCanvasProps) {
   const short = rollLabels([...looks.values()].flatMap((l) => (l.roll ? [l.roll] : [])));
   const textOf = (l: SeatLook) => (l.roll ? `${l.labelPrefix ?? ""}${short.get(l.roll) ?? l.roll}` : l.label);
 
-  const seatsClickable = !!onSeatPointer && (mode === "seats" || mode === "view");
+  const seatsClickable = !!onSeatPointer && mode === "view";
 
   // board: a bar straddling the wall at the middle of its side; door: a gap marker 85% along its side
   const horizontal = boardSide === "top" || boardSide === "bottom";
@@ -188,16 +195,16 @@ export function RoomCanvas(props: RoomCanvasProps) {
         const { w, h } = tableSize(t);
         const used = new Set(usableSeats(t));
         const selected = t.id === selectedId;
-        const interactive = mode === "rows" || free;
+        const interactive = free;
         return (
           <g
             key={t.id}
-            style={{ cursor: free ? "grab" : mode === "rows" ? "pointer" : undefined }}
+            data-table={t.id}
+            style={{ cursor: free ? "grab" : undefined }}
             onPointerDown={free ? (e) => startDrag(t, e) : undefined}
             onPointerMove={free ? moveDrag : undefined}
             onPointerUp={free ? endDrag : undefined}
             onPointerCancel={free ? endDrag : undefined}
-            onClick={mode === "rows" && onTableClick ? (e) => onTableClick(t.id, e as unknown as ReactPointerEvent<SVGGElement>) : undefined}
           >
             <rect x={t.x} y={t.y} width={w} height={h} rx={6} fill="#fff" stroke={selected ? "#4f46e5" : "#94a3b8"} strokeWidth={selected ? 3 : 1.5} />
             {Array.from({ length: t.seats }, (_, i) => {

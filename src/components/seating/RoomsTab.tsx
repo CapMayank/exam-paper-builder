@@ -34,7 +34,6 @@ export function RoomsTab({ examId, view, otherExams, onRoomsChange }: {
     }
   }, 0);
   const seats = rooms.reduce((n, r) => n + roomSeatCount(r.layout.tables), 0);
-  const gap = seats - enrolled;
 
   const run = async (fn: () => Promise<void>, fallback: string) => {
     setBusy(true);
@@ -90,17 +89,6 @@ export function RoomsTab({ examId, view, otherExams, onRoomsChange }: {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-x-6 gap-y-1 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm" role="status">
-        <span><strong className="tabular-nums">{seats}</strong> exam seats</span>
-        <span><strong className="tabular-nums">{enrolled}</strong> students enrolled</span>
-        {enrolled === 0 ? (
-          <span className="text-slate-500">Enter the enrolment to compare.</span>
-        ) : gap < 0 ? (
-          <span className="font-semibold text-red-700">Short by {-gap} seats</span>
-        ) : (
-          <span className="font-semibold text-emerald-700">{gap === 0 ? "Exactly enough seats" : `${gap} spare seats`}</span>
-        )}
-      </div>
       <div className="grid gap-5 lg:grid-cols-[18rem_1fr]">
         <RoomList
           rooms={rooms}
@@ -118,7 +106,7 @@ export function RoomsTab({ examId, view, otherExams, onRoomsChange }: {
           {selected ? (
             <>
               <h2 className="mb-2 font-display text-base font-semibold text-slate-900">{selected.name}</h2>
-              <RoomEditor key={selected.id} examId={examId} room={selected} onChange={(room) => onRoomsChange((rs) => rs.map((r) => (r.id === room.id ? room : r)))} />
+              <RoomEditor key={selected.id} examId={examId} room={selected} allSeats={seats} enrolled={enrolled} onChange={(room) => onRoomsChange((rs) => rs.map((r) => (r.id === room.id ? room : r)))} />
             </>
           ) : (
             <EmptyState icon={DoorOpen} title="No rooms yet" description="Add a room, or copy the rooms of an earlier exam, then lay out its tables." />
