@@ -81,7 +81,41 @@ function buildQueues(input: Input, size: Map<string, number>, first: Map<string,
   return queues;
 }
 
+/**
+ * Seat everyone, using as few rooms at the end of the fill order as possible: when the other rooms have enough
+ * seats, the last room is left out and its students go to the free seats of the rooms before it (it is tried
+ * again with the next room, and so on). A room is only left out when nobody ends up without a seat and no extra
+ * same-class neighbours are needed; rooms with a pinned student are always used.
+ */
 export function generate(input: Input): GenResult {
+  const base = generateIn(input);
+  if (base.unseated.length) return base;
+  const { classes, rooms, options } = input;
+  const byId = new Map(rooms.map((r) => [r.id, r]));
+  const order = options.roomOrder.filter((id, i, all) => byId.has(id) && !options.roomRules[id]?.skip && all.indexOf(id) === i);
+  const capacity = (id: string) => {
+    const n = byId.get(id)!.layout.tables.reduce((k, t) => k + usableSeats(t).length, 0);
+    const max = options.roomRules[id]?.maxSeats;
+    return max == null ? n : Math.min(n, max);
+  };
+  const students = classes.reduce((n, c) => n + expandClass(c).length, 0);
+  const pinnedRooms = new Set(input.pins.map((p) => p.roomId));
+  const same = (r: GenResult) => r.relaxed.filter((m) => m.startsWith("Same-class")).length;
+  let best = base;
+  for (let k = 1; k < order.length; k++) {
+    const keep = order.slice(0, order.length - k);
+    const drop = order.slice(order.length - k);
+    if (drop.some((id) => pinnedRooms.has(id))) break;
+    if (keep.reduce((n, id) => n + capacity(id), 0) < students) break;
+    const r = generateIn({ ...input, options: { ...options, roomOrder: [...keep, ...options.roomOrder.filter((id) => options.roomRules[id]?.skip)] } });
+    if (r.unseated.length || same(r) > same(base)) break;
+    const names = drop.map((id) => byId.get(id)!.name);
+    best = { ...r, relaxed: [...r.relaxed, `${names.join(", ")} ${names.length === 1 ? "is" : "are"} not needed: everyone fits in the other rooms`] };
+  }
+  return best;
+}
+
+function generateIn(input: Input): GenResult {
   const { classes, rooms, options, keepApart } = input;
   const seats: Assignment = {};
   const relaxed: string[] = [];

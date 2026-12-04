@@ -326,4 +326,20 @@ describe("invalid pins (F2)", () => {
     for (const r of rooms.slice(0, 3)) expect(Object.keys(res.seats[r.id]).length).toBe(36);
     for (const r of rooms) expect(sameClassNeighbours(r, res, classes)).toBe(0);
   });
+
+  it("leaves out the last rooms when the others can seat everyone", () => {
+    const classes = [cls("6", "601", "662"), cls("7", "701", "758"), cls("8", "801", "865"), cls("9", "901", "970"),
+      cls("10", "7720701001", "7720701068"), cls("11", "7721101001", "7721101045"), cls("12", "7721201001", "7721201042")];
+    const rooms = Array.from({ length: 13 }, (_, i) => mkRoom(`r${i}`, `Room ${i}`, 4, 3, 3)); // 468 seats, 410 students
+    const placement = Object.fromEntries(classes.map((c) => [c.className, { mode: "spread" as const, roomIds: [] }]));
+    const res = run(classes, rooms, { lanes: 3, placement });
+    expect(res.unseated).toEqual([]);
+    expect(Object.keys(res.seats.r12 ?? {})).toEqual([]);
+    expect(res.relaxed.at(-1)).toMatch(/Room 12 is not needed/);
+    for (const r of rooms) expect(sameClassNeighbours(r, res, classes)).toBe(0);
+    // a room with a pinned student is always used
+    const pinned = run(classes, rooms, { lanes: 3, placement }, [{ roll: "601", roomId: "r12", seat: rooms[12].layout.tables[0].id + ":0" }]);
+    expect(pinned.seats.r12[rooms[12].layout.tables[0].id + ":0"]).toBe("601");
+    expect(pinned.unseated).toEqual([]);
+  });
 });
