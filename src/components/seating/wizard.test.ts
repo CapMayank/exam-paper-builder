@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { defaultOptions } from "@/lib/seating/generate";
 import type { ArrangementView, SeatingView } from "@/lib/seating/server";
 import { normalizeOptions } from "./arrangements";
-import { applyMixing, availablePresets, capacityText, fillPlacement, initialOptions, isSpread, nextBlocker, planStatus, recommendedPreset, reachableStep, repeatText, startClassCandidates } from "./wizard";
+import { orderText, isDefaultOrder, applyMixing, availablePresets, capacityText, fillPlacement, initialOptions, isSpread, nextBlocker, planStatus, recommendedPreset, reachableStep, repeatText, startClassCandidates } from "./wizard";
 
 const arr = (p: Partial<ArrangementView> = {}): ArrangementView => ({
   id: "a", name: "A", blockId: null, classes: ["6"], roomIds: [], sameTimeAs: [], pins: [], keepApart: [], currentRevisionId: null, revisions: [], ...p,
@@ -108,5 +108,14 @@ describe("step gating", () => {
     expect(nextBlocker(1, { classes: 0, rooms: 0 })).toBe("Pick at least one class");
     expect(nextBlocker(2, { classes: 1, rooms: 0 })).toBe("Pick at least one room");
     expect(nextBlocker(2, { classes: 1, rooms: 1 })).toBeNull();
+  });
+});
+
+describe("more choices words", () => {
+  it("describes the roll order in plain words", () => {
+    expect(orderText({ walk: "col", corner: "frontLeft", descending: false })).toBe("Down each column, from the front left, lowest roll first");
+    expect(orderText({ walk: "rowSnake", corner: "backRight", descending: true })).toBe("Along and back, row by row, from the back right, highest roll first");
+    expect(isDefaultOrder({ walk: "col", corner: "frontLeft", descending: false })).toBe(true);
+    expect(isDefaultOrder({ walk: "col", corner: "frontLeft", descending: true })).toBe(false);
   });
 });

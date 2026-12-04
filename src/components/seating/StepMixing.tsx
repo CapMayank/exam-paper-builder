@@ -10,8 +10,8 @@ import { applyMixing, availablePresets, isSpread, PRESET_TITLES, recommendedPres
 function Bench({ lanes, colors }: { lanes: Lanes; colors: string[] }) {
   const seats = Array.from({ length: lanes * 2 }, (_, i) => colors[i % lanes] ?? CLASS_PALETTE[i % lanes]);
   return (
-    <span className="flex gap-1" aria-hidden>
-      {seats.map((c, i) => <span key={i} className="h-7 w-7 rounded-md border border-slate-400" style={{ background: c }} />)}
+    <span className="flex w-full gap-1" aria-hidden>
+      {seats.map((c, i) => <span key={i} className="aspect-square min-w-0 max-w-7 flex-1 rounded-md border border-slate-400" style={{ background: c }} />)}
     </span>
   );
 }

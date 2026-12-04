@@ -1,7 +1,7 @@
 import { checkArrangement } from "@/lib/seating/checks";
 import { defaultOptions } from "@/lib/seating/generate";
 import type { ArrangementView, SeatingView } from "@/lib/seating/server";
-import type { ClassPlacement, GenOptions, Problem } from "@/lib/seating/types";
+import type { ClassPlacement, Corner, GenOptions, Problem, RollOrder, Walk } from "@/lib/seating/types";
 import { classRanges, resizeQueues, takenRooms } from "./arrangements";
 
 export type Lanes = 2 | 3 | 4;
@@ -59,6 +59,27 @@ export function fillPlacement(options: GenOptions, classes: string[]): GenOption
   for (const c of missing) placement[c] = { mode: spread ? "spread" : "inOrder", roomIds: [] };
   return { ...options, placement };
 }
+
+/** "More choices" words: how roll numbers run through a room. */
+export const WALK_TEXT: Record<Walk, string> = {
+  col: "Down each column",
+  colSnake: "Down and up, column by column",
+  row: "Along each row",
+  rowSnake: "Along and back, row by row",
+  table: "Table by table",
+};
+export const cornerText = (c: Corner): string =>
+  ({ frontLeft: "front left (near the board)", frontRight: "front right (near the board)", backLeft: "back left", backRight: "back right" })[c];
+export const isDefaultOrder = (o: RollOrder) => o.walk === "col" && o.corner === "frontLeft" && !o.descending;
+export const orderText = (o: RollOrder): string =>
+  `${WALK_TEXT[o.walk]}, from the ${cornerText(o.corner).replace(/ \(.*\)/, "")}, ${o.descending ? "highest roll first" : "lowest roll first"}`;
+
+/** "More choices": what to do with the students of a class left over when the others have run out. */
+export const LEFTOVERS: { id: GenOptions["leftover"]; title: string; hint: string }[] = [
+  { id: "onePerTable", title: "One to a table", hint: "The extra students never share a table with their own class." },
+  { id: "gapSeat", title: "Leave a seat between them", hint: "They may share a table, with an empty seat in between." },
+  { id: "allowSame", title: "Let them sit side by side", hint: "Only when there is no other way to seat everyone." },
+];
 
 /** A fresh seed for the cross-room shuffle (GenOptions.mix). */
 export const newMix = (): number => Math.floor(Math.random() * 2 ** 31);
