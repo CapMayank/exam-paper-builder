@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { defaultOptions } from "@/lib/seating/generate";
 import type { ArrangementView, SeatingView } from "@/lib/seating/server";
+import { normalizeOptions } from "./arrangements";
 import { applyMixing, availablePresets, capacityText, fillPlacement, initialOptions, isSpread, nextBlocker, planStatus, recommendedPreset, reachableStep, repeatText, startClassCandidates } from "./wizard";
 
 const arr = (p: Partial<ArrangementView> = {}): ArrangementView => ({
@@ -9,6 +10,13 @@ const arr = (p: Partial<ArrangementView> = {}): ArrangementView => ({
 const view = (a: ArrangementView): SeatingView => ({ classes: [{ className: "6", from: "1", to: "2", excluded: [], extra: [] }], rooms: [], arrangements: [a], blocks: [] });
 
 describe("mixing presets", () => {
+  it("clamps lanes to the cards available for the class count", () => {
+    const o = { ...defaultOptions(["6", "7", "8", "9"], []), lanes: 4 as const };
+    expect(normalizeOptions(o, ["6", "7", "8", "9"], []).lanes).toBe(4);
+    expect(normalizeOptions(o, ["6", "7", "8"], []).lanes).toBe(3);
+    expect(normalizeOptions(o, ["6"], []).lanes).toBe(2);
+    expect(availablePresets(1)).toContain(normalizeOptions(o, ["6"], []).lanes);
+  });
   it("offers cards up to the number of classes, always 2", () => {
     expect(availablePresets(0)).toEqual([2]);
     expect(availablePresets(1)).toEqual([2]);

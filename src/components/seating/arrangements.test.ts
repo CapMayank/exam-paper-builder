@@ -54,9 +54,9 @@ describe("arrangement helpers", () => {
   it("lastOptions uses the current revision, else defaults", () => {
     const a = arr({});
     expect(lastOptions(a)).toEqual(defaultOptions(["6", "10"], ["r1", "r2"]));
-    const o = { ...defaultOptions(["6", "10"], ["r2", "r1"]), lanes: 3 as const };
+    const o = { ...defaultOptions(["6", "10"], ["r2", "r1"]), lanes: 2 as const };
     const b = arr({ currentRevisionId: "v1", revisions: [{ id: "v1", number: 1, createdAt: "", options: o, rooms: [], seats: {} }] });
-    expect(lastOptions(b).lanes).toBe(3);
+    expect(lastOptions(b).lanes).toBe(2);
     expect(lastOptions(b).roomOrder).toEqual(["r1", "r2"]); // follows the arrangement's room order
   });
   it("normalizeOptions drops removed rooms and classes and adds new ones", () => {

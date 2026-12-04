@@ -70,9 +70,13 @@ export function normalizeOptions(opts: GenOptions, classes: string[], roomIds: s
     const p = opts.placement[c];
     placement[c] = p ? { mode: p.mode, roomIds: p.roomIds.filter((r) => roomIds.includes(r)) } : { mode: "inOrder", roomIds: [] };
   }
-  const pairing = opts.pairing === "auto" ? "auto" : opts.pairing.map((q) => q.filter((c) => classes.includes(c)));
+  // never more lanes than the mixing cards offer for this many classes (2 is always allowed)
+  const lanes = Math.min(opts.lanes, Math.max(2, Math.min(4, classes.length))) as GenOptions["lanes"];
+  const kept = opts.pairing === "auto" ? "auto" : opts.pairing.map((q) => q.filter((c) => classes.includes(c)));
+  const pairing = kept !== "auto" && lanes !== opts.lanes ? resizeQueues(kept, lanes) : kept;
   return {
     ...opts,
+    lanes,
     placement,
     roomOrder,
     pairing,
