@@ -152,7 +152,7 @@ describe("generate", () => {
     const base = { pairing: [["6"], ["10"]] };
     const a = run(classes, [r], { ...base, leftover: "onePerTable" });
     expect(a.unseated).toEqual(["1007", "1008"]);
-    expect(a.relaxed).toEqual([]);
+    expect(a.relaxed).toEqual([expect.stringMatching(/^2 students have no seat although \d+ seats are empty/)]);
     expect(Object.keys(a.seats.R1).length).toBe(8);
     const g = run(classes, [r], { ...base, leftover: "gapSeat" });
     expect(g.unseated).toEqual(["1007", "1008"]);
@@ -237,5 +237,19 @@ describe("invalid pins (F2)", () => {
     expect(Object.values(res.seats.r1)).not.toContain("999");
     expect(res.unseated).toEqual([]);
     expect(res.relaxed.filter((m) => m.startsWith("Pin for roll"))).toHaveLength(2);
+  });
+
+  it("seats everyone when classes split unevenly over the lanes and seats are enough", () => {
+    const classes = [cls("6", "601", "662"), cls("7", "701", "758"), cls("8", "801", "865"), cls("9", "901", "970"),
+      cls("10", "7720701001", "7720701068"), cls("11", "7721101001", "7721101045"), cls("12", "7721201001", "7721201042")];
+    const rooms = Array.from({ length: 13 }, (_, i) => mkRoom(`r${i}`, `Room ${i}`, 4, 3, 3));
+    const placement = Object.fromEntries(classes.map((c) => [c.className, { mode: "spread" as const, roomIds: [] }]));
+    const res = run(classes, rooms, { lanes: 3, placement });
+    expect(res.unseated).toEqual([]);
+    for (const r of rooms) expect(sameClassNeighbours(r, res, classes)).toBe(0);
+    // Four lanes cannot be balanced within these seats: the plan says why instead of failing silently.
+    const four = run(classes, rooms, { lanes: 4, placement });
+    if (four.unseated.length) expect(four.relaxed.at(-1)).toMatch(/no seat although \d+ seats are empty/);
+    for (const r of rooms) expect(sameClassNeighbours(r, four, classes)).toBe(0);
   });
 });

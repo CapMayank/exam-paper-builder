@@ -46,6 +46,37 @@ function buildQueues(input: Input, size: Map<string, number>, first: Map<string,
     (a === options.startClass ? 0 : 1) - (b === options.startClass ? 0 : 1) ||
     (options.pairing === "auto" ? (size.get(b) ?? 0) - (size.get(a) ?? 0) : 0) ||
     compareRoll(first.get(a) ?? "", first.get(b) ?? "") || a.localeCompare(b));
+  // Auto pairing: split the classes over the lanes as evenly as possible, so every lane runs out at about the
+  // same time (a lane with more students than seats leaves its last class alone at the end, unseated).
+  // Small cases are searched exhaustively; the first class stays in lane 0. Larger cases fall back to greedy.
+  const L = options.lanes;
+  if (options.pairing === "auto" && rest.length > 1 && L ** (rest.length - 1) <= 200_000) {
+    const base = queues.map(load);
+    const sz = rest.map((c) => size.get(c) ?? 0);
+    const pick = new Array<number>(rest.length).fill(0);
+    let best: number[] | null = null;
+    let bestKey: [number, number] = [Infinity, Infinity];
+    const loads = [...base];
+    loads[0] += sz[0];
+    const walk = (i: number) => {
+      if (i === rest.length) {
+        const key: [number, number] = [Math.max(...loads), loads.reduce((n, x) => n + x * x, 0)];
+        if (key[0] < bestKey[0] || (key[0] === bestKey[0] && key[1] < bestKey[1])) { bestKey = key; best = [...pick]; }
+        return;
+      }
+      for (let l = 0; l < L; l++) {
+        loads[l] += sz[i];
+        if (loads[l] < bestKey[0] || (loads[l] === bestKey[0])) { pick[i] = l; walk(i + 1); }
+        loads[l] -= sz[i];
+      }
+    };
+    walk(1);
+    if (best) {
+      const chosen: number[] = best;
+      rest.forEach((c, i) => queues[chosen[i]].push(c));
+      return queues;
+    }
+  }
   for (const c of rest) lightest().push(c);
   return queues;
 }
@@ -154,6 +185,30 @@ export function generate(input: Input): GenResult {
     fillRoom(ctx, ri, occ);
   });
 
+  // Overflow: each lane takes a fixed share of seats, so when classes split unevenly over the lanes some
+  // students are left over while other lanes still have free seats. Seat them wherever no neighbour is
+  // from their own class.
+  for (const ctx of ctxs) {
+    if (!ctx.avail.size) continue;
+    const nb = neighbours(ctx.tables);
+    const room = seats[ctx.room.id];
+    const moved: string[] = [];
+    for (const c of queues.flat()) {
+      const left = rolls.get(c)!;
+      if (!left.length || !allowedIn(c, ctx)) continue;
+      let n = 0;
+      for (const s of walkSeats(ctx.tables, [...ctx.avail], orderOf(c))) {
+        if (!left.length) break;
+        if ((nb.get(s) ?? []).some((x) => room[x] && rollClass.get(room[x]) === c)) continue;
+        if (options.leftover === "onePerTable" && Object.keys(room).some((x) => tableOf(x) === tableOf(s) && rollClass.get(room[x]) === c)) continue;
+        put(ctx, s, left.shift()!);
+        n++;
+      }
+      if (n) moved.push(c);
+    }
+    if (moved.length) relaxed.push(`To seat everyone, some students of ${moved.join(", ")} in ${ctx.room.name} sit outside their usual column`);
+  }
+
   // Leftovers: onePerTable / gapSeat leave the seats empty; allowSame lets other classes use them.
   if (options.leftover === "allowSame") {
     for (const ctx of ctxs) {
@@ -173,6 +228,10 @@ export function generate(input: Input): GenResult {
   resolveKeepApart(ctxs, seats, classes, pinned, keepApart, relaxed);
 
   const unseated = queues.flat().flatMap((c) => rolls.get(c)!);
+  const freeLeft = ctxs.reduce((n, x) => n + x.avail.size, 0);
+  if (unseated.length && freeLeft) {
+    relaxed.push(`${unseated.length} ${unseated.length === 1 ? "student has" : "students have"} no seat although ${freeLeft} ${freeLeft === 1 ? "seat is" : "seats are"} empty: the free seats are next to their own class. Try mixing fewer classes per bench, or allow same-class neighbours in More choices.`);
+  }
   return { seats, unseated, relaxed };
 }
 
