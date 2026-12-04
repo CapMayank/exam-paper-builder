@@ -3,12 +3,15 @@
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { roomSeatCount } from "./roomEdit";
 import type { SeatingPlan } from "./useSeatingPlan";
-import { shift } from "./arrangements";
+import { seatCount, shift, studentCount } from "./arrangements";
 import { capacityText } from "./wizard";
 
 /** Step 2: which rooms, in the order they fill. */
 export function StepRooms({ plan }: { plan: SeatingPlan }) {
-  const { arr, view, busy, pickedRooms, taken, seats, students, patch } = plan;
+  const { arr, view, busy, pickedRooms, pickedClasses, taken, patch } = plan;
+  // from the optimistic picks, so the total follows the ticks at once
+  const seats = seatCount(view.rooms.filter((r) => pickedRooms.includes(r.id)));
+  const students = studentCount(view.classes.filter((c) => pickedClasses.includes(c.className)));
   const cap = capacityText(seats, students, pickedRooms.length);
   return (
     <section className="space-y-4" aria-label="Rooms">

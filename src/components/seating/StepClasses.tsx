@@ -3,6 +3,7 @@
 import { AlertTriangle, Check } from "lucide-react";
 import { useState } from "react";
 import { expandClass } from "@/lib/seating/rolls";
+import { studentCount } from "./arrangements";
 import type { SeatingPlan } from "./useSeatingPlan";
 
 const count = (r: Parameters<typeof expandClass>[0]) => {
@@ -15,7 +16,9 @@ const count = (r: Parameters<typeof expandClass>[0]) => {
 
 /** Step 1: which classes sit this exam together. */
 export function StepClasses({ plan, colors }: { plan: SeatingPlan; colors: Record<string, string> }) {
-  const { arr, view, busy, pickedClasses, classOwner, allClasses, students, diff, missingEnrolment, patch, onPatch } = plan;
+  const { arr, view, busy, pickedClasses, classOwner, allClasses, diff, missingEnrolment, patch, onPatch } = plan;
+  // from the optimistic picks, so the total follows the ticks at once
+  const students = studentCount(view.classes.filter((c) => pickedClasses.includes(c.className)));
   const [name, setName] = useState(arr.name);
   const [nameFor, setNameFor] = useState(arr.name);
   if (nameFor !== arr.name) {
