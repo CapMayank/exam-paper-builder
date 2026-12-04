@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, CalendarDays, ListChecks, IdCard, Lock, LockOpen, Pencil, Printer, Send, Table2, type LucideIcon } from "lucide-react";
+import { Armchair, ArrowLeft, CalendarDays, ListChecks, IdCard, Lock, LockOpen, Pencil, Printer, Send, Table2, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { use, useCallback, useEffect, useState } from "react";
 import { DateSheetBuilder } from "@/components/exams/DateSheetBuilder";
@@ -141,6 +141,9 @@ export default function ExamPage({ params }: PageProps<"/exams/[id]">) {
             </button>
             <Link href={`/exams/${id}/print`} className="btn btn-primary btn-sm" target="_blank">
               <Printer size={14} /> Print date sheet
+            </Link>
+            <Link href={`/exams/${id}/seating`} className="btn btn-secondary btn-sm">
+              <Armchair size={14} /> Seating
             </Link>
             {gate.isSuperAdmin && (
               <Link href={`/exams/${id}/admit-cards`} className="btn btn-secondary btn-sm" target="_blank">
