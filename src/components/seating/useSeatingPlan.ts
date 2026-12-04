@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useToast } from "@/components/ui";
+import { useConfirm, useToast } from "@/components/ui";
 import { api } from "@/lib/client";
 import { checkArrangement, repeatNeighbours } from "@/lib/seating/checks";
 import { generate } from "@/lib/seating/generate";
@@ -27,6 +27,7 @@ export function useSeatingPlan({ examId, arr, view, work, onWork, onPatch, onRel
   onReload: () => Promise<void>;
 }) {
   const toast = useToast();
+  const confirm = useConfirm();
   const [busy, setBusy] = useState(false);
   const [patching, setPatching] = useState(0);
   const [picked, setPicked] = useState<{ classes?: string[]; roomIds?: string[] } | null>(null);
@@ -115,7 +116,7 @@ export function useSeatingPlan({ examId, arr, view, work, onWork, onPatch, onRel
   );
 
   /** Make a draft. `shuffle` rotates the start class so the result differs from what is shown. Returns whether it worked. */
-  const doGenerate = (shuffle = false): boolean => {
+  const doGenerate = async (shuffle = false): Promise<boolean> => {
     if (patching) return false;
     if (!rooms.length) {
       toast.error("Pick at least one room first.");
@@ -129,6 +130,10 @@ export function useSeatingPlan({ examId, arr, view, work, onWork, onPatch, onRel
       let o = options;
       let result = generate({ classes: ranges, rooms, options: o, pins: arr.pins, keepApart: arr.keepApart });
       if (shuffle) {
+        if (draft && !stale && JSON.stringify(draft.seats) !== JSON.stringify(generate({ classes: ranges, rooms, options, pins: arr.pins, keepApart: arr.keepApart }).seats)) {
+          const ok = await confirm({ title: "Replace your changes?", message: "This draft has seats you moved by hand. Shuffling again replaces them.", confirmLabel: "Shuffle again" });
+          if (!ok) return false;
+        }
         const before = JSON.stringify(previewSeats ?? result.seats);
         let first: { o: GenOptions; r: typeof result } | null = null;
         for (const c of startClassCandidates(arr.classes, options.startClass)) {
@@ -143,6 +148,10 @@ export function useSeatingPlan({ examId, arr, view, work, onWork, onPatch, onRel
         if (first) {
           o = first.o;
           result = first.r;
+        }
+        if (JSON.stringify(result.seats) === before) {
+          toast.info("Nothing else to try with these settings");
+          return false;
         }
       }
       onWork({ options: o, draft: toDraft(o, result, current?.number ?? arr.revisions[arr.revisions.length - 1]?.number ?? null, sigFor(o)) });

@@ -38,7 +38,7 @@ export function PlanWizard({ examId, arr, view, work, onWork, colors, onPatch, o
     if (step === 3) {
       // keep seats already made (and any hand edits) unless something changed since
       if (plan.draft && !plan.stale) return setStep(4);
-      if (plan.doGenerate()) setStep(4);
+      if (await plan.doGenerate()) setStep(4);
     } else if (step === 4) {
       if (plan.draft && !(await plan.save())) return;
       setStep(5);
