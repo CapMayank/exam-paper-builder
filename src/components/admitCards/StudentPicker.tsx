@@ -60,11 +60,11 @@ export function StudentPicker({
           <>
             <label className="inline-flex items-center gap-1 text-xs font-semibold text-slate-700">
               From
-              <input className="input w-20 py-1 text-sm" inputMode="numeric" value={from} onChange={(e) => onRange(e.target.value, to)} />
+              <input className="input w-32 py-1 text-sm" inputMode="numeric" value={from} onChange={(e) => onRange(e.target.value, to)} />
             </label>
             <label className="inline-flex items-center gap-1 text-xs font-semibold text-slate-700">
               To
-              <input className="input w-20 py-1 text-sm" inputMode="numeric" value={to} onChange={(e) => onRange(from, e.target.value)} />
+              <input className="input w-32 py-1 text-sm" inputMode="numeric" value={to} onChange={(e) => onRange(from, e.target.value)} />
             </label>
           </>
         )}
@@ -79,8 +79,8 @@ export function StudentPicker({
           <li key={s.row}>
             <label className="flex cursor-pointer items-center gap-2 px-2 py-0.5 hover:bg-slate-50">
               <input type="checkbox" checked={ticked.has(s.roll)} onChange={() => onToggle(s.roll)} />
-              <span className="w-12 tabular-nums text-slate-600">{s.roll}</span>
-              <span className="flex-1 truncate">{s.name}</span>
+              <span className="w-24 shrink-0 tabular-nums text-slate-600">{s.roll}</span>
+              <span className="min-w-0 flex-1 truncate">{s.name}</span>
               {missingPhoto(s) && <span className="text-xs font-semibold text-rose-700">no photo</span>}
             </label>
           </li>
