@@ -58,6 +58,7 @@ export type AuditAction =
   | "PRESET_SHOW"
   | "PRESET_RESTORE"
   | "PRESET_DELETE"
+  | "SEATING_UPDATE"
   /** A change made through any other route; details hold the method and path. */
   | "API_CHANGE";
 

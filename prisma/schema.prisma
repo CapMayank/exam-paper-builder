@@ -306,6 +306,9 @@ model Exam {
   updatedAt       DateTime    @updatedAt
   blocks          ExamBlock[]
   slots           ExamSlot[]
+  seatingClasses      SeatingClass[]
+  seatingRooms        SeatingRoom[]
+  seatingArrangements SeatingArrangement[]
 
   @@index([academicSession])
 }
@@ -600,4 +603,59 @@ model Picture {
   @@index([category])
   @@index([lastUsedAt])
   @@map("pictures")
+}
+
+// Exam seating: roll-number ranges per class (no student names), rooms, arrangements and their revisions.
+model SeatingClass {
+  id           String @id @default(cuid())
+  examId       String
+  position     Int
+  className    String
+  rollFrom     String
+  rollTo       String
+  excludedJson String @default("[]")
+  extraJson    String @default("[]")
+  exam         Exam   @relation(fields: [examId], references: [id], onDelete: Cascade)
+
+  @@unique([examId, className])
+}
+
+model SeatingRoom {
+  id         String  @id @default(cuid())
+  examId     String
+  position   Int
+  name       String
+  boardSide  String  @default("top")
+  doorSide   String?
+  layoutJson String  @default("{\"mode\":\"rows\",\"rows\":[],\"tables\":[]}")
+  exam       Exam    @relation(fields: [examId], references: [id], onDelete: Cascade)
+}
+
+model SeatingArrangement {
+  id                String            @id @default(cuid())
+  examId            String
+  name              String
+  blockId           String?
+  classesJson       String            @default("[]")
+  roomIdsJson       String            @default("[]")
+  sameTimeAsJson    String            @default("[]")
+  pinsJson          String            @default("[]")
+  keepApartJson     String            @default("[]")
+  currentRevisionId String?
+  exam              Exam              @relation(fields: [examId], references: [id], onDelete: Cascade)
+  revisions         SeatingRevision[]
+}
+
+model SeatingRevision {
+  id                String             @id @default(cuid())
+  arrangementId     String
+  number            Int
+  optionsJson       String
+  roomsSnapshotJson String
+  seatsJson         String
+  createdAt         DateTime           @default(now())
+  createdById       String
+  arrangement       SeatingArrangement @relation(fields: [arrangementId], references: [id], onDelete: Cascade)
+
+  @@unique([arrangementId, number])
 }

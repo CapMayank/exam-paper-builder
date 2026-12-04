@@ -518,3 +518,88 @@ export const unifiedRolloverSchema = z.object({
 });
 
 
+
+// ---- Exam seating ----
+const seatingRoll = z.string().regex(/^\d{1,12}$/, "roll numbers must be 1 to 12 digits");
+const seatingClassRange = z.object({
+  className: text(80),
+  from: seatingRoll,
+  to: seatingRoll,
+  excluded: z.array(seatingRoll).max(500).default([]),
+  extra: z.array(seatingRoll).max(500).default([]),
+});
+export const seatingEnrolmentSchema = z.object({ classes: z.array(seatingClassRange).max(60) });
+export const seatingEnrolmentPrefillSchema = z.object({ fromExamId: text(60) });
+
+const seatsCount = z.number().int().min(1, "a table has 1 to 6 seats").max(6, "a table has 1 to 6 seats");
+const seatingTable = z
+  .object({
+    id: text(40),
+    x: z.number().finite(),
+    y: z.number().finite(),
+    rot: z.union([z.literal(0), z.literal(90)]),
+    seats: seatsCount,
+    examSeats: z.number().int().min(0).max(6),
+    blocked: z.array(z.number().int().min(0).max(5)).max(6),
+  })
+  .refine((t) => t.examSeats <= t.seats, { message: "examSeats cannot be more than seats", path: ["examSeats"] });
+const seatingRowTable = z
+  .object({ seats: seatsCount, examSeats: z.number().int().min(0).max(6).optional() })
+  .refine((t) => t.examSeats === undefined || t.examSeats <= t.seats, { message: "examSeats cannot be more than seats", path: ["examSeats"] });
+const seatingLayout = z.object({
+  mode: z.enum(["rows", "free"]),
+  rows: z.array(z.object({ tables: z.array(seatingRowTable).max(30) })).max(40),
+  tables: z.array(seatingTable).max(300),
+});
+const side = z.enum(["top", "bottom", "left", "right"]);
+export const seatingRoomSchema = z.union([
+  z.object({ copyFromExamId: text(60) }).strict(),
+  z.object({ name: text(80), boardSide: side.default("top"), doorSide: z.string().trim().max(40).nullable().default(null), layout: seatingLayout.optional() }),
+]);
+export const seatingRoomPatchSchema = z
+  .object({ name: text(80), boardSide: side, doorSide: z.string().trim().max(40).nullable(), layout: seatingLayout })
+  .partial()
+  .strict();
+
+const seatRef = z.string().min(1).max(60);
+const seatingPin = z.object({ roll: seatingRoll, roomId: text(60), seat: seatRef });
+export const seatingArrangementCreateSchema = z.object({
+  name: text(120),
+  blockId: z.string().max(60).nullable().optional(),
+  classes: z.array(text(80)).max(60).default([]),
+});
+export const seatingArrangementPatchSchema = z
+  .object({
+    name: text(120),
+    blockId: z.string().max(60).nullable(),
+    classes: z.array(text(80)).max(60),
+    roomIds: z.array(text(60)).max(60),
+    sameTimeAs: z.array(text(60)).max(60),
+    pins: z.array(seatingPin).max(2000),
+    keepApart: z.array(z.tuple([seatingRoll, seatingRoll])).max(2000),
+  })
+  .partial()
+  .strict();
+
+const rollOrder = z.object({
+  walk: z.enum(["row", "rowSnake", "col", "colSnake", "table"]),
+  corner: z.enum(["frontLeft", "frontRight", "backLeft", "backRight"]),
+  descending: z.boolean(),
+});
+const seatingOptions = z.object({
+  lanes: z.union([z.literal(2), z.literal(3), z.literal(4)]),
+  pairing: z.union([z.literal("auto"), z.array(z.array(z.string().max(80)).max(60)).max(4)]),
+  order: rollOrder,
+  classOrder: z.record(z.string(), rollOrder.partial()),
+  placement: z.record(z.string(), z.object({ mode: z.enum(["inOrder", "spread", "onlyRooms"]), roomIds: z.array(z.string().max(60)).max(60) })),
+  roomRules: z.record(
+    z.string(),
+    z.object({ allowedClasses: z.array(z.string().max(80)).nullable(), maxSeats: z.number().int().min(0).nullable(), skip: z.boolean() }),
+  ),
+  roomOrder: z.array(z.string().max(60)).max(60),
+  leftover: z.enum(["onePerTable", "gapSeat", "allowSame"]),
+  startClass: z.string().max(80).nullable(),
+});
+export const seatingRevisionSeatsSchema = z.object({ seats: z.record(z.string(), z.record(z.string(), seatingRoll)) });
+export const seatingRevisionSchema = seatingRevisionSeatsSchema.extend({ options: seatingOptions });
+export const seatingRevisionActionSchema = z.object({ makeCurrent: z.literal(true) });
