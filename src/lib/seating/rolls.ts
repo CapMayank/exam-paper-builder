@@ -50,24 +50,22 @@ export function validateEnrolment(cs: ClassRange[]): Problem[] {
     usable.push(c);
   }
 
-  // Roll length must be the same everywhere (within a class and across classes).
+  // Roll length must match within a class (from, to and extras). Classes may differ from each other.
   const wellFormed = cs.filter((c) => [c.from, c.to, ...c.excluded, ...c.extra].every((r) => DIGITS.test(r)));
-  const lengthsOf = (c: ClassRange) => new Set([c.from, c.to, ...c.extra].map((r) => r.length));
-  const allLengths = new Set<number>();
-  for (const c of wellFormed) for (const l of lengthsOf(c)) allLengths.add(l);
-  if (allLengths.size > 1) {
-    const names = wellFormed.filter((c) => lengthsOf(c).size > 1).map((c) => c.className);
-    const byLen = new Map<number, string[]>();
-    for (const c of wellFormed) for (const l of lengthsOf(c)) byLen.set(l, [...(byLen.get(l) ?? []), c.className]);
-    const detail = [...byLen].map(([l, n]) => `${l} digits: ${[...new Set(n)].join(", ")}`).join("; ");
-    err("LENGTH_MISMATCH", `Roll numbers have different lengths (${detail}).${names.length ? ` Check ${names.join(", ")}.` : ""}`);
+  for (const c of wellFormed) {
+    if (c.from.length !== c.to.length) {
+      err("LENGTH_MISMATCH", `${c.className}: the first and last roll must have the same number of digits (${c.from.length} and ${c.to.length}).`);
+    } else {
+      const odd = c.extra.find((r) => r.length !== c.from.length);
+      if (odd !== undefined) err("LENGTH_MISMATCH", `${c.className}: the extra roll ${odd} must have ${c.from.length} digits, like the rest of the class.`, [odd]);
+    }
   }
 
   // Overlaps between classes (only classes that expanded cleanly, same length).
   const seen = new Map<Roll, string>();
   const reported = new Set<string>();
   for (const c of usable) {
-    if (lengthsOf(c).size > 1) continue;
+    if (c.extra.some((r) => r.length !== c.from.length)) continue;
     for (const r of expandClass(c)) {
       const prev = seen.get(r);
       if (prev === undefined) seen.set(r, c.className);

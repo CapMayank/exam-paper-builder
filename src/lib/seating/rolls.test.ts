@@ -38,6 +38,20 @@ describe("validateEnrolment", () => {
     expect(p.map((x) => x.code)).toEqual(expect.arrayContaining(["OVERLAP", "LENGTH_MISMATCH"]));
     expect(p.find((x) => x.code === "OVERLAP")!.message).toMatch(/Class 6.*Class 7/);
   });
+  it("allows different roll lengths in different classes", () => {
+    expect(validateEnrolment([cls("Class 6", "649", "700"), cls("Class 10", "7720701001", "7720701059")])).toEqual([]);
+  });
+  it("rejects a length mismatch within a class, naming only that class", () => {
+    const p = validateEnrolment([cls("Class 6", "1001", "1050"), cls("Class 8", "1001", "77207")]);
+    const m = p.filter((x) => x.code === "LENGTH_MISMATCH");
+    expect(m).toHaveLength(1);
+    expect(m[0].message).toMatch(/^Class 8: .*\(4 and 5\)/);
+    expect(m[0].message).not.toMatch(/Class 6/);
+  });
+  it("rejects an extra roll of a different length, ignores a differing excluded roll", () => {
+    expect(validateEnrolment([cls("A", "1001", "1005", [], ["77207"])]).map((x) => x.code)).toEqual(["LENGTH_MISMATCH"]);
+    expect(validateEnrolment([cls("A", "1001", "1005", ["77207"])])).toEqual([]);
+  });
   it("rejects from > to and non-digits", () => {
     const p = validateEnrolment([cls("A", "1050", "1001"), cls("B", "10x1", "1100")]);
     const a = p.find((x) => x.code === "FROM_AFTER_TO")!;
