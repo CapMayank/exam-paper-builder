@@ -31,6 +31,10 @@ export default function AdmitCardsPage({ params }: PageProps<"/exams/[id]/admit-
   // undefined = follow the workbook's class; "" = the admin cleared it
   const [picked, setPicked] = useState<string | undefined>(undefined);
   const urls = useRef<string[]>([]);
+  // latest picks, read after awaits so a slow parse never builds URLs from stale files
+  const filesRef = useRef<File[] | null>(null);
+  const parseSeq = useRef(0);
+  const parsedRef = useRef<Parsed | null>(null);
 
   useEffect(() => {
     if (gate.state !== "allowed" || !gate.isSuperAdmin) return;
@@ -71,13 +75,16 @@ export default function AdmitCardsPage({ params }: PageProps<"/exams/[id]/admit-
 
   const onSheet = async (file: File | undefined) => {
     if (!file) return;
+    const seq = ++parseSeq.current;
     try {
       const next = parseStudents(readFirstSheet(new Uint8Array(await file.arrayBuffer())));
+      if (seq !== parseSeq.current) return;
       setParsed(next);
+      parsedRef.current = next;
       setPicked(undefined);
-      makeUrls(photoFiles, next.students);
+      makeUrls(filesRef.current, next.students);
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Could not read the file");
+      if (seq === parseSeq.current) toast.error(e instanceof Error ? e.message : "Could not read the file");
     }
   };
 
@@ -85,7 +92,8 @@ export default function AdmitCardsPage({ params }: PageProps<"/exams/[id]/admit-
     if (!list || list.length === 0) return;
     const files = Array.from(list);
     setPhotoFiles(files);
-    makeUrls(files, parsed?.students ?? []);
+    filesRef.current = files;
+    makeUrls(files, parsedRef.current?.students ?? []);
   };
 
   if (gate.state === "forbidden" || (gate.state === "allowed" && !gate.isSuperAdmin)) {
@@ -110,6 +118,7 @@ export default function AdmitCardsPage({ params }: PageProps<"/exams/[id]/admit-
     );
   }
 
+  const signed = exam.signatureMode === "SIGNED" && !!signature;
   const draft = exam.status === "DRAFT";
   const examClasses = [...new Set(exam.blocks.flatMap((b) => b.classes))];
   const matched = parsed?.classValues.length ? matchClass(parsed.classValues[0], examClasses) : null;
@@ -123,7 +132,7 @@ export default function AdmitCardsPage({ params }: PageProps<"/exams/[id]/admit-
     classValues: parsed?.classValues ?? [],
     rowIssues: parsed?.rowIssues ?? [],
     photos: index,
-    signatureMissing: !signature,
+    signatureMissing: exam.signatureMode === "SIGNED" && !signature,
   });
   const byRow = new Map(students.map((s) => [s.row, s]));
 
@@ -153,7 +162,7 @@ export default function AdmitCardsPage({ params }: PageProps<"/exams/[id]/admit-
           examName={exam.name.toUpperCase()}
           classLabel={className ?? s.classValue}
           photoUrl={name ? (photoUrls.get(name) ?? null) : null}
-          signatureUrl={signature ? `/api/uploads/${signature}` : null}
+          signatureUrl={signed ? `/api/uploads/${signature}` : null}
         />
       );
     }),
@@ -170,7 +179,7 @@ export default function AdmitCardsPage({ params }: PageProps<"/exams/[id]/admit-
   };
 
   return (
-    <div className="min-h-screen bg-slate-200 print:bg-white">
+    <div className="min-h-screen bg-slate-200 print:min-h-0 print:bg-white">
       <div className="no-print sticky top-0 z-50 border-b border-slate-300 bg-white/95 px-6 py-3 shadow-sm backdrop-blur">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-3">

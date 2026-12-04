@@ -94,7 +94,7 @@ export function AdmitCard({
             <div className="flex min-h-0 flex-1 flex-col" style={{ fontSize: font }}>
               {rows.map((r) => (
                 <div key={r.date} className="grid min-h-0 flex-1 grid-cols-[1fr_22mm_22mm] items-center leading-none">
-                  <span className={`${cell} flex h-full items-center`}>{r.subjects}</span>
+                  <span className={`${cell} flex h-full min-w-0 items-center overflow-hidden`}><span className="truncate">{r.subjects}</span></span>
                   <span className={`${cell} flex h-full items-center justify-center`}>{r.dateText}</span>
                   <span className={`${cell} flex h-full items-center justify-center`}>{r.day}</span>
                 </div>

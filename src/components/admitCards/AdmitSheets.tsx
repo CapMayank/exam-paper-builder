@@ -4,11 +4,11 @@ import type { ReactNode } from "react";
 export function AdmitSheets({ pages }: { pages: (ReactNode | null)[][] }) {
   return (
     <>
-      <style>{"@page { size: A4 landscape; margin: 0 } @media print { html, body { -webkit-print-color-adjust: exact; print-color-adjust: exact; } .admit-sheet { box-shadow: none !important; margin: 0 !important; } }"}</style>
+      <style>{"@page { size: A4 landscape; margin: 0 } @media print { html, body { -webkit-print-color-adjust: exact; print-color-adjust: exact; } .admit-sheet { box-shadow: none !important; margin: 0 !important; break-inside: avoid; } }"}</style>
       {pages.map((slots, p) => (
         <section
           key={p}
-          className="admit-sheet relative mx-auto mb-6 grid h-[210mm] w-[297mm] grid-cols-2 grid-rows-2 overflow-hidden bg-white shadow-lg"
+          className="admit-sheet relative mx-auto mb-6 grid h-[209.5mm] w-[297mm] grid-cols-2 grid-rows-2 overflow-hidden bg-white shadow-lg"
           style={p < pages.length - 1 ? { breakAfter: "page" } : undefined}
         >
           {slots.map((card, i) => (
