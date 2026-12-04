@@ -199,7 +199,7 @@ export function RoomEditor({ examId, room, allSeats, enrolled, onChange }: {
         <p className="text-xs text-slate-500">Drag a table to move it. Click a table to change its seats, then click a seat to block it or bring it back.</p>
       </div>
 
-      <div ref={wrapRef} className="relative min-h-[22rem] rounded-xl border border-slate-200 bg-slate-50">
+      <div ref={wrapRef} onKeyDown={(e) => { if (e.key === "Escape" && selected) { e.stopPropagation(); closePopover(); } }} className="relative min-h-[22rem] rounded-xl border border-slate-200 bg-slate-50">
         {layout.tables.length === 0 && (
           <p className="absolute inset-x-0 top-4 z-10 text-center text-sm text-slate-500">No tables yet. Add a row of tables above to start.</p>
         )}
