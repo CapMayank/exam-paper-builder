@@ -35,4 +35,34 @@ describe("walkSeats", () => {
     const ids = walkSeats(t, all(t), { walk: "table", corner: "frontLeft" }).map((s) => g.get(s)!.tableId);
     expect(ids).toEqual([t[0].id, t[0].id, t[1].id, t[1].id, t[2].id, t[2].id, t[3].id, t[3].id]);
   });
+  it("colSnake is one continuous snake over 2 tableCols of 2-seat tables", () => {
+    const t = grid(3, 2, 2);
+    expect(rc(t, walkSeats(t, all(t), { walk: "colSnake", corner: "frontLeft" }))).toEqual([
+      [0, 0], [1, 0], [2, 0],
+      [2, 1], [1, 1], [0, 1],
+      [0, 2], [1, 2], [2, 2],
+      [2, 3], [1, 3], [0, 3],
+    ]);
+  });
+  it("col walk from frontRight goes down the rightmost column first", () => {
+    const t = grid(2, 2, 1);
+    expect(rc(t, walkSeats(t, all(t), { walk: "col", corner: "frontRight" }))).toEqual([[0, 1], [1, 1], [0, 0], [1, 0]]);
+  });
+  it("colSnake from backLeft starts at the back of column 0 and goes forward", () => {
+    const t = grid(2, 1, 2);
+    expect(rc(t, walkSeats(t, all(t), { walk: "colSnake", corner: "backLeft" }))).toEqual([[1, 0], [0, 0], [0, 1], [1, 1]]);
+  });
+  it("table walk from backLeft starts with the back-left table", () => {
+    const t = grid(2, 2, 2);
+    const g = gridOf(t);
+    const ids = walkSeats(t, all(t), { walk: "table", corner: "backLeft" }).map((s) => g.get(s)!.tableId);
+    expect(ids).toEqual([t[2].id, t[2].id, t[3].id, t[3].id, t[0].id, t[0].id, t[1].id, t[1].id]);
+  });
+  it("colSnake keeps alternating across tableCols of odd width (3-seat tables)", () => {
+    const t = grid(2, 2, 3);
+    expect(rc(t, walkSeats(t, all(t), { walk: "colSnake", corner: "frontLeft" }))).toEqual([
+      [0, 0], [1, 0], [1, 1], [0, 1], [0, 2], [1, 2],
+      [1, 3], [0, 3], [0, 4], [1, 4], [1, 5], [0, 5],
+    ]);
+  });
 });

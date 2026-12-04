@@ -31,6 +31,12 @@ export function walkSeats(tables: Table[], seats: SeatRef[], order: Pick<RollOrd
     first.set(id, Math.min(first.get(id) ?? Infinity, k.col));
   }
   for (const k of keyed.values()) k.local = k.col - first.get(`${k.row}:${k.tc}`)!;
+  // one sequential number per seat column across the room, in (tableCol, local) order
+  const pairs = [...new Set([...keyed.values()].map((k) => `${k.tc}:${k.local}`))]
+    .map((id) => id.split(":").map(Number))
+    .sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const colNo = new Map(pairs.map(([tc, local], n) => [`${tc}:${local}`, n]));
+  for (const k of keyed.values()) k.local = colNo.get(`${k.tc}:${k.local}`)!;
 
   const cmp = (a: SeatRef, b: SeatRef): number => {
     const p = keyed.get(a)!, q = keyed.get(b)!;
@@ -39,7 +45,6 @@ export function walkSeats(tables: Table[], seats: SeatRef[], order: Pick<RollOrd
       case "rowSnake": return p.row - q.row || (p.row % 2 ? q.col - p.col : p.col - q.col);
       case "col": return p.tc - q.tc || p.row - q.row || p.col - q.col;
       case "colSnake": {
-        if (p.tc !== q.tc) return p.tc - q.tc;
         if (p.local !== q.local) return p.local - q.local;
         return p.local % 2 ? q.row - p.row : p.row - q.row;
       }
