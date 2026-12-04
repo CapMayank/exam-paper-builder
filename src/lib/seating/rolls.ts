@@ -65,7 +65,7 @@ export function validateEnrolment(cs: ClassRange[]): Problem[] {
   const seen = new Map<Roll, string>();
   const reported = new Set<string>();
   for (const c of usable) {
-    if (c.extra.some((r) => r.length !== c.from.length)) continue;
+    if (c.from.length !== c.to.length || c.extra.some((r) => r.length !== c.from.length)) continue;
     for (const r of expandClass(c)) {
       const prev = seen.get(r);
       if (prev === undefined) seen.set(r, c.className);

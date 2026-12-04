@@ -10,6 +10,7 @@ import { checkEnrolment, rangeToRow, rowToRange, type EnrolRow } from "./enrolme
 
 export type ExamChoice = { id: string; name: string };
 
+const OTHER = "__other__";
 let keyN = 0;
 const nextKey = () => `r${++keyN}`;
 const cell = "input h-9 px-2 py-1 text-sm tabular-nums";
@@ -75,7 +76,7 @@ export function EnrolmentTable({ examId, initial, dateSheetClasses, otherExams, 
           className="input h-9 w-56 py-1 text-sm"
           aria-label="Add class"
           value=""
-          onChange={(e) => e.target.value && add(e.target.value === "\u0000" ? "" : e.target.value)}
+          onChange={(e) => e.target.value && add(e.target.value === OTHER ? "" : e.target.value)}
         >
           <option value="">Add class…</option>
           {addable.length > 0 && (
@@ -83,7 +84,7 @@ export function EnrolmentTable({ examId, initial, dateSheetClasses, otherExams, 
               {addable.map((c) => <option key={c} value={c}>{c}</option>)}
             </optgroup>
           )}
-          <option value={"\u0000"}>Another class…</option>
+          <option value={OTHER}>Another class…</option>
         </select>
         <select
           className="input h-9 w-56 py-1 text-sm"

@@ -69,10 +69,18 @@ describe("enrolment checks", () => {
     expect(c.total).toBe(107);
     expect(c.ok).toBe(true);
   });
-  it("blocks rolls of different lengths on every row", () => {
-    const c = checkEnrolment([row("6", "1001", "1048"), row("10", "7720701001", "7720701059")]);
+  it("allows different classes to use different roll lengths", () => {
+    const c = checkEnrolment([row("Class 6", "1001", "1048"), row("Class 10", "7720701001", "7720701059")]);
+    expect(c.ok).toBe(true);
+    expect(c.messages).toEqual([null, null]);
+    expect(c.counts).toEqual([48, 59]);
+  });
+  it("blocks a class whose first and last roll differ in length, and only that row", () => {
+    const c = checkEnrolment([row("Class 6", "1001", "1048"), row("Class 8", "9998", "10002")]);
     expect(c.ok).toBe(false);
-    expect(c.messages.every((m) => m?.includes("different lengths"))).toBe(true);
+    expect(c.messages[0]).toBeNull();
+    expect(c.messages[1]).toMatch(/same number of digits/);
+    expect(c.counts[1]).toBeNull();
   });
   it("applies excluded and extra", () => {
     expect(checkEnrolment([row("6", "1001", "1010", "1003, 1004", "2000")]).counts).toEqual([9]);

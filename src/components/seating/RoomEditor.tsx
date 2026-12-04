@@ -95,6 +95,8 @@ export function RoomEditor({ examId, room, onChange }: { examId: string; room: R
         await api(`/api/exams/${examId}/seating/rooms/${roomId}`, { method: "PATCH", json: body });
         if (!pending.current) setSave("saved");
       } catch (e) {
+        // the room was deleted while an edit was pending: nothing left to save, nothing to report
+        if ((e as { status?: number }).status === 404) return;
         setSave("error");
         toastRef.current.error(e instanceof Error ? e.message : "Could not save the room");
       }

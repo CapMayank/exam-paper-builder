@@ -74,4 +74,9 @@ describe("rollClassMap", () => {
     expect(m.get("2005")).toBe("7");
     expect(m.size).toBe(4);
   });
+
+  it("a class whose from and to differ in length gets only LENGTH_MISMATCH, never OVERLAP", () => {
+    const p = validateEnrolment([cls("A", "998", "1002"), cls("B", "1000", "1001")]);
+    expect(p.map((x) => x.code)).toEqual(["LENGTH_MISMATCH"]);
+  });
 });
