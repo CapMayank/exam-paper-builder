@@ -17,7 +17,7 @@ type Tab = "enrolment" | "rooms" | "arrangements";
 const TABS: { id: Tab; label: string }[] = [
   { id: "enrolment", label: "Enrolment" },
   { id: "rooms", label: "Rooms" },
-  { id: "arrangements", label: "Arrangements" },
+  { id: "arrangements", label: "Seating plans" },
 ];
 
 /** Exam seating: who sits the exam (enrolment), where (rooms) and the arrangements. */
