@@ -233,3 +233,28 @@ The new behaviour:
   this, so re-picking it is acceptable.
 - Tests: the cut-stack order function, the workbook parser (against a trimmed fixture with
   synthetic names, not real student data), class matching, and the checks.
+
+## Addendum (2026-12-04, after the first real print): restyle + choose cards
+
+Approved by the user from a mockup after printing Class 1.
+
+**Card restyle:**
+- Use one bordered `<table>` per block with collapsed borders instead of per-cell bordered divs, which doubled every line. Lines are thin and dark grey (about 0.2mm, `#8a8a8a`). The outer frame is a 0.35mm `#444` rule with an inner 0.15mm `#888` rule.
+- The subject header row is light grey (`#f1f3f5`).
+- Text is about 20% larger:
+  - subjects 13px, header row 12px
+  - detail values and names 13px, labels 8.5px grey
+  - roll number 17px
+  - school name 14.5px, exam name 12.5px, admit-card line 11px
+- The subject table stretches to fill the space down to the footer, with no empty band. With 7 or more rows, the subject text steps down to 11.5px.
+- The card size stays fixed (148.5×105mm), so the cut lines don't move.
+
+**Choose which cards to print:**
+- A "Print:" switch with All | Roll range | Pick.
+  - Roll range: "from"/"to" inputs that tick every student whose roll is in the inclusive range. The ends may be typed in either order.
+  - Pick: start with nothing ticked.
+  - In every mode, individual students can be ticked or unticked in a list. The list shows roll, name, and "no photo" in red when a folder is chosen and that student has no photo. It has a search box (name or roll), "Select all shown" and "Clear".
+- Print and preview use only the ticked students, laid out in cut-stack order among themselves.
+- The button reads `Print N cards (P pages)`. It is disabled when N is 0 or a blocking check fails.
+- Checks still run on the whole file, because a duplicate roll anywhere blocks the file. The headline also shows "N selected".
+- Loading a new file resets the selection to All.
