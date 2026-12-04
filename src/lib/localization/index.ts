@@ -124,14 +124,15 @@ export function resolveSubjectHeadingLanguage(
   const code = (subjectCode || "").trim();
   const titleLower = (bookTitle || "").toLowerCase();
 
-  // 1. Sanskrit
+  // The subject's name and book come first. A subject code is a school's own numbering and only a hint:
+  // a Class 4 English paper may use 401, the MP Board Class 9–10 Hindi code, so the code decides only when
+  // no subject name says otherwise.
+
+  // 1. Sanskrit, by name or book
   if (
     subjectPrimary.includes("sanskrit") ||
     subjectPrimary.includes("संस्कृत") ||
     rawSubject.includes("संस्कृतम्") ||
-    code === "512" || // Class 9 & 10 Sanskrit
-    code === "122" || // Sanskrit secondary
-    code === "022" ||
     titleLower.includes("shemushi") ||
     titleLower.includes("शेमुषी") ||
     titleLower.includes("ruchira") ||
@@ -142,13 +143,11 @@ export function resolveSubjectHeadingLanguage(
     return "sa";
   }
 
-  // 2. Hindi
+  // 2. Hindi, by name or book
   if (
     subjectPrimary.includes("hindi") ||
     subjectPrimary.includes("हिंदी") ||
     subjectPrimary.includes("हिन्दी") ||
-    code === "401" || // Class 9 & 10 Hindi
-    code === "051" || // Class 11 & 12 Hindi
     titleLower.includes("kshitij") ||
     titleLower.includes("क्षितिज") ||
     titleLower.includes("kritika") ||
@@ -169,7 +168,16 @@ export function resolveSubjectHeadingLanguage(
     return "hi";
   }
 
-  // 3. All other subjects (English, Mathematics, Science, Social Science, Physics, Chemistry, Biology, Commerce, Urdu, etc.)
+  // 3. A named subject that is neither Hindi nor Sanskrit is English; its code is not consulted
+  if (subjectPrimary && !subjectPrimary.includes("language") && !subjectPrimary.includes("general")) {
+    return "en";
+  }
+
+  // 4. No subject name to go on: the MP Board subject codes
+  if (code === "512" || code === "122" || code === "022") return "sa"; // Sanskrit
+  if (code === "401" || code === "051") return "hi"; // Class 9–10 Hindi, Class 11–12 Hindi
+
+  // 5. All other subjects (English, Mathematics, Science, Social Science, Physics, Chemistry, Biology, Commerce, Urdu, etc.)
   return "en";
 }
 
@@ -205,8 +213,9 @@ export function detectPaperLanguage(
 
   // 2. Dynamic subject-based language resolution per MP Board rule
   // (Sanskrit -> "sa", Hindi -> "hi", All others -> "en")
-  if (rawSubject || subjectCode || bookTitle) {
-    const headingLang = resolveSubjectHeadingLanguage(rawSubject, subjectCode, bookTitle);
+  // The subject code is left out here: a title that names the subject (step 3) outranks it.
+  if (rawSubject || bookTitle) {
+    const headingLang = resolveSubjectHeadingLanguage(rawSubject, null, bookTitle);
     if (headingLang === "sa") return "sa";
     if (headingLang === "hi") return "hi";
 
@@ -236,6 +245,12 @@ export function detectPaperLanguage(
     title.includes("english")
   ) {
     return "en";
+  }
+
+  // 3b. Nothing names the subject: fall back to the MP Board subject code
+  if (subjectCode) {
+    const codeLang = resolveSubjectHeadingLanguage(null, subjectCode, null);
+    if (codeLang === "sa" || codeLang === "hi") return codeLang;
   }
 
   // 4. Content inspection if items are present (for generic "Language" subjects)

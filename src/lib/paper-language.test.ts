@@ -43,3 +43,32 @@ describe("detectPaperLanguage honours the chosen paper language", () => {
     expect(detectPaperLanguage({ title: "Half Yearly Mathematics", language: "en", blueprint: mathsBlueprint })).toBe("en");
   });
 });
+
+describe("a school's own subject code does not override the subject", () => {
+  // A Class 4 English paper whose school uses subject code 401 (the MP Board Class 9–10 Hindi code).
+  const englishItems = [
+    { question: { text: "How old was Louis Braille when a sharp tool pierced his eye?" } },
+    { question: { text: "What game does Anant play even when the ground is rocky?" } },
+  ];
+
+  it("subject English + code 401 detects English", () => {
+    expect(
+      detectPaperLanguage(
+        { title: "Class 4 English — Half Yearly Exam", language: "en", subjectCode: "401", blueprint: { book: { subject: "English", title: "Marigold" } } },
+        englishItems,
+      ),
+    ).toBe("en");
+  });
+
+  it("no book subject, English title + code 401 detects English", () => {
+    expect(detectPaperLanguage({ title: "Class 4 English — Half Yearly Exam", language: "en", subjectCode: "401" }, englishItems)).toBe("en");
+  });
+
+  it("code 401 alone, with nothing else to go on, still detects Hindi", () => {
+    expect(detectPaperLanguage({ title: "Half Yearly Exam", subjectCode: "401" })).toBe("hi");
+  });
+
+  it("subject Hindi + code 401 still detects Hindi", () => {
+    expect(detectPaperLanguage({ title: "Half Yearly Exam", subjectCode: "401", blueprint: { book: { subject: "Hindi" } } })).toBe("hi");
+  });
+});
