@@ -166,17 +166,26 @@ describe("generate", () => {
     const r = mkRoom("R1", "Room 1", 1, 3, 3);
     const classes = [cls("B", "1001", "1002"), cls("A", "2001", "2005")];
     const base = { pairing: [["B"], ["A"]] };
-    const count = (res: GenResult) => Object.keys(res.seats.R1).length;
+    const B = { "t1:0": "1001", "t1:2": "1002" };
     const one = run(classes, [r], { ...base, leftover: "onePerTable" });
-    expect([count(one), one.unseated.length]).toEqual([5, 2]);
-    const perTable = new Map<string, number>();
-    for (const [s, roll] of Object.entries(one.seats.R1)) if (roll.startsWith("2")) perTable.set(s.split(":")[0], (perTable.get(s.split(":")[0]) ?? 0) + 1);
-    expect(Math.max(...perTable.values())).toBe(1);
+    expect(one.seats.R1).toEqual({ ...B, "t1:1": "2001", "t2:0": "2002", "t3:1": "2003" });
+    expect(one.unseated).toEqual(["2004", "2005"]);
     const gap = run(classes, [r], { ...base, leftover: "gapSeat" });
-    expect([count(gap), gap.unseated.length]).toEqual([6, 1]);
+    expect(gap.seats.R1).toEqual({ ...B, "t1:1": "2001", "t2:0": "2002", "t2:2": "2003", "t3:1": "2004" });
+    expect(gap.unseated).toEqual(["2005"]);
     const same = run(classes, [r], { ...base, leftover: "allowSame" });
-    expect([count(same), same.unseated.length]).toEqual([7, 0]);
-    expect(same.relaxed.length).toBe(1);
+    expect(same.seats.R1).toEqual({ ...B, "t1:1": "2001", "t2:0": "2002", "t2:2": "2003", "t3:1": "2004", "t2:1": "2005" });
+    expect(same.unseated).toEqual([]);
+    expect(same.relaxed).toEqual(["Same-class neighbours allowed in Room 1 (Class A) to seat everyone"]);
+  });
+
+  it("onePerTable: rolls it sends on continue in order at the start of the next room", () => {
+    const r1 = mkRoom("R1", "Room 1", 1, 3, 3), r2 = mkRoom("R2", "Room 2", 1, 3, 3);
+    const classes = [cls("B", "1001", "1002"), cls("A", "2001", "2007")];
+    const res = run(classes, [r1, r2], { pairing: [["B"], ["A"]] });
+    expect(res.seats.R1).toEqual({ "t1:0": "1001", "t1:2": "1002", "t1:1": "2001", "t2:0": "2002", "t3:1": "2003" });
+    expect(res.seats.R2).toEqual({ "t1:1": "2004", "t2:0": "2005", "t3:1": "2006" });
+    expect(res.unseated).toEqual(["2007"]);
   });
 
   it("keep-apart pair is not seated as neighbours", () => {
