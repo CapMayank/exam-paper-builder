@@ -15,8 +15,6 @@ export type SeatLook = {
   title?: string;
   /** Full roll: the canvas shows its shortest suffix (3+ digits) that is unique among the rolls seated in this room. */
   roll?: string;
-  /** Shown before the short roll, e.g. a class code on black-and-white prints. */
-  labelPrefix?: string;
 };
 
 export type RoomCanvasProps = {
@@ -40,6 +38,8 @@ export type RoomCanvasProps = {
   /** free mode: keyboard on a focused table: Enter/Space selects, arrows nudge by 10 px, Delete removes. */
   onTableKey?: (id: string, key: "select" | "left" | "right" | "up" | "down" | "delete") => void;
   className?: string;
+  /** Show every roll in full (prints) instead of its shortest unique suffix. Long rolls wrap onto two lines. */
+  fullRoll?: boolean;
 };
 
 const WALL = 24;
@@ -50,7 +50,7 @@ type Drag = { id: string; dx: number; dy: number; box: Box; wasSelected: boolean
 
 /** The room as an SVG: walls, board, door, tables with their seats. Shared by the editor and the prints. */
 export function RoomCanvas(props: RoomCanvasProps) {
-  const { tables, boardSide, doorSide, seatFill, mode, onChange, onSeatPointer, path, selectedId, onTableClick, onCanvasPoint, onTableKey, className } = props;
+  const { tables, boardSide, doorSide, seatFill, mode, onChange, onSeatPointer, path, selectedId, onTableClick, onCanvasPoint, onTableKey, className, fullRoll } = props;
   const svgRef = useRef<SVGSVGElement>(null);
   const dragRef = useRef<Drag | null>(null);
   const [frozen, setFrozen] = useState<Box | null>(null);
@@ -118,7 +118,7 @@ export function RoomCanvas(props: RoomCanvasProps) {
     }
   }
   const short = rollLabels([...looks.values()].flatMap((l) => (l.roll ? [l.roll] : [])));
-  const textOf = (l: SeatLook) => (l.roll ? `${l.labelPrefix ?? ""}${short.get(l.roll) ?? l.roll}` : l.label);
+  const textOf = (l: SeatLook) => (l.roll ? (fullRoll ? l.roll : short.get(l.roll) ?? l.roll) : l.label);
 
   const seatsClickable = !!onSeatPointer && mode === "view";
 
@@ -249,7 +249,13 @@ export function RoomCanvas(props: RoomCanvasProps) {
                   {blocked && (
                     <path d={`M ${x + 6} ${y + 6} L ${x + sw - 6} ${y + sh - 6} M ${x + sw - 6} ${y + 6} L ${x + 6} ${y + sh - 6}`} stroke="#64748b" strokeWidth={2} strokeLinecap="round" />
                   )}
-                  {look && (
+                  {look && text.length > 6 ? (
+                    // a long roll (e.g. 7720701001) on two lines: 77207 / 01001
+                    <text x={c.x} y={c.y} textAnchor="middle" fontSize={8.5} fontWeight={600} fill="#0f172a" pointerEvents="none">
+                      <tspan x={c.x} dy={-1.5}>{text.slice(0, Math.ceil(text.length / 2))}</tspan>
+                      <tspan x={c.x} dy={9.5}>{text.slice(Math.ceil(text.length / 2))}</tspan>
+                    </text>
+                  ) : look && (
                     <text x={c.x} y={c.y} textAnchor="middle" dominantBaseline="central" fontSize={text.length <= 4 ? 9 : text.length === 5 ? 7.5 : 6.5} fontWeight={600} fill="#0f172a" pointerEvents="none">
                       {text}
                     </text>

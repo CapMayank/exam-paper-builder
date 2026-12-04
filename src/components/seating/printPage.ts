@@ -62,12 +62,3 @@ export function headerText(i: { examName: string; arrangementName: string; revis
     printed: `Printed ${printedOn(i.today)}`,
   };
 }
-
-/** One short label per class for black-and-white seats: A, B, ... Z, AA. Follows the given order. */
-export function classCodes(classNames: string[]): Record<string, string> {
-  const out: Record<string, string> = {};
-  classNames.forEach((c, i) => {
-    out[c] = i < 26 ? String.fromCharCode(65 + i) : `${String.fromCharCode(65 + Math.floor(i / 26) - 1)}${String.fromCharCode(65 + (i % 26))}`;
-  });
-  return out;
-}

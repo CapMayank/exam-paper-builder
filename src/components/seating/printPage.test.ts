@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Table } from "@/lib/seating/types";
-import { classCodes, headerText, orientationFor, parsePrintQuery, printedOn, printQueryString } from "./printPage";
+import { headerText, orientationFor, parsePrintQuery, printedOn, printQueryString } from "./printPage";
 
 const t = (id: string, x: number, y: number, seats = 2): Table => ({ id, x, y, rot: 0, seats, examSeats: seats, blocked: [] });
 
@@ -35,16 +35,5 @@ describe("header text", () => {
       exam: "Half Yearly", arrangement: "Senior · Rev 2", title: null, printed: "Printed 04-12-2026",
     });
     expect(headerText({ examName: "E", arrangementName: "A", revision: 1, title: "Mock", today: "2026-01-09" }).title).toBe("Mock");
-  });
-});
-
-describe("classCodes", () => {
-  it("gives A, B, ... and two letters after Z", () => {
-    const names = Array.from({ length: 28 }, (_, i) => `C${i}`);
-    const c = classCodes(names);
-    expect(c.C0).toBe("A");
-    expect(c.C25).toBe("Z");
-    expect(c.C26).toBe("AA");
-    expect(c.C27).toBe("AB");
   });
 });
