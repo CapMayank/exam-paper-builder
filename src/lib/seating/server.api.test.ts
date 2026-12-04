@@ -253,6 +253,26 @@ describe("exam seating API", () => {
       expect(res.json.error).toContain("revision of");
     });
 
+    it("refuses deleting a room that a current revision uses even after it left roomIds", async () => {
+      const r = await room("Left behind");
+      const a = await arrangement("Left behind arr", []);
+      await as(admin, () => patchArrangement(req("PATCH", { roomIds: [r] }), p({ id: examId, arrId: a })));
+      const saved = await saveRev(a, r);
+      await as(admin, () => revisionAction(req("POST", { makeCurrent: true }), p({ id: examId, arrId: a, revId: saved.json.id })));
+      await as(admin, () => patchArrangement(req("PATCH", { roomIds: [] }), p({ id: examId, arrId: a })));
+      const res = await as<Err>(admin, () => deleteRoom(req("DELETE"), p({ id: examId, roomId: r })));
+      expect(res.status).toBe(409);
+      expect(res.json.error).toContain("Left behind arr");
+    });
+
+    it("drops pins for a deleted room", async () => {
+      const r = await room("Pinned");
+      const a = await arrangement("Pin arr", []);
+      await as(admin, () => patchArrangement(req("PATCH", { roomIds: [r], pins: [{ roll: "1001", roomId: r, seat: "t1:0" }] }), p({ id: examId, arrId: a })));
+      expect((await as(admin, () => deleteRoom(req("DELETE"), p({ id: examId, roomId: r })))).status).toBe(200);
+      expect((await view()).arrangements.find((x) => x.id === a)!.pins).toEqual([]);
+    });
+
     it("deletes a room nothing uses, and removes it from arrangements", async () => {
       const spare = await room("Spare");
       await as(admin, () => patchArrangement(req("PATCH", { roomIds: [roomId, spare] }), p({ id: examId, arrId })));

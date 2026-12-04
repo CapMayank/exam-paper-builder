@@ -188,7 +188,6 @@ export async function deleteRoom(examId: string, roomId: string, user: SessionUs
   const room = await findRoom(examId, roomId);
   const arrangements = await prisma.seatingArrangement.findMany({ where: { examId }, include: { revisions: true } });
   for (const a of arrangements) {
-    if (!list(a.roomIdsJson).includes(roomId)) continue;
     const newest = a.revisions.reduce<(typeof a.revisions)[number] | null>((m, r) => (!m || r.number > m.number ? r : m), null);
     const current = a.revisions.find((r) => r.id === a.currentRevisionId);
     const uses = (r?: { roomsSnapshotJson: string } | null) => !!r && parse<Room[]>(r.roomsSnapshotJson, []).some((x) => x.id === roomId);
@@ -196,10 +195,17 @@ export async function deleteRoom(examId: string, roomId: string, user: SessionUs
       throw new HttpError(409, `"${room.name}" is used by a revision of "${a.name}". Remove it from that arrangement's revisions first, or keep the room.`);
     }
   }
+  const touched = arrangements.filter((a) => list(a.roomIdsJson).includes(roomId) || parse<Pin[]>(a.pinsJson, []).some((p) => p.roomId === roomId));
   await prisma.$transaction([
-    ...arrangements
-      .filter((a) => list(a.roomIdsJson).includes(roomId))
-      .map((a) => prisma.seatingArrangement.update({ where: { id: a.id }, data: { roomIdsJson: JSON.stringify(list(a.roomIdsJson).filter((x) => x !== roomId)) } })),
+    ...touched.map((a) =>
+      prisma.seatingArrangement.update({
+        where: { id: a.id },
+        data: {
+          roomIdsJson: JSON.stringify(list(a.roomIdsJson).filter((x) => x !== roomId)),
+          pinsJson: JSON.stringify(parse<Pin[]>(a.pinsJson, []).filter((p) => p.roomId !== roomId)),
+        },
+      }),
+    ),
     prisma.seatingRoom.delete({ where: { id: roomId } }),
   ]);
   await audit(user, examId, "room deleted", { room: room.name });
@@ -351,12 +357,17 @@ export async function saveRevision(examId: string, arrId: string, input: { optio
   const a = await findArrangement(examId, arrId);
   const rooms = await prisma.seatingRoom.findMany({ where: { examId, id: { in: list(a.roomIdsJson) } }, orderBy: { position: "asc" } });
   const number = a.revisions.reduce((m, r) => Math.max(m, r.number), 0) + 1;
-  const rev = await prisma.seatingRevision.create({
-    data: {
-      arrangementId: arrId, number, createdById: user.id, optionsJson: JSON.stringify(input.options),
-      roomsSnapshotJson: JSON.stringify(rooms.map(toRoom)), seatsJson: JSON.stringify(input.seats),
-    },
-  });
+  const rev = await prisma.seatingRevision
+    .create({
+      data: {
+        arrangementId: arrId, number, createdById: user.id, optionsJson: JSON.stringify(input.options),
+        roomsSnapshotJson: JSON.stringify(rooms.map(toRoom)), seatsJson: JSON.stringify(input.seats),
+      },
+    })
+    .catch((e: unknown) => {
+      if ((e as { code?: string }).code === "P2002") throw new HttpError(409, "Someone else just saved a revision — reload and try again");
+      throw e;
+    });
   await audit(user, examId, "revision saved", { arrangement: a.name, revision: number });
   return { id: rev.id, number };
 }

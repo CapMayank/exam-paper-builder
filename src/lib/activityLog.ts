@@ -69,6 +69,7 @@ const ACTION_TEXT: Record<string, string> = {
   PRESET_SHOW: "Showed a hidden preset again",
   PRESET_RESTORE: "Restored a preset to its original",
   PRESET_DELETE: "Deleted a preset",
+  SEATING_UPDATE: "Changed exam seating",
   ACADEMIC_ROLLOVER: "Rolled over to a new session",
   MIGRATION_SUPER_ADMIN: "Administrators became Super Administrators (one-time upgrade)",
 };
