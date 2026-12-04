@@ -146,6 +146,8 @@ export function OptionsForm({ options, onChange, classes, rooms, pinCount, keepA
   busy?: boolean;
 }) {
   const [ka, setKa] = useState<[string, string]>(["", ""]);
+  // rooms picked with "Choose a room…" that have no limit yet: shown so a limit can be set
+  const [openRooms, setOpenRooms] = useState<string[]>([]);
   const set = (p: Partial<GenOptions>) => onChange({ ...options, ...p });
   const roomName = (id: string) => rooms.find((r) => r.id === id)?.name ?? id;
   const roomItems = options.roomOrder.map((id) => ({ id, name: roomName(id) }));
@@ -159,10 +161,16 @@ export function OptionsForm({ options, onChange, classes, rooms, pinCount, keepA
 
   // 2. room limits
   const rule = (id: string) => options.roomRules[id] ?? NO_RULE;
-  const limited = options.roomOrder.filter((id) => { const r = rule(id); return r.skip || r.maxSeats != null || r.allowedClasses != null; });
+  const hasRule = (id: string) => { const r = rule(id); return r.skip || r.maxSeats != null || r.allowedClasses != null; };
+  const limited = options.roomOrder.filter((id) => hasRule(id) || openRooms.includes(id));
   const setRule = (id: string, p: Partial<RoomRule>) => set({ roomRules: { ...options.roomRules, [id]: { ...rule(id), ...p } } });
-  const dropRule = (id: string) => { const rest = { ...options.roomRules }; delete rest[id]; set({ roomRules: rest }); };
-  const ruleText = (r: RoomRule) => r.skip ? "not used" : [r.maxSeats != null && `at most ${r.maxSeats} seats`, r.allowedClasses && `only ${r.allowedClasses.join(", ")}`].filter(Boolean).join(", ");
+  const dropRule = (id: string) => {
+    setOpenRooms((o) => o.filter((x) => x !== id));
+    const rest = { ...options.roomRules };
+    delete rest[id];
+    set({ roomRules: rest });
+  };
+  const ruleText = (r: RoomRule) => r.skip ? "not used" : [r.maxSeats != null && `at most ${r.maxSeats} seats`, r.allowedClasses && `only ${r.allowedClasses.join(", ")}`].filter(Boolean).join(", ") || "no limit set yet";
 
   // 3. roll order
   const ownOrder = classes.filter((c) => options.classOrder[c]);
@@ -210,7 +218,7 @@ export function OptionsForm({ options, onChange, classes, rooms, pinCount, keepA
       <Section
         title="Limit a room"
         summary={limited.length ? limited.map((id) => `${roomName(id)}: ${ruleText(rule(id))}`).join(" · ") : "Every seat of every room can be used"}
-        changed={limited.length > 0}
+        changed={options.roomOrder.some(hasRule)}
       >
         <p className="text-sm text-slate-600">Use fewer seats in a room, allow only some classes in it, or leave it out this time.</p>
         {limited.map((id) => {
@@ -257,7 +265,7 @@ export function OptionsForm({ options, onChange, classes, rooms, pinCount, keepA
             </div>
           );
         })}
-        <AddPicker prompt="Choose a room…" items={roomItems.filter((x) => !limited.includes(x.id))} onPick={(id) => setRule(id, { maxSeats: null, skip: false, allowedClasses: null })} />
+        <AddPicker prompt="Choose a room…" items={roomItems.filter((x) => !limited.includes(x.id))} onPick={(id) => setOpenRooms((o) => [...o, id])} />
       </Section>
 
       <Section
