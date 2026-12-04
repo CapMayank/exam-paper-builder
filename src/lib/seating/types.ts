@@ -26,3 +26,4 @@ export type KeepApart = [Roll, Roll];
 export type Assignment = Record<string, Record<SeatRef, Roll>>;   // roomId → seat → roll
 export type GenResult = { seats: Assignment; unseated: Roll[]; relaxed: string[] };
 export type Problem = { level: "error" | "warning"; code: string; message: string; rooms?: string[]; seats?: SeatRef[]; rolls?: Roll[] };
+export type SeatingBlock = { id: string; title: string; timeText: string; dates: string[]; classes: string[] };

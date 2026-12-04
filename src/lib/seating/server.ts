@@ -3,9 +3,10 @@ import { HttpError, type SessionUser } from "@/lib/api";
 import { recordAudit } from "@/lib/audit";
 import { prisma } from "@/lib/prisma";
 import { validateEnrolment } from "./rolls";
-import type { Assignment, ClassRange, GenOptions, KeepApart, Pin, Room, RoomLayout } from "./types";
+import { sameTime, type TimeInfo } from "./sameTime";
+import type { Assignment, ClassRange, SeatingBlock, GenOptions, KeepApart, Pin, Room, RoomLayout } from "./types";
 
-export type SeatingBlock = { id: string; title: string; timeText: string; dates: string[]; classes: string[] };
+export type { SeatingBlock };
 export type RevisionView = { id: string; number: number; createdAt: string; options: GenOptions; rooms: Room[]; seats: Assignment };
 export type ArrangementView = {
   id: string;
@@ -238,17 +239,7 @@ export async function copyRoomsFromExam(examId: string, fromExamId: string, user
 
 // ---- arrangements ----
 
-type TimeInfo = { id: string; blockId: string | null; sameTimeAs: string[] };
-
-/** Same exam time: blocks with the same time text and a shared date (read live), or linked by hand. */
-export function sameTime(a: TimeInfo, b: TimeInfo, blocks: SeatingBlock[]): boolean {
-  if (a.sameTimeAs.includes(b.id) || b.sameTimeAs.includes(a.id)) return true;
-  if (!a.blockId || !b.blockId) return false;
-  const x = blocks.find((k) => k.id === a.blockId);
-  const y = blocks.find((k) => k.id === b.blockId);
-  if (!x || !y || x.timeText.trim().toLowerCase() !== y.timeText.trim().toLowerCase()) return false;
-  return x.dates.some((d) => y.dates.includes(d));
-}
+export { sameTime };
 
 async function findArrangement(examId: string, arrId: string) {
   const a = await prisma.seatingArrangement.findFirst({ where: { id: arrId, examId }, include: { revisions: true } });

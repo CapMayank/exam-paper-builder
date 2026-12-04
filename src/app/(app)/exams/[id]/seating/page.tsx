@@ -1,9 +1,11 @@
 "use client";
 
-import { AlertCircle, ArrowLeft, Armchair, Lock } from "lucide-react";
+import { ArrowLeft, Armchair, Lock } from "lucide-react";
 import Link from "next/link";
 import { use, useEffect, useState } from "react";
 import { useExamsGate } from "@/components/exams/useExamsGate";
+import { ArrangementsTab } from "@/components/seating/ArrangementsTab";
+import type { Work } from "@/components/seating/arrangements";
 import { EnrolmentTable, type ExamChoice } from "@/components/seating/EnrolmentTable";
 import { RoomsTab } from "@/components/seating/RoomsTab";
 import { EmptyState, ErrorBanner, ListSkeleton } from "@/components/ui";
@@ -26,6 +28,7 @@ export default function SeatingPage({ params }: PageProps<"/exams/[id]/seating">
   const [examName, setExamName] = useState<string>("");
   const [others, setOthers] = useState<ExamChoice[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [work, setWork] = useState<Record<string, Work>>({});
   const [tab, setTabState] = useState<Tab>("enrolment");
 
   useEffect(() => {
@@ -93,7 +96,7 @@ export default function SeatingPage({ params }: PageProps<"/exams/[id]/seating">
         <RoomsTab examId={id} view={view} otherExams={others} onRoomsChange={(fn) => setView((v) => (v ? { ...v, rooms: fn(v.rooms) } : v))} />
       )}
       {tab === "arrangements" && (
-        <EmptyState icon={AlertCircle} title="Arrangements are coming next" description="Once enrolment and rooms are set, seating arrangements are generated here." />
+        <ArrangementsTab examId={id} view={view} onView={setView} work={work} onWork={(arrId, w) => setWork((m) => ({ ...m, [arrId]: w }))} />
       )}
     </div>
   );
