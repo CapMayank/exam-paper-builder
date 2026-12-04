@@ -3,7 +3,7 @@ import { defaultOptions } from "@/lib/seating/generate";
 import type { ArrangementView, SeatingView } from "@/lib/seating/server";
 import type { ClassRange, Room } from "@/lib/seating/types";
 import { assignClassColors, CLASS_PALETTE, shortRoll } from "./classColors";
-import { blockDifference, classCounts, lastOptions, manualQueues, moveToLane, normalizeOptions, takenRooms } from "./arrangements";
+import { blockDifference, classCounts, dealQueues, inputSignature, resizeQueues, shift, lastOptions, manualQueues, moveToLane, normalizeOptions, takenRooms } from "./arrangements";
 
 const arr = (p: Partial<ArrangementView>): ArrangementView => ({
   id: "a", name: "A", blockId: null, classes: ["6", "10"], roomIds: ["r1", "r2"], sameTimeAs: [], pins: [], keepApart: [],
@@ -83,7 +83,6 @@ describe("arrangement helpers", () => {
   });
 });
 
-import { dealQueues, resizeQueues, shift } from "./arrangements";
 describe("pairing editor helpers", () => {
   it("deals classes across lanes", () => expect(dealQueues(["6", "7", "8"], 2)).toEqual([["6", "8"], ["7"]]));
   it("resizes lanes without losing classes", () => {
@@ -93,5 +92,23 @@ describe("pairing editor helpers", () => {
   it("shifts within bounds", () => {
     expect(shift([1, 2, 3], 0, 1)).toEqual([2, 1, 3]);
     expect(shift([1, 2, 3], 0, -1)).toEqual([1, 2, 3]);
+  });
+});
+
+describe("inputSignature", () => {
+  const room = (): Room => ({ id: "r1", name: "R", boardSide: "top", doorSide: null, layout: { mode: "rows", rows: [], tables: [{ id: "t1", x: 0, y: 0, rot: 0, seats: 2, examSeats: 2, blocked: [] }] } });
+  const input = () => ({
+    classes: ["6"], ranges: [{ className: "6", from: "1", to: "9", excluded: [], extra: [] }] as ClassRange[], rooms: [room()],
+    pins: [{ roll: "1", roomId: "r1", seat: "t1:0" }], keepApart: [["1", "2"]] as [string, string][], options: defaultOptions(["6"], ["r1"]),
+  });
+  it("is equal for equal inputs", () => expect(inputSignature(input())).toBe(inputSignature(input())));
+  it("changes with a layout, range, pin, keep-apart or option change", () => {
+    const base = inputSignature(input());
+    const a = input(); a.rooms[0].layout.tables[0].blocked = [1];
+    const b = input(); b.ranges[0].to = "10";
+    const c = input(); c.pins = [];
+    const d = input(); d.keepApart = [];
+    const e = input(); e.options.lanes = 3;
+    for (const x of [a, b, c, d, e]) expect(inputSignature(x)).not.toBe(base);
   });
 });

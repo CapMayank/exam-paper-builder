@@ -7,7 +7,7 @@ import { api } from "@/lib/client";
 import { repeatNeighbours } from "@/lib/seating/checks";
 import { generate } from "@/lib/seating/generate";
 import type { ArrangementView, SeatingView } from "@/lib/seating/server";
-import { arrangementRooms, blockDifference, classRanges, lastOptions, normalizeOptions, seatCount, shift, studentCount, takenRooms, toDraft, type Work } from "./arrangements";
+import { arrangementRooms, blockDifference, classRanges, inputSignature, lastOptions, normalizeOptions, seatCount, shift, studentCount, takenRooms, toDraft, type Work } from "./arrangements";
 import { OptionsForm } from "./OptionsForm";
 import { RevisionPreview } from "./RevisionPreview";
 import type { GenOptions } from "@/lib/seating/types";
@@ -32,6 +32,11 @@ export function ArrangementCard({ examId, arr, view, work, onWork, colors, onPat
   const [viewing, setViewing] = useState<string | null>(null);
   const [showOptions, setShowOptions] = useState(false);
   const [name, setName] = useState(arr.name);
+  const [nameFor, setNameFor] = useState(arr.name);
+  if (nameFor !== arr.name) {
+    setNameFor(arr.name);
+    setName(arr.name);
+  }
 
   const rooms = useMemo(() => arrangementRooms(arr, view.rooms), [arr, view.rooms]);
   const ranges = useMemo(() => classRanges(arr, view.classes), [arr, view.classes]);
@@ -49,6 +54,9 @@ export function ArrangementCard({ examId, arr, view, work, onWork, colors, onPat
   const shown = viewing === "draft" && draft ? "draft" : arr.revisions.some((r) => r.id === viewing) ? viewing : draft ? "draft" : (current ?? arr.revisions[arr.revisions.length - 1])?.id ?? null;
   const shownRev = shown && shown !== "draft" ? arr.revisions.find((r) => r.id === shown) ?? null : null;
   const nextNumber = arr.revisions.reduce((m, r) => Math.max(m, r.number), 0) + 1;
+
+  const signature = inputSignature({ classes: arr.classes, ranges, rooms, pins: arr.pins, keepApart: arr.keepApart, options });
+  const stale = !!draft && draft.signature !== signature;
 
   const setOptions = (o: GenOptions) => onWork({ options: o, draft });
   const patch = async (p: Patch) => {
@@ -75,7 +83,7 @@ export function ArrangementCard({ examId, arr, view, work, onWork, colors, onPat
     if (!ranges.length) return toast.error("None of this arrangement's classes has a roll range yet. Fill the Enrolment tab.");
     try {
       const result = generate({ classes: ranges, rooms, options, pins: arr.pins, keepApart: arr.keepApart });
-      onWork({ options, draft: toDraft(options, result, current?.number ?? arr.revisions[arr.revisions.length - 1]?.number ?? null) });
+      onWork({ options, draft: toDraft(options, result, current?.number ?? arr.revisions[arr.revisions.length - 1]?.number ?? null, signature) });
       setViewing("draft");
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Could not generate the arrangement");
@@ -84,13 +92,21 @@ export function ArrangementCard({ examId, arr, view, work, onWork, colors, onPat
 
   const save = () =>
     run(async () => {
-      if (!draft) return;
+      if (!draft || stale) return;
       const rev = await api<{ id: string; number: number }>(`/api/exams/${examId}/seating/arrangements/${arr.id}/revisions`, { method: "POST", json: { options: draft.options, seats: draft.seats } });
-      if (!arr.currentRevisionId) await api(`/api/exams/${examId}/seating/arrangements/${arr.id}/revisions/${rev.id}`, { method: "POST", json: { makeCurrent: true } });
+      let madeCurrent = true;
+      if (!arr.currentRevisionId) {
+        try {
+          await api(`/api/exams/${examId}/seating/arrangements/${arr.id}/revisions/${rev.id}`, { method: "POST", json: { makeCurrent: true } });
+        } catch {
+          madeCurrent = false;
+        }
+      }
       onWork({ options: draft.options, draft: null });
       setViewing(rev.id);
       await onReload();
-      toast.success(`Saved as Rev ${rev.number}`);
+      if (madeCurrent) toast.success(`Saved as Rev ${rev.number}`);
+      else toast.error(`Saved as Rev ${rev.number}, but couldn't make it current`);
     }, "Could not save the revision");
 
   const makeCurrent = (id: string, n: number) =>
@@ -110,7 +126,7 @@ export function ArrangementCard({ examId, arr, view, work, onWork, colors, onPat
 
   // the preview target and the same-neighbours figure
   const previewRooms = shownRev ? shownRev.rooms : rooms;
-  const previewSeats = shown === "draft" ? draft?.seats : shownRev?.seats;
+  const previewSeats = shown === "draft" ? (stale ? undefined : draft?.seats) : shownRev?.seats;
   const base = shown === "draft" ? (current ?? arr.revisions[arr.revisions.length - 1] ?? null) : shownRev ? [...arr.revisions].reverse().find((r) => r.number < shownRev.number) ?? null : null;
   const repeat = previewSeats && base ? repeatNeighbours(previewRooms, base.seats, previewSeats, base.rooms) : null;
 
@@ -230,7 +246,7 @@ export function ArrangementCard({ examId, arr, view, work, onWork, colors, onPat
         <div className="flex flex-wrap items-center gap-2">
           <button type="button" className="btn btn-sm" aria-expanded={showOptions} onClick={() => setShowOptions((v) => !v)}>{showOptions ? "Hide options" : "Options"}</button>
           <button type="button" className="btn btn-primary btn-sm" onClick={doGenerate} disabled={busy}><Shuffle size={14} /> Generate</button>
-          {draft && <button type="button" className="btn btn-primary btn-sm" onClick={() => void save()} disabled={busy}><Check size={14} /> Save as Rev {nextNumber}</button>}
+          {draft && <button type="button" className="btn btn-primary btn-sm" onClick={() => void save()} disabled={busy || stale}><Check size={14} /> Save as Rev {nextNumber}</button>}
         </div>
         {showOptions && (
           <OptionsForm
@@ -263,14 +279,19 @@ export function ArrangementCard({ examId, arr, view, work, onWork, colors, onPat
           {!draft && arr.revisions.length === 0 && <span className="text-sm text-slate-500">No revisions yet. Generate one.</span>}
         </div>
 
-        {shown === "draft" && draft && draft.relaxed.length > 0 && (
+        {shown === "draft" && stale && (
+          <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900" role="status">
+            Rooms, rolls or settings changed since this was generated. Generate again.
+          </p>
+        )}
+        {shown === "draft" && draft && !stale && draft.relaxed.length > 0 && (
           <ul className="space-y-1" aria-label="Rules relaxed">
             {draft.relaxed.map((m, i) => (
               <li key={i} className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">{m}</li>
             ))}
           </ul>
         )}
-        {repeat && base && (
+        {repeat && base && !(shown === "draft" && stale) && (
           <p className="text-sm text-slate-700">
             Same neighbours as Rev {base.number}: <strong className="tabular-nums">{repeat.pairs}</strong> pairs (<span className="tabular-nums">{repeat.percent}%</span>)
           </p>

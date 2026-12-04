@@ -2,15 +2,27 @@ import { defaultOptions } from "@/lib/seating/generate";
 import { sameTime } from "@/lib/seating/sameTime";
 import { expandClass } from "@/lib/seating/rolls";
 import type { ArrangementView, SeatingView } from "@/lib/seating/server";
-import type { Assignment, ClassRange, ClassPlacement, GenOptions, GenResult, Room, Roll } from "@/lib/seating/types";
+import type { Assignment, ClassRange, ClassPlacement, GenOptions, GenResult, KeepApart, Pin, Room, Roll } from "@/lib/seating/types";
 import { roomSeatCount } from "./roomEdit";
 
 /** A generated result that is not saved yet. Kept in page state per arrangement. */
-export type Draft = { options: GenOptions; seats: Assignment; relaxed: string[]; unseated: Roll[]; basedOn: number | null };
+export type Draft = { options: GenOptions; seats: Assignment; relaxed: string[]; unseated: Roll[]; basedOn: number | null; signature: string };
 
-export const toDraft = (options: GenOptions, r: GenResult, basedOn: number | null): Draft => ({
-  options, seats: r.seats, relaxed: r.relaxed, unseated: r.unseated, basedOn,
+export const toDraft = (options: GenOptions, r: GenResult, basedOn: number | null, signature: string): Draft => ({
+  options, seats: r.seats, relaxed: r.relaxed, unseated: r.unseated, basedOn, signature,
 });
+
+/** Stable text of everything a generation depends on. A draft whose signature differs from the current one is stale. */
+export function inputSignature(i: { classes: string[]; ranges: ClassRange[]; rooms: Room[]; pins: Pin[]; keepApart: KeepApart[]; options: GenOptions }): string {
+  return JSON.stringify([
+    i.classes,
+    i.ranges.map((c) => [c.className, c.from, c.to, c.excluded, c.extra]),
+    i.rooms.map((r) => [r.id, r.boardSide, r.layout]),
+    i.pins.map((p) => [p.roll, p.roomId, p.seat]),
+    i.keepApart,
+    i.options,
+  ]);
+}
 
 /** The arrangement's rooms, in the order picked. Rooms that no longer exist are dropped. */
 export const arrangementRooms = (arr: ArrangementView, rooms: Room[]): Room[] =>
