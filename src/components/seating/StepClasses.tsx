@@ -62,7 +62,7 @@ export function StepClasses({ plan, colors }: { plan: SeatingPlan; colors: Recor
                 >
                   <span className="flex items-center gap-2 text-lg font-semibold text-slate-900">
                     <span className="h-3.5 w-3.5 rounded-sm border border-slate-400" style={{ background: colors[c] }} aria-hidden />
-                    Class {c}
+                    {c}
                   </span>
                   <span className="text-sm text-slate-600">{range ? `${count(range)} students` : "No roll numbers yet"}</span>
                   {owner && <span className="text-xs text-slate-500">In {owner}</span>}

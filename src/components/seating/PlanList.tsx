@@ -24,7 +24,7 @@ export function PlanList({ view, colors, busy, onOpen, onDelete }: {
                 {a.classes.map((c) => (
                   <span key={c} className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-2.5 py-0.5 text-xs text-slate-700">
                     <span className="h-2.5 w-2.5 rounded-sm border border-slate-400" style={{ background: colors[c] }} aria-hidden />
-                    Class {c}
+                    {c}
                   </span>
                 ))}
                 {a.classes.length === 0 && <span className="text-xs text-slate-500">No classes picked yet</span>}

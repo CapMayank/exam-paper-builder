@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointer
 import { checkArrangement } from "@/lib/seating/checks";
 import type { Assignment, ClassRange, GenOptions, KeepApart, Pin, Problem, Roll, Room, SeatRef } from "@/lib/seating/types";
 import { classCounts, ownerOfRoll } from "./arrangements";
-import { shortRoll } from "./classColors";
+import { rollLabels } from "@/lib/seating/labels";
 import { ChecksPanel } from "./ChecksPanel";
 import { RoomCanvas, type SeatLook } from "./RoomCanvas";
 import { clearSeat, lanePaths, moveOrSwap, pinHere, pinOf, pinsAfterClear, pinsAfterMove, unpin, type SeatAt } from "./seatEdits";
@@ -102,6 +102,13 @@ export function SeatEditor({ rooms, classes, seats, pins, readOnly, onChange, on
   }, [problems]);
   const pinned = useMemo(() => new Set(pins.map((p) => key(p.roomId, p.seat))), [pins]);
 
+  const labels = useMemo(() => {
+    const out = new Map<string, Map<string, string>>();
+    for (const [roomId, m] of Object.entries(seats)) out.set(roomId, rollLabels(Object.values(m)));
+    return out;
+  }, [seats]);
+  const labelOf = (roomId: string, roll: string) => labels.get(roomId)?.get(roll) ?? roll;
+
   const lookFor = (roomId: string) => (s: SeatRef): SeatLook | null => {
     const roll = seats[roomId]?.[s];
     if (!roll) return null;
@@ -109,7 +116,7 @@ export function SeatEditor({ rooms, classes, seats, pins, readOnly, onChange, on
     const cls = owner.get(roll);
     const isPop = pop && pop.at.roomId === roomId && pop.at.seat === s;
     return {
-      label: shortRoll(roll),
+      label: labelOf(roomId, roll),
       roll,
       color: (cls && colors[cls]) || "#e2e8f0",
       title: cls ? `${roll} (${cls})` : roll,
@@ -132,7 +139,7 @@ export function SeatEditor({ rooms, classes, seats, pins, readOnly, onChange, on
       if (latest.current.readOnly) return;
       st.dragging = true;
       setPop(null);
-      setGhost({ x: ev.clientX, y: ev.clientY, label: shortRoll(roll), color: (cls && colors[cls]) || "#e2e8f0" });
+      setGhost({ x: ev.clientX, y: ev.clientY, label: labelOf(roomId, roll), color: (cls && colors[cls]) || "#e2e8f0" });
     };
     const end = (ev: PointerEvent) => {
       cleanup();
@@ -241,7 +248,7 @@ export function SeatEditor({ rooms, classes, seats, pins, readOnly, onChange, on
         </label>
       </div>
 
-      <div className="grid gap-4" style={{ gridTemplateColumns: `repeat(auto-fill, minmax(min(100%, ${zoom}px), 1fr))` }}>
+      <div className="grid gap-4" style={{ gridTemplateColumns: `repeat(auto-fit, minmax(min(100%, ${zoom}px), 1fr))` }}>
         {rooms.filter((room) => !visibleRoomId || room.id === visibleRoomId).map((room) => {
           const here = seats[room.id] ?? {};
           return (
@@ -294,7 +301,7 @@ export function SeatEditor({ rooms, classes, seats, pins, readOnly, onChange, on
             <div className="flex items-start justify-between gap-2">
               <div>
                 <p className="font-semibold tabular-nums text-slate-900">{popRoll}</p>
-                <p className="text-xs text-slate-500">{popClass ? `Class ${popClass}` : "Not enrolled"}{popRoom ? ` · ${popRoom.name}` : ""}</p>
+                <p className="text-xs text-slate-500">{popClass ? popClass : "Not enrolled"}{popRoom ? ` · ${popRoom.name}` : ""}</p>
                 {popPin && <p className="text-xs text-indigo-700">Pinned{popPin.roomId !== pop.at.roomId || popPin.seat !== pop.at.seat ? " to another seat" : ""}</p>}
               </div>
               <button type="button" className="btn btn-sm btn-ghost btn-icon" aria-label="Close" onClick={() => setPop(null)}><X size={14} /></button>
