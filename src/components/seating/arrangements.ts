@@ -64,7 +64,7 @@ export function takenRooms(arr: ArrangementView, view: SeatingView): Map<string,
 
 /** Make roomOrder, placement and pairing agree with the arrangement's current classes and rooms. */
 export function normalizeOptions(opts: GenOptions, classes: string[], roomIds: string[]): GenOptions {
-  const roomOrder = [...opts.roomOrder.filter((r) => roomIds.includes(r)), ...roomIds.filter((r) => !opts.roomOrder.includes(r))];
+  const roomOrder = [...roomIds]; // the arrangement's visible room order is the single source of truth
   const placement: Record<string, ClassPlacement> = {};
   for (const c of classes) {
     const p = opts.placement[c];

@@ -103,8 +103,8 @@ export function OptionsForm({ options, onChange, classes, rooms, pinCount, keepA
             const p = options.placement[c] ?? { mode: "inOrder" as const, roomIds: [] };
             return (
               <div key={c} className="flex flex-wrap items-center gap-2 text-sm">
-                <span className="w-24 shrink-0 font-medium text-slate-700">Class {c}</span>
-                <select className={sel} aria-label={`Class ${c}: where it sits`} value={p.mode} onChange={(e) => setPlacement(c, { mode: e.target.value as ClassPlacement["mode"] })}>
+                <span className="w-24 shrink-0 font-medium text-slate-700">{c}</span>
+                <select className={sel} aria-label={`${c}: where it sits`} value={p.mode} onChange={(e) => setPlacement(c, { mode: e.target.value as ClassPlacement["mode"] })}>
                   {MODES.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
                 </select>
                 {p.mode === "onlyRooms" &&
@@ -120,15 +120,11 @@ export function OptionsForm({ options, onChange, classes, rooms, pinCount, keepA
         </div>
 
         <div className="space-y-2 border-t border-slate-100 pt-3">
-          <p className="text-xs font-medium text-slate-600">Rooms, in fill order</p>
+          <p className="text-xs font-medium text-slate-600">Room rules (the fill order is set in the Rooms list above)</p>
           {options.roomOrder.map((id, i) => {
             const r = rule(id);
             return (
               <div key={id} className="flex flex-wrap items-center gap-2 text-sm">
-                <span className="flex gap-0.5">
-                  <button type="button" className="btn btn-sm btn-ghost btn-icon" aria-label={`Move ${roomName(id)} earlier`} disabled={i === 0} onClick={() => set({ roomOrder: shift(options.roomOrder, i, -1) })}><ArrowUp size={14} /></button>
-                  <button type="button" className="btn btn-sm btn-ghost btn-icon" aria-label={`Move ${roomName(id)} later`} disabled={i === options.roomOrder.length - 1} onClick={() => set({ roomOrder: shift(options.roomOrder, i, 1) })}><ArrowDown size={14} /></button>
-                </span>
                 <span className="w-28 shrink-0 font-medium text-slate-700">{roomName(id)}</span>
                 <label className="inline-flex items-center gap-1 text-xs text-slate-600">
                   <input type="checkbox" checked={r.skip} onChange={(e) => setRule(id, { skip: e.target.checked })} /> Skip this revision
@@ -189,9 +185,9 @@ export function OptionsForm({ options, onChange, classes, rooms, pinCount, keepA
                       set({ classOrder: rest });
                     }}
                   />
-                  Class {c} own order
+                  {c} own order
                 </label>
-                {own && <RollOrderFields label={`Class ${c}`} value={eff} onChange={(v) => set({ classOrder: { ...options.classOrder, [c]: v } })} />}
+                {own && <RollOrderFields label={c} value={eff} onChange={(v) => set({ classOrder: { ...options.classOrder, [c]: v } })} />}
               </div>
             );
           })}
@@ -230,9 +226,9 @@ export function OptionsForm({ options, onChange, classes, rooms, pinCount, keepA
                 {q.length === 0 && <p className="text-xs text-slate-400">No classes</p>}
                 {q.map((c, i) => (
                   <div key={c} className="flex items-center gap-1 py-0.5 text-sm">
-                    <span className="flex-1">Class {c}</span>
-                    <button type="button" className="btn btn-sm btn-ghost btn-icon" aria-label={`Class ${c} earlier in lane ${lane + 1}`} disabled={i === 0} onClick={() => set({ pairing: queues.map((x, j) => (j === lane ? shift(x, i, -1) : x)) })}><ArrowUp size={12} /></button>
-                    <button type="button" className="btn btn-sm btn-ghost btn-icon" aria-label={`Class ${c} later in lane ${lane + 1}`} disabled={i === q.length - 1} onClick={() => set({ pairing: queues.map((x, j) => (j === lane ? shift(x, i, 1) : x)) })}><ArrowDown size={12} /></button>
+                    <span className="flex-1">{c}</span>
+                    <button type="button" className="btn btn-sm btn-ghost btn-icon" aria-label={`${c} earlier in lane ${lane + 1}`} disabled={i === 0} onClick={() => set({ pairing: queues.map((x, j) => (j === lane ? shift(x, i, -1) : x)) })}><ArrowUp size={12} /></button>
+                    <button type="button" className="btn btn-sm btn-ghost btn-icon" aria-label={`${c} later in lane ${lane + 1}`} disabled={i === q.length - 1} onClick={() => set({ pairing: queues.map((x, j) => (j === lane ? shift(x, i, 1) : x)) })}><ArrowDown size={12} /></button>
                     <button type="button" className="btn btn-sm btn-ghost btn-icon" aria-label={`Move class ${c} to the previous lane`} disabled={lane === 0} onClick={() => set({ pairing: moveToLane(queues, c, lane - 1) })}><ChevronLeft size={12} /></button>
                     <button type="button" className="btn btn-sm btn-ghost btn-icon" aria-label={`Move class ${c} to the next lane`} disabled={lane === queues.length - 1} onClick={() => set({ pairing: moveToLane(queues, c, lane + 1) })}><ChevronRight size={12} /></button>
                   </div>
@@ -270,7 +266,7 @@ export function OptionsForm({ options, onChange, classes, rooms, pinCount, keepA
           Start with class
           <select className={sel} value={options.startClass ?? ""} onChange={(e) => set({ startClass: e.target.value || null })}>
             <option value="">Automatic</option>
-            {classes.map((c) => <option key={c} value={c}>Class {c}</option>)}
+            {classes.map((c) => <option key={c} value={c}>{c}</option>)}
           </select>
         </label>
       </Group>

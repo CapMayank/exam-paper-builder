@@ -57,7 +57,7 @@ describe("arrangement helpers", () => {
     const o = { ...defaultOptions(["6", "10"], ["r2", "r1"]), lanes: 3 as const };
     const b = arr({ currentRevisionId: "v1", revisions: [{ id: "v1", number: 1, createdAt: "", options: o, rooms: [], seats: {} }] });
     expect(lastOptions(b).lanes).toBe(3);
-    expect(lastOptions(b).roomOrder).toEqual(["r2", "r1"]);
+    expect(lastOptions(b).roomOrder).toEqual(["r1", "r2"]); // follows the arrangement's room order
   });
   it("normalizeOptions drops removed rooms and classes and adds new ones", () => {
     const o = { ...defaultOptions(["6", "7"], ["r1", "r2"]), pairing: [["6"], ["7"]], startClass: "7" };
@@ -70,6 +70,10 @@ describe("arrangement helpers", () => {
     expect(n.pairing).toEqual([["6"], []]);
     expect(n.startClass).toBeNull();
     expect(n.roomRules).toEqual({});
+  });
+  it("normalizeOptions: roomOrder always follows the arrangement's roomIds (stale option order is ignored)", () => {
+    const o = defaultOptions(["6"], ["r1", "r2", "r3"]);
+    expect(normalizeOptions(o, ["6"], ["r3", "r1", "r2"]).roomOrder).toEqual(["r3", "r1", "r2"]);
   });
   it("manual queues pad to the lane count and move classes between lanes", () => {
     expect(manualQueues("auto", 2)).toEqual([[], []]);

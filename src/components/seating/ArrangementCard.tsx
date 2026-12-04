@@ -11,7 +11,7 @@ import { arrangementRooms, blockDifference, classRanges, inputSignature, lastOpt
 import { OptionsForm } from "./OptionsForm";
 import { parsePrintQuery, PRINT_KINDS, printUrl } from "./printPage";
 import { SeatEditor, type SaveStatus } from "./SeatEditor";
-import type { Assignment, GenOptions } from "@/lib/seating/types";
+import type { Assignment, GenOptions, Pin } from "@/lib/seating/types";
 
 type Patch = Partial<Pick<ArrangementView, "name" | "classes" | "roomIds" | "sameTimeAs" | "pins" | "keepApart">>;
 
@@ -30,6 +30,7 @@ export function ArrangementCard({ examId, arr, view, work, onWork, colors, onPat
   const toast = useToast();
   const confirm = useConfirm();
   const [busy, setBusy] = useState(false);
+  const [patching, setPatching] = useState(0);
   const [viewing, setViewing] = useState<string | null>(null);
   const [showOptions, setShowOptions] = useState(false);
   const [name, setName] = useState(arr.name);
@@ -71,7 +72,13 @@ export function ArrangementCard({ examId, arr, view, work, onWork, colors, onPat
 
   const setOptions = (o: GenOptions) => onWork({ options: o, draft });
   const patch = async (p: Patch) => {
-    const ok = await onPatch(arr.id, p);
+    setPatching((n) => n + 1);
+    let ok = false;
+    try {
+      ok = await onPatch(arr.id, p);
+    } finally {
+      setPatching((n) => n - 1);
+    }
     if (ok && draft && (p.classes || p.roomIds)) {
       onWork({ options, draft: null });
       toast.info("The unsaved draft was discarded because the classes or rooms changed.");
@@ -90,6 +97,7 @@ export function ArrangementCard({ examId, arr, view, work, onWork, colors, onPat
   };
 
   const doGenerate = () => {
+    if (patching) return;
     if (!rooms.length) return toast.error("Pick at least one room first.");
     if (!ranges.length) return toast.error("None of this arrangement's classes has a roll range yet. Fill the Enrolment tab.");
     try {
@@ -184,12 +192,28 @@ export function ArrangementCard({ examId, arr, view, work, onWork, colors, onPat
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(flush, 600);
   };
+  // the latest draft, so a seat change and the pin change that goes with it (two calls in one tick) both land
+  const draftRef = useRef(draft);
+  useEffect(() => {
+    draftRef.current = draft;
+  });
   const editDraft = (next: Assignment) => {
-    if (draft) onWork({ options, draft: { ...draft, seats: next } });
+    const d = draftRef.current;
+    if (!d) return;
+    draftRef.current = { ...d, seats: next };
+    onWork({ options, draft: draftRef.current });
+  };
+  // Pins changed: a draft being edited stays saveable by recomputing its signature with the new pins.
+  const changePins = (pins: Pin[]) => {
+    const d = draftRef.current;
+    if (d && d.signature === signature) {
+      draftRef.current = { ...d, signature: inputSignature({ classes: arr.classes, ranges, rooms, pins, keepApart: arr.keepApart, options }) };
+      onWork({ options, draft: draftRef.current });
+    }
+    void onPatch(arr.id, { pins });
   };
   const shownOptions = shown === "draft" ? draft?.options : shownRev?.options;
 
-  const orderedRooms = [...arr.roomIds.map((id) => view.rooms.find((r) => r.id === id)).filter((r) => !!r), ...view.rooms.filter((r) => !arr.roomIds.includes(r.id))];
 
   return (
     <article className="card space-y-4" aria-label={`Arrangement ${arr.name}`}>
@@ -252,7 +276,7 @@ export function ArrangementCard({ examId, arr, view, work, onWork, colors, onPat
         <fieldset className="space-y-1">
           <legend className="label">Rooms, in fill order</legend>
           {view.rooms.length === 0 && <p className="text-sm text-slate-500">Build rooms on the Rooms tab first.</p>}
-          {orderedRooms.map((r) => {
+          {view.rooms.map((r) => {
             const on = arr.roomIds.includes(r.id);
             const by = taken.get(r.id);
             const i = arr.roomIds.indexOf(r.id);
@@ -265,6 +289,7 @@ export function ArrangementCard({ examId, arr, view, work, onWork, colors, onPat
                     disabled={busy || (!!by && !on)}
                     onChange={(e) => void patch({ roomIds: e.target.checked ? [...arr.roomIds, r.id] : arr.roomIds.filter((x) => x !== r.id) })}
                   />
+                  {on && <span className="w-5 text-xs tabular-nums text-slate-500" title="Fill order">{i + 1}.</span>}
                   {r.name}
                   {by && <span className="text-xs text-red-700">{on ? `also used by "${by}" at the same time` : `used by "${by}"`}</span>}
                 </label>
@@ -304,7 +329,7 @@ export function ArrangementCard({ examId, arr, view, work, onWork, colors, onPat
       <div className="space-y-3 border-t border-slate-100 pt-4">
         <div className="flex flex-wrap items-center gap-2">
           <button type="button" className="btn btn-sm" aria-expanded={showOptions} onClick={() => setShowOptions((v) => !v)}>{showOptions ? "Hide options" : "Options"}</button>
-          <button type="button" className="btn btn-primary btn-sm" onClick={doGenerate} disabled={busy}><Shuffle size={14} /> Generate</button>
+          <button type="button" className="btn btn-primary btn-sm" onClick={doGenerate} disabled={busy || patching > 0}><Shuffle size={14} /> Generate</button>
           {draft && <button type="button" className="btn btn-primary btn-sm" onClick={() => void save()} disabled={busy || stale}><Check size={14} /> Save as Rev {nextNumber}</button>}
           {shownRev ? (
             <details className="relative">
@@ -337,7 +362,7 @@ export function ArrangementCard({ examId, arr, view, work, onWork, colors, onPat
             pinCount={arr.pins.length}
             keepApart={arr.keepApart}
             onKeepApart={(keepApart) => void onPatch(arr.id, { keepApart })}
-            onClearPins={() => void onPatch(arr.id, { pins: [] })}
+            onClearPins={() => changePins([])}
             busy={busy}
           />
         )}
@@ -389,7 +414,7 @@ export function ArrangementCard({ examId, arr, view, work, onWork, colors, onPat
             readOnly={!editable}
             status={shownRev && saveStatus?.revId === shownRev.id ? saveStatus.s : null}
             onChange={(next) => (shownRev ? editRevision(shownRev.id, next) : editDraft(next))}
-            onPinsChange={(pins) => void onPatch(arr.id, { pins })}
+            onPinsChange={changePins}
           />
         )}
       </div>
