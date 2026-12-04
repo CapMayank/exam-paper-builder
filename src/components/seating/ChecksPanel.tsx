@@ -4,12 +4,14 @@ import { AlertCircle, AlertTriangle, CheckCircle2 } from "lucide-react";
 import type { Problem } from "@/lib/seating/types";
 
 /** The checks of an arrangement. Clicking one asks the editor to show and highlight its seats. */
-export function ChecksPanel({ problems, active, onSelect }: {
+export function ChecksPanel({ problems, active, onSelect, hideWhenClear = false }: {
   problems: Problem[];
   active: Problem | null;
   onSelect: (p: Problem | null) => void;
+  hideWhenClear?: boolean;
 }) {
   if (problems.length === 0) {
+    if (hideWhenClear) return null;
     return (
       <p className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800" role="status">
         <CheckCircle2 size={16} className="shrink-0" /> All checks pass.

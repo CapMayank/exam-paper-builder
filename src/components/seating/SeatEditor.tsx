@@ -19,7 +19,7 @@ type Ghost = { x: number; y: number; label: string; color: string };
 type Pop = { at: SeatAt; roll: Roll; x: number; y: number };
 
 /** Visual editor for a draft or a revision: room drawings, drag to swap or move, pins, checks, search and walk order. */
-export function SeatEditor({ rooms, classes, seats, pins, readOnly, onChange, onPinsChange, taken, keepApart = [], colors, options, status = null }: {
+export function SeatEditor({ rooms, classes, seats, pins, readOnly, onChange, onPinsChange, taken, keepApart = [], colors, options, status = null, visibleRoomId = null, onFocusRoom, hideAllClear = false }: {
   rooms: Room[];
   classes: ClassRange[];
   seats: Assignment;
@@ -33,6 +33,12 @@ export function SeatEditor({ rooms, classes, seats, pins, readOnly, onChange, on
   taken?: Map<string, string>;
   options?: Pick<GenOptions, "lanes" | "order" | "classOrder">;
   status?: SaveStatus;
+  /** Show only this room's drawing (the others stay in checks and search). */
+  visibleRoomId?: string | null;
+  /** Asked to bring a room into view, e.g. from a check or a search hit. */
+  onFocusRoom?: (roomId: string) => void;
+  /** Do not print the green "all checks pass" line (the page shows its own). */
+  hideAllClear?: boolean;
 }) {
   const problems = useMemo(() => checkArrangement({ classes, rooms, seats, keepApart, pins, taken }), [classes, rooms, seats, keepApart, pins, taken]);
   const owner = useMemo(() => ownerOfRoll(classes), [classes]);
@@ -60,7 +66,9 @@ export function SeatEditor({ rooms, classes, seats, pins, readOnly, onChange, on
   useEffect(() => () => stop.current?.(), []);
 
   const scrollTo = (roomId: string | undefined) => {
-    if (roomId) cards.current.get(roomId)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    if (!roomId) return;
+    onFocusRoom?.(roomId);
+    cards.current.get(roomId)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
   };
 
   // seats named by the active check
@@ -171,6 +179,7 @@ export function SeatEditor({ rooms, classes, seats, pins, readOnly, onChange, on
     <div className="space-y-4">
       <ChecksPanel
         problems={problems}
+        hideWhenClear={hideAllClear}
         active={active}
         onSelect={(p) => {
           setActive(p);
@@ -189,7 +198,7 @@ export function SeatEditor({ rooms, classes, seats, pins, readOnly, onChange, on
           ))}
         </ul>
         {readOnly && (
-          <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-xs text-slate-600" title="Older revisions cannot be edited">
+          <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-xs text-slate-600" title="Older versions cannot be edited">
             <Lock size={12} /> Read-only
           </span>
         )}
@@ -232,7 +241,7 @@ export function SeatEditor({ rooms, classes, seats, pins, readOnly, onChange, on
       </div>
 
       <div className="grid gap-4" style={{ gridTemplateColumns: `repeat(auto-fill, minmax(min(100%, ${zoom}px), 1fr))` }}>
-        {rooms.map((room) => {
+        {rooms.filter((room) => !visibleRoomId || room.id === visibleRoomId).map((room) => {
           const here = seats[room.id] ?? {};
           return (
             <section
@@ -290,7 +299,7 @@ export function SeatEditor({ rooms, classes, seats, pins, readOnly, onChange, on
               <button type="button" className="btn btn-sm btn-ghost btn-icon" aria-label="Close" onClick={() => setPop(null)}><X size={14} /></button>
             </div>
             {readOnly ? (
-              <p className="text-xs text-slate-500">This revision is read-only.</p>
+              <p className="text-xs text-slate-500">This version is read-only.</p>
             ) : (
               <div className="flex flex-col gap-1">
                 {popPin ? (
