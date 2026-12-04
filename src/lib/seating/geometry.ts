@@ -118,11 +118,16 @@ export function gridOf(tables: Table[]): Map<SeatRef, GridCell> {
   return out;
 }
 
-/** Symmetric neighbour map: adjacent seats in a row (across tables too), and seats in adjacent rows within SEAT_W*0.75 horizontally. */
+const FRONT_TOL = 15;
+
+/** Symmetric neighbour map: front/behind links use real distance (not row rank), so rotated or off-grid tables keep links. Original:: adjacent seats in a row (across tables too), and seats in adjacent rows within SEAT_W*0.75 horizontally. */
 export function neighbours(tables: Table[]): Map<SeatRef, SeatRef[]> {
   const grid = gridOf(tables);
   const tById = new Map(tables.map((t) => [t.id, t]));
-  const items = [...grid.entries()].map(([r, c]) => ({ r, c, x: seatPoint(tById.get(c.tableId)!, c.seat).x }));
+  const items = [...grid.entries()].map(([r, c]) => {
+    const p = seatPoint(tById.get(c.tableId)!, c.seat);
+    return { r, c, x: p.x, y: p.y };
+  });
   const sets = new Map<SeatRef, Set<SeatRef>>(items.map((a) => [a.r, new Set<SeatRef>()]));
   const link = (a: SeatRef, b: SeatRef) => { sets.get(a)!.add(b); sets.get(b)!.add(a); };
   for (let a = 0; a < items.length; a++) {
@@ -130,7 +135,7 @@ export function neighbours(tables: Table[]): Map<SeatRef, SeatRef[]> {
       const p = items[a], q = items[b];
       const dr = Math.abs(p.c.row - q.c.row);
       if (dr === 0 && Math.abs(p.c.col - q.c.col) === 1) link(p.r, q.r);
-      else if (dr === 1 && Math.abs(p.x - q.x) <= SEAT_W * 0.75) link(p.r, q.r);
+      else if (dr !== 0 && Math.abs(p.y - q.y) <= SEAT_H + ROW_GAP + FRONT_TOL && Math.abs(p.x - q.x) <= SEAT_W * 0.75) link(p.r, q.r);
     }
   }
   return new Map([...sets].map(([k, v]) => [k, [...v]]));

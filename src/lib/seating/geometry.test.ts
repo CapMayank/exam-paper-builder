@@ -91,3 +91,26 @@ describe("neighbours", () => {
     for (const [a, list] of n) for (const b of list) expect(n.get(b)).toContain(a);
   });
 });
+
+describe("neighbours robust to off-grid tables (F1)", () => {
+  const linked = (n: Map<string, string[]>, a: string, b: string) => n.get(a)!.includes(b);
+  it("free table half a row back keeps links between the real rows", () => {
+    const ts = buildRows([{ tables: [{ seats: 2 }] }, { tables: [{ seats: 2 }] }, { tables: [{ seats: 2 }] }]);
+    const extra: Table = { id: "m", x: 10, y: 40, rot: 0, seats: 1, examSeats: 1, blocked: [] };
+    const n = neighbours([...ts, extra]);
+    expect(linked(n, "t1:0", "t2:0")).toBe(true);
+    expect(linked(n, "t2:0", "t3:0")).toBe(true);
+  });
+  it("rotated side table does not cut front/behind links", () => {
+    const ts = buildRows([{ tables: [{ seats: 2 }] }, { tables: [{ seats: 2 }] }]);
+    const rot: Table = { id: "r", x: 300, y: 0, rot: 90, seats: 3, examSeats: 3, blocked: [] };
+    const n = neighbours([...ts, rot]);
+    expect(linked(n, "t1:0", "t2:0")).toBe(true);
+    expect(linked(n, "r:0", "r:1")).toBe(true);
+  });
+  it("10px drift keeps rows linked", () => {
+    const ts = buildRows([{ tables: [{ seats: 2 }] }, { tables: [{ seats: 2 }] }]);
+    ts[1] = { ...ts[1], y: ts[1].y + 10 };
+    expect(linked(neighbours(ts), "t1:0", "t2:0")).toBe(true);
+  });
+});
