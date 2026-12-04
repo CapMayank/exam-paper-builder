@@ -130,7 +130,7 @@ export function useSeatingPlan({ examId, arr, view, work, onWork, onPatch, onRel
       return false;
     }
     try {
-      let o: GenOptions = shuffle || options.mix == null ? { ...options, mix: newMix() } : options;
+      let o: GenOptions = { ...options, mix: newMix() };
       let result = generate({ classes: ranges, rooms, options: o, pins: arr.pins, keepApart: arr.keepApart });
       if (shuffle) {
         if (draft && !stale && JSON.stringify(draft.seats) !== JSON.stringify(generate({ classes: ranges, rooms, options, pins: arr.pins, keepApart: arr.keepApart }).seats)) {

@@ -200,13 +200,15 @@ describe("exam seating API", () => {
     let rev2 = "";
 
     beforeAll(async () => {
+      // saved seat maps must hold enrolled rolls of the plan's classes
+      await as(admin, () => putEnrolment(req("PUT", { classes: [range("Class 5", "1001", "1040"), range("Class 6", "2001", "2030"), range("Rev A", "3001", "3020"), range("Rev B", "4001", "4020"), range("Rev C", "5001", "5020")] }), p({ id: examId })));
       roomId = await room("Revision hall");
-      arrId = await arrangement("Revisions", []);
+      arrId = await arrangement("Revisions", ["Rev A"]);
       await as(admin, () => patchArrangement(req("PATCH", { roomIds: [roomId] }), p({ id: examId, arrId })));
     });
 
     it("keeps a snapshot of the room layout at save time", async () => {
-      const saved = await saveRev(arrId, roomId);
+      const saved = await saveRev(arrId, roomId, "3001");
       expect(saved.status).toBe(200);
       expect(saved.json.number).toBe(1);
       rev1 = saved.json.id;
@@ -219,26 +221,34 @@ describe("exam seating API", () => {
       expect(v.rooms.find((r) => r.id === roomId)!.layout.tables[0].seats).toBe(4);
     });
 
+    it("refuses a seat map with unknown seats or rolls outside the plan's classes", async () => {
+      const bad = (seats: Record<string, Record<string, string>>) =>
+        as<Err>(admin, () => postRevision(req("POST", { options: defaultOptions(["Rev A"], [roomId]), seats }), p({ id: examId, arrId })));
+      expect((await bad({ [roomId]: { "t1:0": "1001" } })).json.error).toContain("not enrolled");
+      expect((await bad({ [roomId]: { "t9:0": "3001" } })).status).toBe(400);
+      expect((await bad({ nope: { "t1:0": "3001" } })).status).toBe(400);
+    });
+
     it("numbers revisions and refuses edits to an older one", async () => {
-      const saved = await saveRev(arrId, roomId, "1002");
+      const saved = await saveRev(arrId, roomId, "3002");
       expect(saved.json.number).toBe(2);
       rev2 = saved.json.id;
-      const old = await as<Err>(admin, () => patchRevision(req("PATCH", { seats: { [roomId]: { "t1:0": "1009" } } }), p({ id: examId, arrId, revId: rev1 })));
+      const old = await as<Err>(admin, () => patchRevision(req("PATCH", { seats: { [roomId]: { "t1:0": "3009" } } }), p({ id: examId, arrId, revId: rev1 })));
       expect(old.status).toBe(409);
       expect(old.json.error).toBe("Older revisions are read-only");
-      const ok = await as(admin, () => patchRevision(req("PATCH", { seats: { [roomId]: { "t1:0": "1003" } } }), p({ id: examId, arrId, revId: rev2 })));
+      const ok = await as(admin, () => patchRevision(req("PATCH", { seats: { [roomId]: { "t1:0": "3003" } } }), p({ id: examId, arrId, revId: rev2 })));
       expect(ok.status).toBe(200);
       const arr = (await view()).arrangements.find((a) => a.id === arrId)!;
-      expect(arr.revisions.find((r) => r.id === rev2)!.seats[roomId]["t1:0"]).toBe("1003");
+      expect(arr.revisions.find((r) => r.id === rev2)!.seats[roomId]["t1:0"]).toBe("3003");
     });
 
     it("makes a revision current, which then stays editable", async () => {
       expect((await as(admin, () => revisionAction(req("POST", { makeCurrent: true }), p({ id: examId, arrId, revId: rev1 })))).status).toBe(200);
       let arr = (await view()).arrangements.find((a) => a.id === arrId)!;
       expect(arr.currentRevisionId).toBe(rev1);
-      const edit = await as(admin, () => patchRevision(req("PATCH", { seats: { [roomId]: { "t1:0": "1010" } } }), p({ id: examId, arrId, revId: rev1 })));
+      const edit = await as(admin, () => patchRevision(req("PATCH", { seats: { [roomId]: { "t1:0": "3010" } } }), p({ id: examId, arrId, revId: rev1 })));
       expect(edit.status).toBe(200);
-      const saved = await saveRev(arrId, roomId, "1004");
+      const saved = await saveRev(arrId, roomId, "3004");
       expect(saved.json.number).toBe(3);
       arr = (await view()).arrangements.find((a) => a.id === arrId)!;
       expect(arr.revisions.map((r) => r.number)).toEqual([1, 2, 3]);
@@ -255,9 +265,9 @@ describe("exam seating API", () => {
 
     it("refuses deleting a room that a current revision uses even after it left roomIds", async () => {
       const r = await room("Left behind");
-      const a = await arrangement("Left behind arr", []);
+      const a = await arrangement("Left behind arr", ["Rev B"]);
       await as(admin, () => patchArrangement(req("PATCH", { roomIds: [r] }), p({ id: examId, arrId: a })));
-      const saved = await saveRev(a, r);
+      const saved = await saveRev(a, r, "4001");
       await as(admin, () => revisionAction(req("POST", { makeCurrent: true }), p({ id: examId, arrId: a, revId: saved.json.id })));
       await as(admin, () => patchArrangement(req("PATCH", { roomIds: [] }), p({ id: examId, arrId: a })));
       const res = await as<Err>(admin, () => deleteRoom(req("DELETE"), p({ id: examId, roomId: r })));
@@ -300,8 +310,9 @@ describe("exam seating API", () => {
 
   it("deletes an arrangement with its revisions", async () => {
     const roomId = await room("Temp");
-    const arrId = await arrangement("Temp arrangement", []);
-    await saveRev(arrId, roomId);
+    const arrId = await arrangement("Temp arrangement", ["Rev C"]);
+    await as(admin, () => patchArrangement(req("PATCH", { roomIds: [roomId] }), p({ id: examId, arrId })));
+    expect((await saveRev(arrId, roomId, "5001")).status).toBe(200);
     expect((await as(admin, () => deleteArrangement(req("DELETE"), p({ id: examId, arrId })))).status).toBe(200);
     expect(await prisma.seatingRevision.count({ where: { arrangementId: arrId } })).toBe(0);
   });

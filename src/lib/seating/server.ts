@@ -3,6 +3,7 @@ import { HttpError, type SessionUser } from "@/lib/api";
 import { recordAudit } from "@/lib/audit";
 import { prisma } from "@/lib/prisma";
 import { validateEnrolment } from "./rolls";
+import { seatMapProblem } from "./validateSeats";
 import { sameTime, type TimeInfo } from "./sameTime";
 import type { Assignment, ClassRange, SeatingBlock, GenOptions, KeepApart, Pin, Room, RoomLayout } from "./types";
 
@@ -344,10 +345,22 @@ export async function deleteArrangement(examId: string, id: string, user: Sessio
 
 // ---- revisions ----
 
+/** The plan's classes as enrolled for this exam. */
+async function planClasses(examId: string, names: string[]): Promise<ClassRange[]> {
+  const rows = await prisma.seatingClass.findMany({ where: { examId, className: { in: names } } });
+  return rows.map((c) => ({ className: c.className, from: c.rollFrom, to: c.rollTo, excluded: list(c.excludedJson), extra: list(c.extraJson) }));
+}
+
+async function checkSeatMap(examId: string, seats: Assignment, rooms: Room[], classNames: string[]) {
+  const why = seatMapProblem(seats, rooms, await planClasses(examId, classNames));
+  if (why) throw new HttpError(400, why);
+}
+
 export async function saveRevision(examId: string, arrId: string, input: { options: GenOptions; seats: Assignment }, user: SessionUser) {
   const a = await findArrangement(examId, arrId);
   const order = list(a.roomIdsJson);
   const rooms = (await prisma.seatingRoom.findMany({ where: { examId, id: { in: order } } })).sort((x, y) => order.indexOf(x.id) - order.indexOf(y.id));
+  await checkSeatMap(examId, input.seats, rooms.map(toRoom), list(a.classesJson));
   const number = a.revisions.reduce((m, r) => Math.max(m, r.number), 0) + 1;
   const rev = await prisma.seatingRevision
     .create({
@@ -375,6 +388,7 @@ export async function updateRevisionSeats(examId: string, arrId: string, revisio
   const { a, rev } = await findRevision(examId, arrId, revisionId);
   const newest = a.revisions.reduce((m, r) => Math.max(m, r.number), 0);
   if (rev.number !== newest && rev.id !== a.currentRevisionId) throw new HttpError(409, "Older revisions are read-only");
+  await checkSeatMap(examId, seats, parse<Room[]>(rev.roomsSnapshotJson, []), list(a.classesJson));
   await prisma.seatingRevision.update({ where: { id: revisionId }, data: { seatsJson: JSON.stringify(seats) } });
   await audit(user, examId, "revision seats edited", { arrangement: a.name, revision: rev.number });
   return { ok: true };
