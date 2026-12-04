@@ -1,0 +1,79 @@
+import { compareRoll, expandClass } from "./rolls";
+import type { Assignment, ClassRange, Room, Roll } from "./types";
+
+export type RangeRow = { className: string; roomId: string; roomName: string; from: Roll; to: Roll; count: number; except: Roll[]; also: Roll[] };
+
+/**
+ * Main run = the longest stretch of the class's rolls (in class order) seated in the room.
+ * A hole is bridged (so those rolls become exceptions) when it is no longer than the
+ * stretches on either side of it. Ties go to the earliest run.
+ */
+function rowFor(c: ClassRange, order: Roll[], room: Room, seats: Assignment): RangeRow | null {
+  const here = new Set(Object.values(seats[room.id] ?? {}));
+  const idx: number[] = [];
+  order.forEach((r, i) => { if (here.has(r)) idx.push(i); });
+  if (!idx.length) return null;
+
+  // consecutive segments
+  const segs: { start: number; end: number; n: number }[] = [];
+  for (const i of idx) {
+    const last = segs[segs.length - 1];
+    if (last && i === last.end + 1) { last.end = i; last.n++; } else segs.push({ start: i, end: i, n: 1 });
+  }
+  // bridge small holes
+  const runs: { start: number; end: number; n: number; lastSeg: number }[] = [];
+  for (const s of segs) {
+    const cur = runs[runs.length - 1];
+    if (cur && s.start - cur.end - 1 <= Math.min(cur.lastSeg, s.n)) {
+      cur.end = s.end; cur.n += s.n; cur.lastSeg = s.n;
+    } else runs.push({ start: s.start, end: s.end, n: s.n, lastSeg: s.n });
+  }
+  let best = runs[0];
+  for (const r of runs) if (r.n > best.n) best = r;
+
+  const except = order.slice(best.start, best.end + 1).filter((r) => !here.has(r));
+  const also = idx.filter((i) => i < best.start || i > best.end).map((i) => order[i]);
+  return {
+    className: c.className, roomId: room.id, roomName: room.name,
+    from: order[best.start], to: order[best.end], count: idx.length, except, also,
+  };
+}
+
+function rows(classes: ClassRange[], rooms: Room[], seats: Assignment, by: "class" | "room"): RangeRow[] {
+  const orders = classes.map((c) => expandClass(c));
+  const out: RangeRow[] = [];
+  const outer = by === "class" ? classes.length : rooms.length;
+  const inner = by === "class" ? rooms.length : classes.length;
+  for (let a = 0; a < outer; a++) {
+    for (let b = 0; b < inner; b++) {
+      const ci = by === "class" ? a : b, ri = by === "class" ? b : a;
+      const row = rowFor(classes[ci], orders[ci], rooms[ri], seats);
+      if (row) out.push(row);
+    }
+  }
+  return out;
+}
+
+export const classWise = (classes: ClassRange[], rooms: Room[], seats: Assignment): RangeRow[] => rows(classes, rooms, seats, "class");
+export const roomWise = (classes: ClassRange[], rooms: Room[], seats: Assignment): RangeRow[] => rows(classes, rooms, seats, "room");
+
+export function absenteeGroups(classes: ClassRange[], rooms: Room[], seats: Assignment) {
+  const orders = classes.map((c) => new Set(expandClass(c)));
+  const out: { roomId: string; roomName: string; groups: { className: string; rolls: Roll[] }[]; total: number }[] = [];
+  for (const room of rooms) {
+    const here = Object.values(seats[room.id] ?? {});
+    const groups = classes
+      .map((c, i) => ({ className: c.className, rolls: here.filter((r) => orders[i].has(r)).sort(compareRoll) }))
+      .filter((g) => g.rolls.length);
+    const total = groups.reduce((n, g) => n + g.rolls.length, 0);
+    if (total) out.push({ roomId: room.id, roomName: room.name, groups, total });
+  }
+  return out;
+}
+
+export function formatRange(r: RangeRow): string {
+  let s = r.from === r.to ? r.from : `${r.from}–${r.to}`;
+  if (r.except.length) s += ` (except ${r.except.join(", ")})`;
+  if (r.also.length) s += ` · also ${r.also.join(", ")}`;
+  return s;
+}
