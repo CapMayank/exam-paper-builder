@@ -5,10 +5,12 @@ import Link from "next/link";
 import { use, useEffect, useRef, useState } from "react";
 import { AdmitCard } from "@/components/admitCards/AdmitCard";
 import { AdmitSheets } from "@/components/admitCards/AdmitSheets";
+import { StudentPicker, type PrintMode } from "@/components/admitCards/StudentPicker";
 import { useExamsGate } from "@/components/exams/useExamsGate";
 import { EmptyState, Spinner, useToast } from "@/components/ui";
 import { checkAdmitCards, photoFor, photoIndex } from "@/lib/admitCards/checks";
 import { cardDataKey, cutStackPages, matchClass, subjectRows, timingFor } from "@/lib/admitCards/layout";
+import { rollsInRange, selectedStudents } from "@/lib/admitCards/selection";
 import { parseStudents, type RowIssue, type Student } from "@/lib/admitCards/students";
 import { readFirstSheet } from "@/lib/admitCards/xlsx";
 import { api } from "@/lib/client";
@@ -31,6 +33,10 @@ export default function AdmitCardsPage({ params }: PageProps<"/exams/[id]/admit-
   const [photoUrls, setPhotoUrls] = useState<Map<string, string>>(new Map());
   // undefined = follow the workbook's class; "" = the admin cleared it
   const [picked, setPicked] = useState<string | undefined>(undefined);
+  const [mode, setMode] = useState<PrintMode>("all");
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const [ticked, setTicked] = useState<Set<number>>(new Set());
   const urls = useRef<string[]>([]);
   // latest picks, read after awaits so a slow parse never builds URLs from stale files
   const filesRef = useRef<File[] | null>(null);
@@ -83,6 +89,10 @@ export default function AdmitCardsPage({ params }: PageProps<"/exams/[id]/admit-
       setParsed(next);
       parsedRef.current = next;
       setPicked(undefined);
+      setMode("all");
+      setFrom("");
+      setTo("");
+      setTicked(new Set(next.students.map((s) => s.roll)));
       makeUrls(filesRef.current, next.students);
     } catch (e) {
       if (seq === parseSeq.current) toast.error(e instanceof Error ? e.message : "Could not read the file");
@@ -96,6 +106,26 @@ export default function AdmitCardsPage({ params }: PageProps<"/exams/[id]/admit-
     filesRef.current = files;
     makeUrls(files, parsedRef.current?.students ?? []);
   };
+
+  const parseRoll = (v: string) => (/^\s*\d+\s*$/.test(v) ? Number(v) : null);
+  const allRolls = () => new Set((parsed?.students ?? []).map((s) => s.roll));
+  const changeMode = (m: PrintMode) => {
+    setMode(m);
+    if (m === "all") setTicked(allRolls());
+    else if (m === "pick") setTicked(new Set());
+    else setTicked(rollsInRange(parsed?.students ?? [], parseRoll(from), parseRoll(to)));
+  };
+  const changeRange = (f: string, t: string) => {
+    setFrom(f);
+    setTo(t);
+    setTicked(rollsInRange(parsed?.students ?? [], parseRoll(f), parseRoll(t)));
+  };
+  const toggle = (roll: number) =>
+    setTicked((prev) => {
+      const next = new Set(prev);
+      if (!next.delete(roll)) next.add(roll);
+      return next;
+    });
 
   if (gate.state === "forbidden" || (gate.state === "allowed" && !gate.isSuperAdmin)) {
     return (
@@ -135,6 +165,8 @@ export default function AdmitCardsPage({ params }: PageProps<"/exams/[id]/admit-
     photos: index,
     signatureMissing: exam.signatureMode === "SIGNED" && !signature,
   });
+  const chosen = selectedStudents(students, ticked);
+  const printPages = Math.ceil(chosen.length / 4);
   const byRow = new Map(students.map((s) => [s.row, s]));
 
   const print = async () => {
@@ -158,7 +190,7 @@ export default function AdmitCardsPage({ params }: PageProps<"/exams/[id]/admit-
 
   const rows = className ? subjectRows(exam, className) : [];
   const timing = className ? timingFor(exam, className) : null;
-  const pages = cutStackPages(students).map((page) =>
+  const pages = cutStackPages(chosen).map((page) =>
     page.map((s) => {
       if (!s) return null;
       const name = index ? photoFor(s, index) : null;
@@ -224,8 +256,8 @@ export default function AdmitCardsPage({ params }: PageProps<"/exams/[id]/admit-
               </select>
             </label>
           </div>
-          <button type="button" className="btn btn-primary" disabled={!checks.canPrint} onClick={print}>
-            <Printer size={15} /> Print / Save PDF
+          <button type="button" className="btn btn-primary" disabled={!checks.canPrint || chosen.length === 0} onClick={print}>
+            <Printer size={15} /> Print {chosen.length} {plural(chosen.length, "card", "cards")} ({printPages} {plural(printPages, "page", "pages")})
           </button>
         </div>
 
@@ -238,7 +270,7 @@ export default function AdmitCardsPage({ params }: PageProps<"/exams/[id]/admit-
         {parsed && (
           <div className="mt-2 text-sm">
             <p className="font-semibold text-slate-800">
-              {students.length} students · {checks.matchedPhotos} of {students.length} photos matched
+              {students.length} students · {chosen.length} selected · {checks.matchedPhotos} of {students.length} photos matched
             </p>
             <ul className="mt-1 space-y-0.5">
               {checks.issues.map((i, k) => (
@@ -248,11 +280,24 @@ export default function AdmitCardsPage({ params }: PageProps<"/exams/[id]/admit-
                 </li>
               ))}
             </ul>
+            <StudentPicker
+              students={students}
+              ticked={ticked}
+              mode={mode}
+              from={from}
+              to={to}
+              missingPhoto={(s) => !!index && !photoFor(s, index)}
+              onMode={changeMode}
+              onRange={changeRange}
+              onToggle={toggle}
+              onSetMany={(rolls) => setTicked((prev) => new Set([...prev, ...rolls]))}
+              onClear={() => setTicked(new Set())}
+            />
           </div>
         )}
       </div>
 
-      {parsed && students.length > 0 && (
+      {parsed && chosen.length > 0 && (
         <div className="screen-zoom py-6 print:p-0" style={{ zoom: 0.6 }}>
           <AdmitSheets pages={pages} />
         </div>

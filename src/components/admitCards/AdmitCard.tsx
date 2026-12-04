@@ -22,20 +22,21 @@ export function AdmitCard({
   photoUrl: string | null;
   signatureUrl: string | null;
 }) {
-  const font = rows.length >= 7 ? "9.5px" : "11px";
-  const cell = "border border-black px-[1.5mm]";
-  const label = "text-[8.5px] font-bold uppercase text-slate-700";
+  const subjectSize = rows.length >= 7 ? "11.5px" : "13px";
+  const cell = "border-[0.2mm] border-solid px-[1.5mm]";
+  const line = { borderColor: "#8a8a8a" };
+  const label = "text-[8.5px] font-bold uppercase text-[#666]";
   return (
     <div aria-label={`Admit card, ${classLabel}`} className="box-border h-[105mm] w-[148.5mm] overflow-hidden p-[3mm] text-black" style={SERIF}>
-      <div className="flex h-full flex-col border-[0.4mm] border-black p-[0.6mm]">
-        <div className="flex h-full flex-col border-[0.2mm] border-black px-[2.5mm] py-[1.5mm]">
-          <header className="flex shrink-0 items-center gap-[2.5mm] border-b border-black pb-[1mm]">
+      <div className="flex h-full flex-col border-[0.35mm] border-solid p-[0.6mm]" style={{ borderColor: "#444" }}>
+        <div className="flex h-full flex-col border-[0.15mm] border-solid px-[2.5mm] py-[1.5mm]" style={{ borderColor: "#888" }}>
+          <header className="flex shrink-0 items-center gap-[2.5mm] border-b-[0.2mm] border-solid pb-[1mm]" style={line}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={DEFAULT_SCHOOL_LOGO} alt="" className="h-[11mm] w-[11mm] object-contain" />
             <div className="min-w-0 flex-1 text-center leading-tight">
-              <div className="text-[12px] font-bold uppercase">{SCHOOL_PRINT_NAME}</div>
-              <div className="text-[10.5px] font-bold uppercase">{examName}</div>
-              <div className="text-[9.5px] font-bold">
+              <div className="text-[14.5px] font-bold uppercase">{SCHOOL_PRINT_NAME}</div>
+              <div className="text-[12.5px] font-bold uppercase">{examName}</div>
+              <div className="text-[11px] font-bold">
                 ADMIT CARD · School Code {SCHOOL_CODE}
                 {timing ? ` · ${timing}` : ""}
               </div>
@@ -43,41 +44,41 @@ export function AdmitCard({
           </header>
 
           <div className="mt-[1.5mm] flex shrink-0 gap-[2.5mm]">
-            <table className="min-w-0 flex-1 border-collapse text-[10.5px] leading-tight">
+            <table className="min-w-0 flex-1 border-collapse text-[13px] leading-tight">
               <tbody>
                 <tr>
-                  <td className={cell}>
+                  <td className={cell} style={line}>
                     <span className={label}>Class</span>
                     <div className="font-bold">{student.classValue}</div>
                   </td>
-                  <td className={cell}>
+                  <td className={cell} style={line}>
                     <span className={label}>Roll No.</span>
-                    <div className="text-[14px] font-bold leading-none">{student.roll}</div>
+                    <div className="text-[17px] font-bold leading-none">{student.roll}</div>
                   </td>
-                  <td className={cell}>
+                  <td className={cell} style={line}>
                     <span className={label}>Enrol No.</span>
                     <div className="font-bold">{student.enrol}</div>
                   </td>
-                  <td className={cell}>
+                  <td className={cell} style={line}>
                     <span className={label}>Date of Birth</span>
                     <div className="font-bold">{student.dob}</div>
                   </td>
                 </tr>
                 <tr>
-                  <td className={cell} colSpan={4}>
+                  <td className={cell} style={line} colSpan={4}>
                     <span className={label}>Student </span>
                     <span className="font-bold uppercase">{student.name}</span>
                   </td>
                 </tr>
                 <tr>
-                  <td className={cell} colSpan={4}>
+                  <td className={cell} style={line} colSpan={4}>
                     <span className={label}>Father </span>
                     <span className="font-bold uppercase">{student.father}</span>
                   </td>
                 </tr>
               </tbody>
             </table>
-            <div className="h-[32mm] w-[26mm] shrink-0 border border-black">
+            <div className="h-[30mm] w-[25mm] shrink-0 border-[0.2mm] border-solid" style={line}>
               {photoUrl && (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={photoUrl} alt="" className="h-full w-full object-cover" />
@@ -85,21 +86,30 @@ export function AdmitCard({
             </div>
           </div>
 
-          <div className="mt-[1.5mm] flex min-h-0 flex-1 flex-col">
-            <div className="grid shrink-0 grid-cols-[1fr_22mm_22mm] bg-slate-200 font-bold" style={{ fontSize: font }}>
-              <span className={cell}>Subject</span>
-              <span className={`${cell} text-center`}>Date</span>
-              <span className={`${cell} text-center`}>Day</span>
-            </div>
-            <div className="flex min-h-0 flex-1 flex-col" style={{ fontSize: font }}>
-              {rows.map((r) => (
-                <div key={r.date} className="grid min-h-0 flex-1 grid-cols-[1fr_22mm_22mm] items-center leading-none">
-                  <span className={`${cell} flex h-full min-w-0 items-center overflow-hidden`}><span className="truncate">{r.subjects}</span></span>
-                  <span className={`${cell} flex h-full items-center justify-center`}>{r.dateText}</span>
-                  <span className={`${cell} flex h-full items-center justify-center`}>{r.day}</span>
-                </div>
-              ))}
-            </div>
+          <div className="mt-[1.5mm] min-h-0 flex-1">
+            <table className="h-full w-full table-fixed border-collapse leading-none" style={{ fontSize: subjectSize }}>
+              <colgroup>
+                <col />
+                <col style={{ width: "24mm" }} />
+                <col style={{ width: "24mm" }} />
+              </colgroup>
+              <thead>
+                <tr className="font-bold" style={{ background: "#f1f3f5", fontSize: "12px", height: "1px" }}>
+                  <th className={`${cell} py-[0.6mm] text-left`} style={line}>Subject</th>
+                  <th className={`${cell} py-[0.6mm] text-center`} style={line}>Date</th>
+                  <th className={`${cell} py-[0.6mm] text-center`} style={line}>Day</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((r) => (
+                  <tr key={r.date}>
+                    <td className={`${cell} overflow-hidden`} style={line}><div className="truncate">{r.subjects}</div></td>
+                    <td className={`${cell} text-center`} style={line}>{r.dateText}</td>
+                    <td className={`${cell} text-center`} style={line}>{r.day}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
 
           <footer className="mt-[1mm] flex shrink-0 items-end justify-between text-[9px] font-bold">
@@ -111,7 +121,7 @@ export function AdmitCard({
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={signatureUrl} alt="Principal's signature" className="h-[8mm] max-w-full object-contain" />
               ) : (
-                <span className="block h-[8mm] w-full border-b border-black" />
+                <span className="block h-[8mm] w-full border-b-[0.2mm] border-solid border-black" />
               )}
               PRINCIPAL
             </span>
