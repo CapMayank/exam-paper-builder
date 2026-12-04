@@ -121,17 +121,27 @@ export async function createExam(input: { name: string; examType: string; academ
   return loadExamView(exam.id);
 }
 
+/** Refuses edits to a circulated date sheet; unlock it (status back to Draft) first. */
+export async function assertEditable(examId: string): Promise<void> {
+  const exam = await prisma.exam.findUnique({ where: { id: examId }, select: { status: true } });
+  if (exam?.status === "CIRCULATED") throw new HttpError(409, "This date sheet is circulated. Unlock to edit.");
+}
+
 export async function updateExam(
   id: string,
   input: Partial<{ name: string; examType: string; academicSession: string; status: ExamStatus; signatureMode: SignatureMode; showInstructions: boolean; instructions: string }>,
   user: SessionUser,
 ) {
+  if (Object.keys(input).some((k) => k !== "status")) await assertEditable(id);
+  const before = input.status !== undefined ? await prisma.exam.findUnique({ where: { id }, select: { status: true } }) : null;
   await prisma.exam.update({ where: { id }, data: input });
   if (input.examType !== undefined || input.academicSession !== undefined) {
     const linked = await prisma.examSlot.findMany({ where: { examId: id, paperId: { not: null } }, select: { id: true } });
     for (const s of linked) await syncLinkedPaper(s.id, user, id);
   }
-  await recordAudit(user, "EXAM_UPDATE", "EXAM", id, input);
+  const statusChanged = input.status !== undefined && before?.status !== input.status;
+  const action = statusChanged ? (input.status === "CIRCULATED" ? "EXAM_CIRCULATE" : "EXAM_UNLOCK") : "EXAM_UPDATE";
+  await recordAudit(user, action, "EXAM", id, input);
   if (input.examType !== undefined || input.academicSession !== undefined) await linkFreePapers(id, user);
   return loadExamView(id);
 }
@@ -177,6 +187,7 @@ async function blockOf(examId: string, blockId: string) {
 }
 
 export async function addBlock(examId: string, input: { title: string; timeText: string }, user: SessionUser) {
+  await assertEditable(examId);
   const exam = await loadExamView(examId);
   const last = exam.blocks.reduce((m, b) => Math.max(m, b.position), -1);
   await prisma.examBlock.create({ data: { examId, title: input.title, timeText: input.timeText, position: last + 1 } });
@@ -185,6 +196,7 @@ export async function addBlock(examId: string, input: { title: string; timeText:
 }
 
 export async function deleteBlock(examId: string, blockId: string, user: SessionUser) {
+  await assertEditable(examId);
   const { exam, block } = await blockOf(examId, blockId);
   const rest = exam.blocks.filter((b) => b.id !== blockId);
   const released = await linkedPaperIds({ blockId });
@@ -209,6 +221,7 @@ export type BlockPatch =
   | { removeClass: string };
 
 export async function patchBlock(examId: string, blockId: string, patch: BlockPatch, user: SessionUser) {
+  await assertEditable(examId);
   const { exam, block } = await blockOf(examId, blockId);
   const fail = (msg: string | null) => {
     if (msg) throw new HttpError(400, msg);
@@ -353,6 +366,7 @@ export async function setCell(
   input: { blockId: string; className: string; date: string; subjects: string[] },
   user: SessionUser,
 ): Promise<{ exam: ExamView; ambiguousCandidates?: Candidate[] }> {
+  await assertEditable(examId);
   const { exam, block } = await blockOf(examId, input.blockId);
   if (!block.dates.includes(input.date)) throw new HttpError(400, "That date is not in this block");
   if (!block.classes.includes(input.className)) throw new HttpError(400, "That class is not in this block");

@@ -242,6 +242,7 @@ describe("exams API", () => {
 
     // instructions are off until turned on, and keep the text they are given
     expect(circulated.json).toMatchObject({ showInstructions: false, instructions: "" });
+    await as(ids.admin, () => patchExam(req("", "PATCH", { status: "DRAFT" }), p({ id: examId }))); // circulated sheets are locked
     const notes = await as<ExamView>(ids.admin, () =>
       patchExam(req("", "PATCH", { showInstructions: true, instructions: "Reach by 10:45 am.\nBring your ID card." }), p({ id: examId })),
     );

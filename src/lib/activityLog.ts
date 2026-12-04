@@ -54,6 +54,8 @@ const ACTION_TEXT: Record<string, string> = {
   EXAM_CREATE: "Created an exam",
   EXAM_UPDATE: "Changed an exam",
   EXAM_DELETE: "Deleted an exam",
+  EXAM_CIRCULATE: "Circulated a date sheet",
+  EXAM_UNLOCK: "Unlocked a date sheet for editing",
   EXAM_SLOT_PRINTED: "Marked a paper printed",
   EXAM_SLOT_UNPRINTED: "Unmarked a printed paper",
   CALCULATOR_ESTIMATE: "Ran the print-run calculator",
