@@ -112,7 +112,7 @@ export function EnrolmentTable({ examId, initial, dateSheetClasses, otherExams, 
         <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
           <table className="w-full table-fixed text-sm">
             <colgroup>
-              <col className="w-[15%]" /><col className="w-[16%]" /><col className="w-[16%]" /><col className="w-[22%]" /><col className="w-[18%]" /><col className="w-[8%]" /><col className="w-10" />
+              <col className="w-[12%]" /><col className="w-[19%]" /><col className="w-[19%]" /><col className="w-[20%]" /><col className="w-[14%]" /><col className="w-[8%]" /><col className="w-10" />
             </colgroup>
             <thead>
               <tr className="border-b border-slate-200 bg-slate-50 text-left text-xs font-semibold text-slate-600">

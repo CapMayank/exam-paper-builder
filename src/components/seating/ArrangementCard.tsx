@@ -31,6 +31,9 @@ export function ArrangementCard({ examId, arr, view, work, onWork, colors, onPat
   const confirm = useConfirm();
   const [busy, setBusy] = useState(false);
   const [patching, setPatching] = useState(0);
+  const [picked, setPicked] = useState<{ classes?: string[]; roomIds?: string[] } | null>(null);
+  const inFlight = useRef(0);
+  const patchChain = useRef<Promise<void>>(Promise.resolve());
   const [viewing, setViewing] = useState<string | null>(null);
   const [showOptions, setShowOptions] = useState(false);
   const [name, setName] = useState(arr.name);
@@ -50,6 +53,8 @@ export function ArrangementCard({ examId, arr, view, work, onWork, colors, onPat
     reloadRef.current = onReload;
   });
 
+  const pickedClasses = picked?.classes ?? arr.classes;
+  const pickedRooms = picked?.roomIds ?? arr.roomIds;
   const rooms = useMemo(() => arrangementRooms(arr, view.rooms), [arr, view.rooms]);
   const ranges = useMemo(() => classRanges(arr, view.classes), [arr, view.classes]);
   const taken = useMemo(() => takenRooms(arr, view), [arr, view]);
@@ -72,11 +77,20 @@ export function ArrangementCard({ examId, arr, view, work, onWork, colors, onPat
 
   const setOptions = (o: GenOptions) => onWork({ options: o, draft });
   const patch = async (p: Patch) => {
+    // Show the change at once and send patches one after another, so a quick
+    // second tick builds on the first instead of on the stale server copy.
+    if (p.classes || p.roomIds) setPicked((o) => ({ ...o, ...(p.classes ? { classes: p.classes } : {}), ...(p.roomIds ? { roomIds: p.roomIds } : {}) }));
+    inFlight.current += 1;
     setPatching((n) => n + 1);
     let ok = false;
+    const prev = patchChain.current;
+    const mine = prev.then(() => onPatch(arr.id, p)).then((r) => { ok = r; }, () => { ok = false; });
+    patchChain.current = mine;
     try {
-      ok = await onPatch(arr.id, p);
+      await mine;
     } finally {
+      inFlight.current -= 1;
+      if (inFlight.current === 0) setPicked(null);
       setPatching((n) => n - 1);
     }
     if (ok && draft && (p.classes || p.roomIds)) {
@@ -261,8 +275,8 @@ export function ArrangementCard({ examId, arr, view, work, onWork, colors, onPat
                   <input
                     type="checkbox"
                     disabled={!!owner || busy}
-                    checked={arr.classes.includes(c)}
-                    onChange={(e) => void patch({ classes: e.target.checked ? [...arr.classes, c] : arr.classes.filter((x) => x !== c) })}
+                    checked={pickedClasses.includes(c)}
+                    onChange={(e) => void patch({ classes: e.target.checked ? [...pickedClasses, c] : pickedClasses.filter((x) => x !== c) })}
                   />
                   <span className="h-2.5 w-2.5 rounded-sm border border-slate-400" style={{ background: colors[c] }} aria-hidden />
                   {c}
@@ -277,9 +291,9 @@ export function ArrangementCard({ examId, arr, view, work, onWork, colors, onPat
           <legend className="label">Rooms, in fill order</legend>
           {view.rooms.length === 0 && <p className="text-sm text-slate-500">Build rooms on the Rooms tab first.</p>}
           {view.rooms.map((r) => {
-            const on = arr.roomIds.includes(r.id);
+            const on = pickedRooms.includes(r.id);
             const by = taken.get(r.id);
-            const i = arr.roomIds.indexOf(r.id);
+            const i = pickedRooms.indexOf(r.id);
             return (
               <div key={r.id} className="flex items-center gap-2 text-sm" title={by && !on ? `Used by "${by}" at the same time` : undefined}>
                 <label className={`inline-flex flex-1 items-center gap-1.5 ${by && !on ? "text-slate-400" : "text-slate-700"}`}>
@@ -287,7 +301,7 @@ export function ArrangementCard({ examId, arr, view, work, onWork, colors, onPat
                     type="checkbox"
                     checked={on}
                     disabled={busy || (!!by && !on)}
-                    onChange={(e) => void patch({ roomIds: e.target.checked ? [...arr.roomIds, r.id] : arr.roomIds.filter((x) => x !== r.id) })}
+                    onChange={(e) => void patch({ roomIds: e.target.checked ? [...pickedRooms, r.id] : pickedRooms.filter((x) => x !== r.id) })}
                   />
                   {on && <span className="w-5 text-xs tabular-nums text-slate-500" title="Fill order">{i + 1}.</span>}
                   {r.name}
@@ -295,8 +309,8 @@ export function ArrangementCard({ examId, arr, view, work, onWork, colors, onPat
                 </label>
                 {on && (
                   <span className="flex gap-0.5">
-                    <button type="button" className="btn btn-sm btn-ghost btn-icon" aria-label={`Move ${r.name} earlier`} disabled={i === 0 || busy} onClick={() => void patch({ roomIds: shift(arr.roomIds, i, -1) })}><ArrowUp size={14} /></button>
-                    <button type="button" className="btn btn-sm btn-ghost btn-icon" aria-label={`Move ${r.name} later`} disabled={i === arr.roomIds.length - 1 || busy} onClick={() => void patch({ roomIds: shift(arr.roomIds, i, 1) })}><ArrowDown size={14} /></button>
+                    <button type="button" className="btn btn-sm btn-ghost btn-icon" aria-label={`Move ${r.name} earlier`} disabled={i === 0 || busy} onClick={() => void patch({ roomIds: shift(pickedRooms, i, -1) })}><ArrowUp size={14} /></button>
+                    <button type="button" className="btn btn-sm btn-ghost btn-icon" aria-label={`Move ${r.name} later`} disabled={i === pickedRooms.length - 1 || busy} onClick={() => void patch({ roomIds: shift(pickedRooms, i, 1) })}><ArrowDown size={14} /></button>
                   </span>
                 )}
               </div>
