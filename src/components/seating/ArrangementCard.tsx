@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle, ArrowDown, ArrowUp, Check, Shuffle, Trash2 } from "lucide-react";
+import { AlertTriangle, ArrowDown, ArrowUp, Check, Printer, Shuffle, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useConfirm, useToast } from "@/components/ui";
 import { api } from "@/lib/client";
@@ -9,6 +9,7 @@ import { generate } from "@/lib/seating/generate";
 import type { ArrangementView, SeatingView } from "@/lib/seating/server";
 import { arrangementRooms, blockDifference, classRanges, inputSignature, lastOptions, normalizeOptions, seatCount, shift, studentCount, takenRooms, toDraft, type Work } from "./arrangements";
 import { OptionsForm } from "./OptionsForm";
+import { parsePrintQuery, PRINT_KINDS, printUrl } from "./printPage";
 import { SeatEditor, type SaveStatus } from "./SeatEditor";
 import type { Assignment, GenOptions } from "@/lib/seating/types";
 
@@ -305,6 +306,27 @@ export function ArrangementCard({ examId, arr, view, work, onWork, colors, onPat
           <button type="button" className="btn btn-sm" aria-expanded={showOptions} onClick={() => setShowOptions((v) => !v)}>{showOptions ? "Hide options" : "Options"}</button>
           <button type="button" className="btn btn-primary btn-sm" onClick={doGenerate} disabled={busy}><Shuffle size={14} /> Generate</button>
           {draft && <button type="button" className="btn btn-primary btn-sm" onClick={() => void save()} disabled={busy || stale}><Check size={14} /> Save as Rev {nextNumber}</button>}
+          {shownRev ? (
+            <details className="relative">
+              <summary className="btn btn-sm cursor-pointer list-none"><Printer size={14} /> Print Rev {shownRev.number}</summary>
+              <div className="absolute left-0 z-20 mt-1 flex min-w-44 flex-col rounded-lg border border-slate-200 bg-white p-1 shadow-lg">
+                {PRINT_KINDS.map((k) => (
+                  <a
+                    key={k.kind}
+                    href={printUrl(examId, arr.id, { ...parsePrintQuery(`kind=${k.kind}`), rev: shownRev.number })}
+                    target="_blank"
+                    rel="noopener"
+                    className="rounded-md px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-100"
+                  >
+                    {k.label}
+                  </a>
+                ))}
+              </div>
+            </details>
+          ) : (
+            <button type="button" className="btn btn-sm" disabled title="Save the draft first"><Printer size={14} /> Print</button>
+          )}
+          {!shownRev && shown === "draft" && <span className="text-xs text-slate-500">Save the draft first</span>}
         </div>
         {showOptions && (
           <OptionsForm
