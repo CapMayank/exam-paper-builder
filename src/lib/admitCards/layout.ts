@@ -21,6 +21,13 @@ export function subjectRows(exam: ExamView, className: string): SubjectRow[] {
   });
 }
 
+/** Signature of everything the printed cards read from the date sheet, to detect changes since the preview. */
+export function cardDataKey(exam: ExamView, className: string | null): string {
+  const blocks = className ? exam.blocks.filter((b) => b.classes.includes(className)).map((b) => [b.classes.join("|"), b.timeText]) : [];
+  const slots = className ? exam.slots.filter((s) => s.className === className).map((s) => [s.subject, s.examDate]).sort() : [];
+  return JSON.stringify([exam.status, exam.signatureMode, blocks, slots]);
+}
+
 /** The timeText of the block holding the class, or null. */
 export function timingFor(exam: ExamView, className: string): string | null {
   return exam.blocks.find((b) => b.classes.includes(className))?.timeText ?? null;

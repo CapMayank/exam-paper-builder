@@ -6,7 +6,7 @@ export type Issue = {
   level: "block" | "warn";
   code:
     | "DRAFT" | "NO_PAPERS" | "MIXED_CLASSES" | "DUPLICATE_ROLL" | "NO_ROLL"
-    | "NO_NAME" | "NO_DOB" | "NO_PHOTO" | "NO_SIGNATURE" | "NO_STUDENTS";
+    | "NO_NAME" | "NO_DOB" | "NO_PHOTO" | "NO_PHOTO_FOLDER" | "NO_SIGNATURE" | "NO_STUDENTS";
   message: string;
   rows?: number[];
 };
@@ -57,7 +57,7 @@ export function checkAdmitCards(input: {
     issues.push({
       level: "block",
       code: "NO_PAPERS",
-      message: className ? `${className} has no papers on the date sheet` : "This class is not on the date sheet",
+      message: className ? `${className} has no papers on the date sheet` : "Choose the class from the dropdown",
     });
   }
   if (classValues.length > 1) {
@@ -97,10 +97,14 @@ export function checkAdmitCards(input: {
       issues.push({
         level: "warn",
         code: "NO_PHOTO",
-        message: `No photo for ${missing.length} ${plural(missing.length, "student", "students")}: ${plural(missing.length, "roll", "rolls")} ${missing.map((s) => s.roll).join(", ")}`,
+        message: `No photo for ${missing.length} ${plural(missing.length, "student", "students")}`,
         rows: missing.map((s) => s.row),
       });
     }
+  }
+
+  if (!photos && students.length > 0) {
+    issues.push({ level: "warn", code: "NO_PHOTO_FOLDER", message: "Photos folder not chosen — every card will print with an empty photo box" });
   }
 
   if (signatureMissing) {

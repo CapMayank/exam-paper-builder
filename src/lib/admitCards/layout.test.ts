@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ExamView } from "@/lib/exams/types";
-import { cutStackPages, matchClass, subjectRows, timingFor } from "./layout";
+import { cardDataKey, cutStackPages, matchClass, subjectRows, timingFor } from "./layout";
 
 function exam(): ExamView {
   const slot = (className: string, subject: string, examDate: string, blockId = "b1") => ({ className, subject, examDate, blockId });
@@ -56,5 +56,20 @@ describe("cutStackPages", () => {
     expect(cutStackPages(nums(8))).toEqual([[1, 3, 5, 7], [2, 4, 6, 8]]);
     expect(cutStackPages([])).toEqual([]);
     expect(cutStackPages([1])).toEqual([[1, null, null, null]]);
+  });
+});
+
+describe("cardDataKey", () => {
+  const base = () => ({ status: "CIRCULATED", signatureMode: "SIGNED", blocks: [{ id: "b1", title: "M", position: 0, timeText: "8 to 10", dates: [], classes: ["Class 10"] }], slots: [{ className: "Class 10", subject: "Hindi", examDate: "2026-12-10", blockId: "b1" }, { className: "Class 9", subject: "Maths", examDate: "2026-12-11", blockId: "b1" }] }) as unknown as ExamView;
+  it("is stable for unrelated changes and differs for card data", () => {
+    const k = cardDataKey(base(), "Class 10");
+    const other = base(); other.slots[1].subject = "Art";
+    expect(cardDataKey(other, "Class 10")).toBe(k);
+    const subj = base(); subj.slots[0].subject = "English";
+    const date = base(); date.slots[0].examDate = "2026-12-12";
+    const time = base(); time.blocks[0].timeText = "9 to 11";
+    const status = { ...base(), status: "DRAFT" } as unknown as ExamView;
+    const sig = { ...base(), signatureMode: "BLANK" } as unknown as ExamView;
+    for (const e of [subj, date, time, status, sig]) expect(cardDataKey(e, "Class 10")).not.toBe(k);
   });
 });

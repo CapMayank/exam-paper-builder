@@ -18,7 +18,7 @@ const pad2 = (n: number) => String(n).padStart(2, "0");
 
 function formatDob(c: Cell | undefined): string {
   if (typeof c === "number" && Number.isFinite(c)) {
-    const d = new Date(Date.UTC(1899, 11, 30) + Math.round(c) * 86400000);
+    const d = new Date(Date.UTC(1899, 11, 30) + Math.floor(c) * 86400000);
     return `${pad2(d.getUTCDate())}-${pad2(d.getUTCMonth() + 1)}-${d.getUTCFullYear()}`;
   }
   return text(c);

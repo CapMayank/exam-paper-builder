@@ -28,6 +28,10 @@ describe("parseStudents", () => {
     expect(r.students.map((s) => s.dob)).toEqual(["18-07-2010", "18-07-2010"]);
   });
 
+  it("floors a serial with a time fraction", () => {
+    expect(parseStudents([H, row({ 5: 40377.75 })]).students[0].dob).toBe("18-07-2010");
+  });
+
   it("orders photo keys: Picture_Path file name first, then padded DSC_NO", () => {
     const r = parseStudents([
       H,

@@ -22,7 +22,7 @@ function input(over: Partial<Parameters<typeof checkAdmitCards>[0]> = {}): Param
     students: [student(2, 1001), student(3, 1002)],
     classValues: ["10th"],
     rowIssues: [],
-    photos: null,
+    photos: new Map([["p1001", "p1001.jpg"], ["p1002", "p1002.jpg"]]),
     signatureMissing: false,
     ...over,
   };
@@ -32,7 +32,7 @@ const codes = (r: ReturnType<typeof checkAdmitCards>) => r.issues.map((i) => i.c
 
 describe("checkAdmitCards", () => {
   it("passes a clean input", () => {
-    expect(checkAdmitCards(input())).toEqual({ issues: [], matchedPhotos: 0, canPrint: true });
+    expect(checkAdmitCards(input())).toEqual({ issues: [], matchedPhotos: 2, canPrint: true });
   });
 
   it("blocks a draft exam", () => {
@@ -57,7 +57,7 @@ describe("checkAdmitCards", () => {
   it("blocks when the class has no papers or is unknown", () => {
     const r = checkAdmitCards(input({ className: "Class 9" }));
     expect(r.issues.find((i) => i.code === "NO_PAPERS")).toMatchObject({ level: "block", message: "Class 9 has no papers on the date sheet" });
-    expect(codes(checkAdmitCards(input({ className: null })))).toContain("NO_PAPERS");
+    expect(checkAdmitCards(input({ className: null })).issues.find((i) => i.code === "NO_PAPERS")?.message).toBe("Choose the class from the dropdown");
   });
 
   it("blocks zero students", () => {
@@ -88,16 +88,22 @@ describe("checkAdmitCards", () => {
     expect(r.matchedPhotos).toBe(0);
     expect(r.canPrint).toBe(true);
     expect(r.issues).toEqual([
-      { level: "warn", code: "NO_PHOTO", message: "No photo for 3 students: rolls 1001, 1004, 1009", rows: [2, 3, 4] },
+      { level: "warn", code: "NO_PHOTO", message: "No photo for 3 students", rows: [2, 3, 4] },
     ]);
   });
 
-  it("counts matched photos and skips the check when no folder picked", () => {
+  it("counts matched photos", () => {
     const photos = photoIndex(["p1001.jpg"]);
     const r = checkAdmitCards(input({ photos }));
     expect(r.matchedPhotos).toBe(1);
-    expect(r.issues[0]).toMatchObject({ code: "NO_PHOTO", message: "No photo for 1 student: roll 1002" });
-    expect(checkAdmitCards(input()).issues).toEqual([]);
+    expect(r.issues[0]).toMatchObject({ code: "NO_PHOTO", message: "No photo for 1 student" });
+  });
+
+  it("warns when the photos folder was never chosen, only if there are students", () => {
+    const r = checkAdmitCards(input({ photos: null }));
+    expect(r.issues).toEqual([{ level: "warn", code: "NO_PHOTO_FOLDER", message: "Photos folder not chosen — every card will print with an empty photo box" }]);
+    expect(r.canPrint).toBe(true);
+    expect(codes(checkAdmitCards(input({ students: [], photos: null })))).not.toContain("NO_PHOTO_FOLDER");
   });
 
   it("warns when the signature is missing", () => {

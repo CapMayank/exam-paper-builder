@@ -22,7 +22,7 @@ export function AdmitCard({
   photoUrl: string | null;
   signatureUrl: string | null;
 }) {
-  const font = rows.length > 7 ? "9.5px" : "11px";
+  const font = rows.length >= 7 ? "9.5px" : "11px";
   const cell = "border border-black px-[1.5mm]";
   const label = "text-[8.5px] font-bold uppercase text-slate-700";
   return (

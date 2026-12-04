@@ -8,7 +8,7 @@ import { AdmitSheets } from "@/components/admitCards/AdmitSheets";
 import { useExamsGate } from "@/components/exams/useExamsGate";
 import { EmptyState, Spinner, useToast } from "@/components/ui";
 import { checkAdmitCards, photoFor, photoIndex } from "@/lib/admitCards/checks";
-import { cutStackPages, matchClass, subjectRows, timingFor } from "@/lib/admitCards/layout";
+import { cardDataKey, cutStackPages, matchClass, subjectRows, timingFor } from "@/lib/admitCards/layout";
 import { parseStudents, type RowIssue, type Student } from "@/lib/admitCards/students";
 import { readFirstSheet } from "@/lib/admitCards/xlsx";
 import { api } from "@/lib/client";
@@ -16,6 +16,7 @@ import type { ExamView } from "@/lib/exams/types";
 
 type Parsed = { students: Student[]; classValues: string[]; rowIssues: RowIssue[] };
 const MAX_LISTED = 12;
+const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
 
 /** Admit cards for one class: the class workbook and photo folder are read in the browser and never uploaded. */
 export default function AdmitCardsPage({ params }: PageProps<"/exams/[id]/admit-cards">) {
@@ -139,8 +140,16 @@ export default function AdmitCardsPage({ params }: PageProps<"/exams/[id]/admit-
   const print = async () => {
     try {
       const fresh = await api<ExamView>(`/api/exams/${id}`);
-      setExam(fresh);
-      if (fresh.status === "DRAFT") return;
+      if (fresh.status === "DRAFT") {
+        setExam(fresh);
+        toast.error("Mark the date sheet circulated first");
+        return;
+      }
+      if (cardDataKey(fresh, className) !== cardDataKey(exam, className)) {
+        setExam(fresh);
+        toast.info("The date sheet changed. Check the preview and print again.");
+        return;
+      }
       window.print();
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Could not check the date sheet");
@@ -173,7 +182,9 @@ export default function AdmitCardsPage({ params }: PageProps<"/exams/[id]/admit-
     if (code === "DUPLICATE_ROLL") return nums.map((r) => { const s = byRow.get(r); return s ? `row ${r} · roll ${s.roll} · ${s.name}` : `row ${r}`; }).join("; ");
     if (code === "NO_PHOTO") {
       const rolls = nums.map((r) => byRow.get(r)?.roll).filter((x) => x !== undefined);
-      return rolls.length > MAX_LISTED ? `${rolls.slice(0, MAX_LISTED).join(", ")} +${rolls.length - MAX_LISTED} more` : null;
+      if (!rolls.length) return null;
+      const listed = `${plural(rolls.length, "Roll", "Rolls")} ${rolls.slice(0, MAX_LISTED).join(", ")}`;
+      return rolls.length > MAX_LISTED ? `${listed} +${rolls.length - MAX_LISTED} more` : listed;
     }
     return null;
   };
