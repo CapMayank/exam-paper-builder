@@ -1,7 +1,7 @@
 "use client";
 
 import { AlertTriangle, ArrowDown, ArrowUp, Check, Shuffle, Trash2 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useConfirm, useToast } from "@/components/ui";
 import { api } from "@/lib/client";
 import { repeatNeighbours } from "@/lib/seating/checks";
@@ -9,8 +9,8 @@ import { generate } from "@/lib/seating/generate";
 import type { ArrangementView, SeatingView } from "@/lib/seating/server";
 import { arrangementRooms, blockDifference, classRanges, inputSignature, lastOptions, normalizeOptions, seatCount, shift, studentCount, takenRooms, toDraft, type Work } from "./arrangements";
 import { OptionsForm } from "./OptionsForm";
-import { RevisionPreview } from "./RevisionPreview";
-import type { GenOptions } from "@/lib/seating/types";
+import { SeatEditor, type SaveStatus } from "./SeatEditor";
+import type { Assignment, GenOptions } from "@/lib/seating/types";
 
 type Patch = Partial<Pick<ArrangementView, "name" | "classes" | "roomIds" | "sameTimeAs" | "pins" | "keepApart">>;
 
@@ -37,6 +37,16 @@ export function ArrangementCard({ examId, arr, view, work, onWork, colors, onPat
     setNameFor(arr.name);
     setName(arr.name);
   }
+
+  const [edits, setEdits] = useState<{ revId: string; seats: Assignment } | null>(null);
+  const [saveStatus, setSaveStatus] = useState<{ revId: string; s: SaveStatus } | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pending = useRef<{ revId: string; seats: Assignment } | null>(null);
+  const chain = useRef<Promise<void>>(Promise.resolve());
+  const reloadRef = useRef(onReload);
+  useEffect(() => {
+    reloadRef.current = onReload;
+  });
 
   const rooms = useMemo(() => arrangementRooms(arr, view.rooms), [arr, view.rooms]);
   const ranges = useMemo(() => classRanges(arr, view.classes), [arr, view.classes]);
@@ -126,9 +136,53 @@ export function ArrangementCard({ examId, arr, view, work, onWork, colors, onPat
 
   // the preview target and the same-neighbours figure
   const previewRooms = shownRev ? shownRev.rooms : rooms;
-  const previewSeats = shown === "draft" ? (stale ? undefined : draft?.seats) : shownRev?.seats;
+  const previewSeats = shown === "draft" ? (stale ? undefined : draft?.seats) : shownRev ? (edits?.revId === shownRev.id ? edits.seats : shownRev.seats) : undefined;
   const base = shown === "draft" ? (current ?? arr.revisions[arr.revisions.length - 1] ?? null) : shownRev ? [...arr.revisions].reverse().find((r) => r.number < shownRev.number) ?? null : null;
   const repeat = previewSeats && base ? repeatNeighbours(previewRooms, base.seats, previewSeats, base.rooms) : null;
+
+  const editable = shownRev ? shownRev.number === arr.revisions.reduce((m, r) => Math.max(m, r.number), 0) || shownRev.id === arr.currentRevisionId : true;
+  const seatsUrl = (revId: string) => `/api/exams/${examId}/seating/arrangements/${arr.id}/revisions/${revId}`;
+
+  // saved revisions: edits show at once and are PATCHed 600 ms after the last one, one request at a time
+  const flush = () => {
+    timer.current = null;
+    chain.current = chain.current.then(async () => {
+      const p = pending.current;
+      if (!p) return;
+      pending.current = null;
+      try {
+        await api(seatsUrl(p.revId), { method: "PATCH", json: { seats: p.seats } });
+        if (pending.current) return;
+        setSaveStatus({ revId: p.revId, s: "saved" });
+        await reloadRef.current();
+        if (!pending.current) setEdits(null);
+      } catch (e) {
+        setSaveStatus({ revId: p.revId, s: "error" });
+        toast.error(e instanceof Error ? e.message : "Could not save the seat change");
+      }
+    });
+  };
+  const flushRef = useRef(flush);
+  useEffect(() => {
+    flushRef.current = flush;
+  });
+  useEffect(() => () => {
+    if (timer.current) {
+      clearTimeout(timer.current);
+      flushRef.current();
+    }
+  }, []);
+  const editRevision = (revId: string, next: Assignment) => {
+    pending.current = { revId, seats: next };
+    setEdits({ revId, seats: next });
+    setSaveStatus({ revId, s: "saving" });
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(flush, 600);
+  };
+  const editDraft = (next: Assignment) => {
+    if (draft) onWork({ options, draft: { ...draft, seats: next } });
+  };
+  const shownOptions = shown === "draft" ? draft?.options : shownRev?.options;
 
   const orderedRooms = [...arr.roomIds.map((id) => view.rooms.find((r) => r.id === id)).filter((r) => !!r), ...view.rooms.filter((r) => !arr.roomIds.includes(r.id))];
 
@@ -297,7 +351,20 @@ export function ArrangementCard({ examId, arr, view, work, onWork, colors, onPat
           </p>
         )}
         {previewSeats && (
-          <RevisionPreview classes={ranges} rooms={previewRooms} seats={previewSeats} pins={arr.pins} keepApart={arr.keepApart} colors={colors} />
+          <SeatEditor
+            key={shown ?? "none"}
+            classes={ranges}
+            rooms={previewRooms}
+            seats={previewSeats}
+            pins={arr.pins}
+            keepApart={arr.keepApart}
+            colors={colors}
+            options={shownOptions?.order ? shownOptions : undefined}
+            readOnly={!editable}
+            status={shownRev && saveStatus?.revId === shownRev.id ? saveStatus.s : null}
+            onChange={(next) => (shownRev ? editRevision(shownRev.id, next) : editDraft(next))}
+            onPinsChange={(pins) => void onPatch(arr.id, { pins })}
+          />
         )}
       </div>
     </article>

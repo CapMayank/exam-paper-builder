@@ -5,7 +5,7 @@ import { SEAT_H, SEAT_W, seatPoint, usableSeats } from "@/lib/seating/geometry";
 import type { Room, SeatRef, Table } from "@/lib/seating/types";
 import { canvasBox, snap, tableBounds, tableSize, type Box } from "./roomEdit";
 
-export type SeatLook = { label: string; color: string; outline?: "red" | "pin" };
+export type SeatLook = { label: string; color: string; outline?: "red" | "pin" | "focus"; /** Hover text, e.g. the full roll. */ title?: string };
 
 export type RoomCanvasProps = {
   tables: Table[];
@@ -18,8 +18,8 @@ export type RoomCanvasProps = {
   /** Free mode: called with the new table list while a table is dragged. */
   onChange?: (tables: Table[]) => void;
   onSeatPointer?: (s: SeatRef, e: ReactPointerEvent) => void;
-  /** Walk path: seats in order, drawn as a line through the seats. */
-  path?: SeatRef[];
+  /** Walk path: seats in order, drawn as a line through the seats. A list of lists draws one faint arrowed path per lane, with step numbers. */
+  path?: SeatRef[] | SeatRef[][];
   selectedId?: string | null;
   /** rows and free modes: a table was clicked (free: on pointer down). */
   onTableClick?: (id: string, e: ReactPointerEvent<SVGGElement>) => void;
@@ -30,7 +30,7 @@ export type RoomCanvasProps = {
 
 const WALL = 24;
 const INSET = 4;
-const OUTLINE = { red: "#dc2626", pin: "#4338ca" } as const;
+const OUTLINE = { red: "#dc2626", pin: "#4338ca", focus: "#f59e0b" } as const;
 
 type Drag = { id: string; dx: number; dy: number; box: Box };
 
@@ -111,13 +111,15 @@ export function RoomCanvas(props: RoomCanvasProps) {
     return { rect: { x: x - 4, y: wall.y + wall.h * 0.85 - dl / 2, w: 8, h: dl }, text: { x: doorSide === "left" ? x - 10 : x + 18, y: wall.y + wall.h * 0.85, r: doorSide === "left" ? -90 : 90 } };
   })();
 
-  const pathPoints = (path ?? [])
-    .map((ref) => {
-      const i = ref.lastIndexOf(":");
-      const t = tables.find((x) => x.id === ref.slice(0, i));
-      return t ? seatPoint(t, Number(ref.slice(i + 1))) : null;
-    })
-    .filter((p): p is { x: number; y: number } => !!p);
+  const pointOf = (ref: SeatRef) => {
+    const i = ref.lastIndexOf(":");
+    const t = tables.find((x) => x.id === ref.slice(0, i));
+    return t ? seatPoint(t, Number(ref.slice(i + 1))) : null;
+  };
+  const lanes: SeatRef[][] = !path?.length ? [] : Array.isArray(path[0]) ? (path as SeatRef[][]) : [path as SeatRef[]];
+  const arrowed = !!path?.length && Array.isArray(path[0]);
+  const lanePoints = lanes.map((l) => l.map(pointOf).filter((p): p is { x: number; y: number } => !!p));
+  const arrowId = `${gridId}-arrow`;
 
   return (
     <svg
@@ -192,6 +194,7 @@ export function RoomCanvas(props: RoomCanvasProps) {
                   style={{ cursor: seatsClickable ? "pointer" : undefined }}
                   onPointerDown={seatsClickable ? (e) => { e.stopPropagation(); onSeatPointer?.(ref, e); } : undefined}
                 >
+                  {look?.title && <title>{look.title}</title>}
                   <rect x={x} y={y} width={sw} height={sh} rx={4} fill={fill} stroke={stroke} strokeWidth={look?.outline ? 2.5 : 1.25} strokeDasharray={!isUsed && !blocked ? "3 3" : undefined} />
                   {blocked && (
                     <path d={`M ${x + 6} ${y + 6} L ${x + sw - 6} ${y + sh - 6} M ${x + sw - 6} ${y + 6} L ${x + 6} ${y + sh - 6}`} stroke="#64748b" strokeWidth={2} strokeLinecap="round" />
@@ -209,8 +212,26 @@ export function RoomCanvas(props: RoomCanvasProps) {
         );
       })}
 
-      {pathPoints.length > 1 && (
-        <polyline points={pathPoints.map((p) => `${p.x},${p.y}`).join(" ")} fill="none" stroke="#0f766e" strokeWidth={2} strokeDasharray="5 4" strokeLinejoin="round" pointerEvents="none" />
+      {arrowed && (
+        <defs>
+          <marker id={arrowId} viewBox="0 0 8 8" refX={6} refY={4} markerWidth={7} markerHeight={7} orient="auto-start-reverse">
+            <path d="M 0 0 L 8 4 L 0 8 z" fill="#0f766e" />
+          </marker>
+        </defs>
+      )}
+      {lanePoints.map((pts, li) =>
+        pts.length > 1 && !arrowed ? (
+          <polyline key={li} points={pts.map((p) => `${p.x},${p.y}`).join(" ")} fill="none" stroke="#0f766e" strokeWidth={2} strokeDasharray="5 4" strokeLinejoin="round" pointerEvents="none" />
+        ) : arrowed ? (
+          <g key={li} pointerEvents="none" opacity={0.55}>
+            {pts.slice(1).map((p, i) => (
+              <line key={i} x1={pts[i].x} y1={pts[i].y} x2={p.x} y2={p.y} stroke="#0f766e" strokeWidth={1.5} markerEnd={`url(#${arrowId})`} />
+            ))}
+            {pts.map((p, i) => (
+              <text key={i} x={p.x - SEAT_W / 2 + 9} y={p.y - SEAT_H / 2 + 11} fontSize={8} fontWeight={700} fill="#0f766e" textAnchor="middle">{i + 1}</text>
+            ))}
+          </g>
+        ) : null,
       )}
     </svg>
   );
