@@ -74,7 +74,7 @@ describe("generate", () => {
     expect(rolls).toEqual(["1001", "1002", "2001", "2002", "2003", "2004"]);
   });
 
-  it("inOrder fills Room 1 before Room 2; spread puts ~equal share of class 10 in each room", () => {
+  it("inOrder fills Room 1 before Room 2; spread also fills rooms before leaving seats empty", () => {
     const r1 = mkRoom("R1", "Room 1", 2, 2, 2), r2 = mkRoom("R2", "Room 2", 2, 2, 2);
     const classes = [cls("6", "1001", "1004"), cls("10", "7720701001", "7720701004")];
     const a = run(classes, [r1, r2]);
@@ -82,8 +82,9 @@ describe("generate", () => {
     expect(Object.keys(a.seats.R2 ?? {}).length).toBe(0);
     const b = run(classes, [r1, r2], { pairing: [["6"], ["10"]], placement: { "6": { mode: "inOrder", roomIds: [] }, "10": { mode: "spread", roomIds: [] } } });
     const is10 = (x: string) => x.length === 10;
-    expect(count(r1, b, is10)).toBe(2);
-    expect(count(r2, b, is10)).toBe(2);
+    // class 10 is alone in its lane: Room 1's 4 lane seats are filled first, no empty seats in the middle of the plan
+    expect(count(r1, b, is10)).toBe(4);
+    expect(count(r2, b, is10)).toBe(0);
     expect(count(r1, b, (x) => !is10(x))).toBe(4);
     expect(count(r2, b, (x) => !is10(x))).toBe(0);
   });
@@ -321,23 +322,30 @@ describe("invalid pins (F2)", () => {
     expect(gaps).toBeGreaterThan(0);
   });
 
-  it("spread classes are spread over the whole room, with gaps, instead of a block of tables", () => {
+  it("spread classes sharing a lane take turns along it instead of sitting on tables one after another", () => {
     const r = mkRoom("R1", "Room 1", 4, 3, 2);
-    const classes = [cls("6", "601", "604"), cls("7", "701", "704")];
+    const classes = [cls("6", "601", "606"), cls("7", "701", "706"), cls("8", "801", "806"), cls("9", "901", "906")];
     const placement = Object.fromEntries(classes.map((c) => [c.className, { mode: "spread" as const, roomIds: [] }]));
     const res = run(classes, [r], { lanes: 2, placement });
     expect(res.unseated).toEqual([]);
     expect(sameClassNeighbours(r, res, classes)).toBe(0);
+    const cm = rollClassMap(classes);
     const lane = laneOf(r.layout.tables, 2);
     for (const l of [0, 1]) {
       const seats = walkSeats(r.layout.tables, [...lane].filter(([, x]) => x === l).map(([s]) => s), { walk: "col", corner: "frontLeft" });
-      const used = seats.map((s, i) => (res.seats.R1[s] ? i : -1)).filter((i) => i >= 0);
-      expect(used.length).toBe(4);
-      // 4 students over 12 seats: every third seat, not the first four in a row
-      expect(used).toEqual([0, 3, 6, 9]);
-      // and the rolls still run in order along the walk
-      const rolls = used.map((i) => res.seats.R1[seats[i]]);
-      expect(rolls).toEqual([...rolls].sort());
+      const cs = seats.map((s) => cm.get(res.seats.R1[s]));
+      expect(cs.every(Boolean)).toBe(true); // the room is full, no gaps
+      for (let i = 1; i < cs.length; i++) expect(cs[i]).not.toBe(cs[i - 1]); // the two classes alternate
     }
+  });
+
+  it("spread classes fill every room but the last, so empty seats only collect at the end", () => {
+    const classes = [cls("6", "601", "645"), cls("7", "701", "745"), cls("8", "801", "845")];
+    const rooms = Array.from({ length: 4 }, (_, i) => mkRoom(`r${i}`, `Room ${i}`, 4, 3, 3)); // 144 seats, 135 students
+    const placement = Object.fromEntries(classes.map((c) => [c.className, { mode: "spread" as const, roomIds: [] }]));
+    const res = run(classes, rooms, { lanes: 3, placement });
+    expect(res.unseated).toEqual([]);
+    for (const r of rooms.slice(0, 3)) expect(Object.keys(res.seats[r.id]).length).toBe(36);
+    for (const r of rooms) expect(sameClassNeighbours(r, res, classes)).toBe(0);
   });
 });

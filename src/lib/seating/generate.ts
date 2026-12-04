@@ -156,31 +156,33 @@ export function generate(input: Input): GenResult {
   };
 
   // Fill each lane: classes in queue order, each taking its quota from the lane's free seats.
-  const quotaOf = (c: string, ctx: RoomCtx, ri: number, lane: number, free: number) => {
-    const left = rolls.get(c)!.length;
-    if (options.placement[c]?.mode !== "spread") return Math.min(free, left);
-    const remaining = ctxs.slice(ri).filter((x) => allowedIn(c, x)).reduce((n, x) => n + x.laneSeats[lane].length, 0);
-    return Math.min(Math.ceil((left * ctx.laneSeats[lane].length) / Math.max(1, remaining)), left);
-  };
   /**
    * Spread classes: instead of each class taking a block of tables one after another, the seats of the lane are
-   * dealt out so every class's students are spread evenly over the room, with gaps between them when the room is
-   * not full. Returns false (and does nothing) when the lane holds a class filled in order.
+   * dealt out so every class's students are spread over the room. Returns false (and does nothing) when the lane holds a class filled in order.
    */
   const spreadLane = (ctx: RoomCtx, ri: number, lane: number, queue: string[], occ?: Map<SeatRef, string>): boolean => {
     if (queue.some((c) => options.placement[c]?.mode !== "spread")) return false;
     const free = walkSeats(ctx.tables, ctx.laneSeats[lane].filter((s) => ctx.avail.has(s)), options.order);
+    // Fill the lane's seats in this room completely (no empty seats in the middle of the plan): the lane's classes
+    // share them in proportion to the students each still has, so every class still reaches every room and the
+    // empty seats collect in the last room(s).
+    const eligible = queue.filter((c) => rolls.get(c)!.length && allowedIn(c, ctx));
+    const laneLeft = eligible.reduce((n, c) => n + rolls.get(c)!.length, 0);
+    const fill = Math.min(free.length, laneLeft);
     const want = new Map<string, number>();
-    let room = free.length;
-    for (const c of queue) {
-      if (!rolls.get(c)!.length || !allowedIn(c, ctx) || room <= 0) continue;
-      const q = Math.min(quotaOf(c, ctx, ri, lane, room), room);
-      if (q > 0) { want.set(c, q); room -= q; }
+    if (fill) {
+      const exact = eligible.map((c) => (fill * rolls.get(c)!.length) / laneLeft);
+      const base = exact.map(Math.floor);
+      let spare = fill - base.reduce((n, x) => n + x, 0);
+      const byRemainder = eligible.map((_, i) => i).sort((a, b) => exact[b] - base[b] - (exact[a] - base[a]) || a - b);
+      for (const i of byRemainder) { if (!spare) break; base[i]++; spare--; }
+      eligible.forEach((c, i) => { if (base[i] > 0) want.set(c, base[i]); });
     }
     const total = [...want.values()].reduce((n, x) => n + x, 0);
     if (!total) return true;
-    // evenly spaced seats over the lane, then dealt to the classes so each one is spread out too
-    const slots = Array.from({ length: total }, (_, k) => free[Math.floor((k * free.length) / total)]);
+    // the first seats along the walk (any empty ones end up at the back), dealt to the classes in turn so each
+    // class is spread over the room instead of sitting on tables one after another
+    const slots = free.slice(0, total);
     const got = new Map<string, SeatRef[]>([...want.keys()].map((c) => [c, []]));
     slots.forEach((s, j) => {
       let best = "", score = -Infinity;
