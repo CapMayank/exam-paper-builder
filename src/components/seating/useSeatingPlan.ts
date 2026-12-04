@@ -9,7 +9,7 @@ import type { ArrangementView, SeatingView } from "@/lib/seating/server";
 import type { Assignment, GenOptions, Pin } from "@/lib/seating/types";
 import { arrangementRooms, blockDifference, classRanges, inputSignature, lastOptions, normalizeOptions, seatCount, studentCount, takenRooms, toDraft, type Work } from "./arrangements";
 import type { SaveStatus } from "./SeatEditor";
-import { fillPlacement, initialOptions, startClassCandidates } from "./wizard";
+import { fillPlacement, initialOptions, newMix, startClassCandidates } from "./wizard";
 
 export type Patch = Partial<Pick<ArrangementView, "name" | "classes" | "roomIds" | "sameTimeAs" | "pins" | "keepApart">>;
 
@@ -115,7 +115,10 @@ export function useSeatingPlan({ examId, arr, view, work, onWork, onPatch, onRel
     [previewSeats, ranges, previewRooms, arr.keepApart, arr.pins, taken],
   );
 
-  /** Make a draft. `shuffle` rotates the start class so the result differs from what is shown. Returns whether it worked. */
+  /**
+   * Make a draft. Each run deals the classes' roll runs to the rooms in a new random order (`mix`), so students
+   * move between rooms; `shuffle` also makes sure the result differs from what is shown. Returns whether it worked.
+   */
   const doGenerate = async (shuffle = false): Promise<boolean> => {
     if (patching) return false;
     if (!rooms.length) {
@@ -127,7 +130,7 @@ export function useSeatingPlan({ examId, arr, view, work, onWork, onPatch, onRel
       return false;
     }
     try {
-      let o = options;
+      let o: GenOptions = shuffle || options.mix == null ? { ...options, mix: newMix() } : options;
       let result = generate({ classes: ranges, rooms, options: o, pins: arr.pins, keepApart: arr.keepApart });
       if (shuffle) {
         if (draft && !stale && JSON.stringify(draft.seats) !== JSON.stringify(generate({ classes: ranges, rooms, options, pins: arr.pins, keepApart: arr.keepApart }).seats)) {
@@ -136,8 +139,9 @@ export function useSeatingPlan({ examId, arr, view, work, onWork, onPatch, onRel
         }
         const before = JSON.stringify(previewSeats ?? result.seats);
         let first: { o: GenOptions; r: typeof result } | null = null;
-        for (const c of startClassCandidates(arr.classes, options.startClass)) {
-          const tryOptions = { ...options, startClass: c };
+        // a new room mix first (a few tries), then also rotate the start class
+        const tries: GenOptions[] = [o, { ...options, mix: newMix() }, { ...options, mix: newMix() }, ...startClassCandidates(arr.classes, options.startClass).map((c) => ({ ...options, startClass: c, mix: newMix() }))];
+        for (const tryOptions of tries) {
           const r = generate({ classes: ranges, rooms, options: tryOptions, pins: arr.pins, keepApart: arr.keepApart });
           first ??= { o: tryOptions, r };
           if (JSON.stringify(r.seats) !== before) {

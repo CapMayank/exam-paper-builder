@@ -252,4 +252,50 @@ describe("invalid pins (F2)", () => {
     if (four.unseated.length) expect(four.relaxed.at(-1)).toMatch(/no seat although \d+ seats are empty/);
     for (const r of rooms) expect(sameClassNeighbours(r, four, classes)).toBe(0);
   });
+
+  it("mix deals each spread class's roll runs to the rooms in a seeded order, keeping every seat's class", () => {
+    const classes = [cls("6", "601", "648"), cls("7", "701", "748"), cls("8", "801", "848")];
+    const rooms = Array.from({ length: 4 }, (_, i) => mkRoom(`r${i}`, `Room ${i}`, 4, 3, 3));
+    const placement = Object.fromEntries(classes.map((c) => [c.className, { mode: "spread" as const, roomIds: [] }]));
+    const plain = run(classes, rooms, { lanes: 3, placement });
+    const cm = rollClassMap(classes);
+    const rangeOf = (res: GenResult, room: string, c: string) => Object.values(res.seats[room]).filter((r) => cm.get(r) === c).sort();
+    const ranges = (res: GenResult) => rooms.map((r) => classes.map((c) => rangeOf(res, r.id, c.className)[0]).join(","));
+    const seen = new Set<string>();
+    for (const mix of [1, 2, 3, 4, 5, 6]) {
+      const res = run(classes, rooms, { lanes: 3, placement, mix });
+      expect(run(classes, rooms, { lanes: 3, placement, mix })).toEqual(res); // same seed, same seating
+      expect(res.unseated).toEqual([]);
+      for (const r of rooms) {
+        expect(sameClassNeighbours(r, res, classes)).toBe(0);
+        // every seat keeps its class
+        for (const [s, roll] of Object.entries(plain.seats[r.id])) expect(cm.get(res.seats[r.id][s])).toBe(cm.get(roll));
+        // each class is one unbroken run in each room
+        for (const c of classes) {
+          const nums = rangeOf(res, r.id, c.className).map(Number);
+          expect(nums.at(-1)! - nums[0]).toBe(nums.length - 1);
+        }
+        // inside a room the order follows the seats as before (lowest roll where the lowest was)
+        const before = Object.entries(plain.seats[r.id]).sort((a, b) => a[1].localeCompare(b[1])).map(([st]) => st);
+        for (const c of classes) {
+          const mine = before.filter((st) => cm.get(plain.seats[r.id][st]) === c.className).map((st) => res.seats[r.id][st]);
+          expect(mine).toEqual([...mine].sort());
+        }
+      }
+      seen.add(ranges(res).join("|"));
+    }
+    expect(seen.size).toBeGreaterThan(1); // different seeds move students between rooms
+  });
+
+  it("mix leaves classes filled in order and pinned rolls alone", () => {
+    const classes = [cls("6", "601", "636"), cls("7", "701", "736")];
+    const rooms = Array.from({ length: 2 }, (_, i) => mkRoom(`r${i}`, `Room ${i}`, 3, 3, 2));
+    const pins: Pin[] = [{ roll: "601", roomId: "r1", seat: rooms[1].layout.tables[0].id + ":0" }];
+    const plain = run(classes, rooms, { placement: { "6": { mode: "spread", roomIds: [] }, "7": { mode: "inOrder", roomIds: [] } } }, pins);
+    for (const mix of [1, 2, 3, 4]) {
+      const res = run(classes, rooms, { mix, placement: { "6": { mode: "spread", roomIds: [] }, "7": { mode: "inOrder", roomIds: [] } } }, pins);
+      expect(res.seats.r1[pins[0].seat]).toBe("601");
+      for (const r of rooms) for (const [s, roll] of Object.entries(plain.seats[r.id])) if (roll.startsWith("7")) expect(res.seats[r.id][s]).toBe(roll);
+    }
+  });
 });

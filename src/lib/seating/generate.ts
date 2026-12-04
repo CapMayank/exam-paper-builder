@@ -225,6 +225,7 @@ export function generate(input: Input): GenResult {
     }
   }
 
+  if (options.mix != null) mixRooms(ctxs.map((x) => x.room.id), seats, rollClass, pinned, options);
   resolveKeepApart(ctxs, seats, classes, pinned, keepApart, relaxed);
 
   const unseated = queues.flat().flatMap((c) => rolls.get(c)!);
@@ -233,6 +234,63 @@ export function generate(input: Input): GenResult {
     relaxed.push(`${unseated.length} ${unseated.length === 1 ? "student has" : "students have"} no seat although ${freeLeft} ${freeLeft === 1 ? "seat is" : "seats are"} empty: the free seats are next to their own class. Try mixing fewer classes per bench, or allow same-class neighbours in More choices.`);
   }
   return { seats, unseated, relaxed };
+}
+
+/** Small seeded generator (mulberry32), so the same seed always gives the same seating. */
+function rng(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/**
+ * Cross-room shuffle. Every seat keeps its class (so mixing, neighbours and counts do not change), but for each
+ * class that is spread over the rooms, the runs of rolls are dealt to the rooms in a seeded random order, each
+ * class with its own order. Every room still holds one unbroken run per class, so the lists stay tidy.
+ * Classes filled "in order" and pinned rolls are left alone.
+ */
+function mixRooms(roomIds: string[], seats: Assignment, rollClass: Map<Roll, string>, pinned: Set<Roll>, options: GenOptions) {
+  const runs = new Map<string, { room: string; seats: SeatRef[]; rolls: Roll[] }[]>();
+  for (const room of roomIds) {
+    const byClass = new Map<string, [SeatRef, Roll][]>();
+    for (const [s, r] of Object.entries(seats[room] ?? {})) {
+      const c = rollClass.get(r);
+      if (!c || pinned.has(r) || (options.placement[c]?.mode ?? "inOrder") === "inOrder") continue;
+      byClass.set(c, [...(byClass.get(c) ?? []), [s, r]]);
+    }
+    for (const [c, list] of byClass) {
+      list.sort((a, b) => compareRoll(a[1], b[1])); // the seat holding the lowest roll gets the lowest roll again
+      runs.set(c, [...(runs.get(c) ?? []), { room, seats: list.map((x) => x[0]), rolls: list.map((x) => x[1]) }]);
+    }
+  }
+  for (const [c, list] of [...runs].sort((a, b) => a[0].localeCompare(b[0]))) {
+    if (list.length < 2) continue;
+    const descending = { ...options.order, ...options.classOrder[c] }.descending;
+    const all = list.flatMap((x) => x.rolls).sort(compareRoll);
+    if (descending) all.reverse();
+    let h = options.mix! >>> 0;
+    for (const ch of c) h = Math.imul(h ^ ch.charCodeAt(0), 0x01000193) >>> 0;
+    const rand = rng(h);
+    const order = list.map((_, i) => i);
+    for (let i = order.length - 1; i > 0; i--) {
+      const j = Math.floor(rand() * (i + 1));
+      [order[i], order[j]] = [order[j], order[i]];
+    }
+    let k = 0;
+    for (const i of order) {
+      const run = list[i];
+      const mine = all.slice(k, k + run.seats.length);
+      k += run.seats.length;
+      mine.sort(compareRoll); // keep the room's own seat order: the seat that had the lowest roll gets the lowest
+
+      run.seats.forEach((s, n) => { seats[run.room][s] = mine[n]; });
+    }
+  }
 }
 
 /** Swap a roll of a keep-apart pair with the nearest same-class roll in its room that separates the pair. */

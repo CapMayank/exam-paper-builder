@@ -60,6 +60,9 @@ export function fillPlacement(options: GenOptions, classes: string[]): GenOption
   return { ...options, placement };
 }
 
+/** A fresh seed for the cross-room shuffle (GenOptions.mix). */
+export const newMix = (): number => Math.floor(Math.random() * 2 ** 31);
+
 /** Start classes to try for "Shuffle again": every class after the current one, wrapping round, current last. */
 export function startClassCandidates(classes: string[], current: string | null): (string | null)[] {
   if (classes.length < 2) return [null];

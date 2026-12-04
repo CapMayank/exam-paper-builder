@@ -20,6 +20,8 @@ export type GenOptions = {
   roomOrder: string[];
   leftover: "onePerTable" | "gapSeat" | "allowSame";
   startClass: string | null;
+  /** Seed for the cross-room shuffle: which room gets which run of each spread class's rolls. Absent = rooms in order. */
+  mix?: number;
 };
 export type Pin = { roll: Roll; roomId: string; seat: SeatRef };
 export type KeepApart = [Roll, Roll];
