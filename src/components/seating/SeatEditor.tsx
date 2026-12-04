@@ -110,6 +110,7 @@ export function SeatEditor({ rooms, classes, seats, pins, readOnly, onChange, on
     const isPop = pop && pop.at.roomId === roomId && pop.at.seat === s;
     return {
       label: shortRoll(roll),
+      roll,
       color: (cls && colors[cls]) || "#e2e8f0",
       title: cls ? `${roll} (${cls})` : roll,
       outline: focus.has(k) || foundKeys.has(k) || isPop ? "focus" : red.has(k) ? "red" : pinned.has(k) ? "pin" : undefined,

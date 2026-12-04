@@ -179,8 +179,8 @@ export function LayoutSheets({ header, classes, rooms, seats, colors, colour, do
                   const roll = here[s];
                   if (!roll) return null;
                   const c = classOf.get(roll);
-                  if (!c) return { label: shortRoll(roll), color: "#fff" };
-                  return colour ? { label: shortRoll(roll), color: colors[c] ?? "#fff" } : { label: `${codes[c]}·${shortRoll(roll)}`, color: "#fff" };
+                  if (!c) return { label: shortRoll(roll), roll, title: roll, color: "#fff" };
+                  return colour ? { label: shortRoll(roll), roll, title: roll, color: colors[c] ?? "#fff" } : { label: `${codes[c]}·${shortRoll(roll)}`, roll, labelPrefix: `${codes[c]}·`, title: roll, color: "#fff" };
                 }}
               />
             </div>

@@ -2,10 +2,22 @@
 
 import { useId, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { SEAT_H, SEAT_W, seatPoint, usableSeats } from "@/lib/seating/geometry";
+import { rollLabels } from "@/lib/seating/labels";
 import type { Room, SeatRef, Table } from "@/lib/seating/types";
 import { canvasBox, snap, tableBounds, tableSize, type Box } from "./roomEdit";
 
-export type SeatLook = { label: string; color: string; outline?: "red" | "pin" | "focus"; /** Hover text, e.g. the full roll. */ title?: string };
+export type SeatLook = {
+  /** Text shown when `roll` is not given. */
+  label: string;
+  color: string;
+  outline?: "red" | "pin" | "focus";
+  /** Hover text, e.g. the full roll. */
+  title?: string;
+  /** Full roll: the canvas shows its shortest suffix (3+ digits) that is unique among the rolls seated in this room. */
+  roll?: string;
+  /** Shown before the short roll, e.g. a class code on black-and-white prints. */
+  labelPrefix?: string;
+};
 
 export type RoomCanvasProps = {
   tables: Table[];
@@ -84,6 +96,19 @@ export function RoomCanvas(props: RoomCanvasProps) {
     setFrozen(null);
     if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
   };
+
+  // seat labels: shortest roll suffix that is unique among the rolls seated in this room
+  const looks = new Map<SeatRef, SeatLook>();
+  if (seatFill) {
+    for (const t of tables) {
+      for (const i of usableSeats(t)) {
+        const look = seatFill(`${t.id}:${i}`);
+        if (look) looks.set(`${t.id}:${i}`, look);
+      }
+    }
+  }
+  const short = rollLabels([...looks.values()].flatMap((l) => (l.roll ? [l.roll] : [])));
+  const textOf = (l: SeatLook) => (l.roll ? `${l.labelPrefix ?? ""}${short.get(l.roll) ?? l.roll}` : l.label);
 
   const seatsClickable = !!onSeatPointer && (mode === "seats" || mode === "view");
 
@@ -180,7 +205,8 @@ export function RoomCanvas(props: RoomCanvasProps) {
               const c = seatPoint(t, i);
               const blocked = t.blocked.includes(i);
               const isUsed = used.has(i);
-              const look = isUsed ? seatFill?.(ref) ?? null : null;
+              const look = isUsed ? looks.get(ref) ?? null : null;
+              const text = look ? textOf(look) : "";
               const fill = blocked ? "#e2e8f0" : !isUsed ? "#f8fafc" : look ? look.color : "#e0e7ff";
               const stroke = look?.outline ? OUTLINE[look.outline] : blocked ? "#94a3b8" : isUsed ? "#6366f1" : "#cbd5e1";
               const x = c.x - SEAT_W / 2 + INSET;
@@ -200,8 +226,8 @@ export function RoomCanvas(props: RoomCanvasProps) {
                     <path d={`M ${x + 6} ${y + 6} L ${x + sw - 6} ${y + sh - 6} M ${x + sw - 6} ${y + 6} L ${x + 6} ${y + sh - 6}`} stroke="#64748b" strokeWidth={2} strokeLinecap="round" />
                   )}
                   {look && (
-                    <text x={c.x} y={c.y} textAnchor="middle" dominantBaseline="central" fontSize={9} fontWeight={600} fill="#0f172a" pointerEvents="none">
-                      {look.label}
+                    <text x={c.x} y={c.y} textAnchor="middle" dominantBaseline="central" fontSize={text.length <= 4 ? 9 : text.length === 5 ? 7.5 : 6.5} fontWeight={600} fill="#0f172a" pointerEvents="none">
+                      {text}
                     </text>
                   )}
                 </g>
