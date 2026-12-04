@@ -410,6 +410,7 @@ export function ArrangementCard({ examId, arr, view, work, onWork, colors, onPat
             pins={arr.pins}
             keepApart={arr.keepApart}
             colors={colors}
+            taken={taken}
             options={shownOptions?.order ? shownOptions : undefined}
             readOnly={!editable}
             status={shownRev && saveStatus?.revId === shownRev.id ? saveStatus.s : null}

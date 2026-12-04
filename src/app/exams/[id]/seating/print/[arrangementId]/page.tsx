@@ -4,7 +4,7 @@ import { AlertTriangle, ArrowLeft, Lock, Printer } from "lucide-react";
 import Link from "next/link";
 import { use, useEffect, useMemo, useState } from "react";
 import { useExamsGate } from "@/components/exams/useExamsGate";
-import { classRanges } from "@/components/seating/arrangements";
+import { classRanges, takenRooms } from "@/components/seating/arrangements";
 import { assignClassColors } from "@/components/seating/classColors";
 import { headerText, parsePrintQuery, PRINT_KINDS, printQueryString, type PrintQuery } from "@/components/seating/printPage";
 import { AbsenteeSheets, ClassListSheet, LayoutSheets, PRINT_CSS, RoomListSheet } from "@/components/seating/PrintSheets";
@@ -50,8 +50,8 @@ export default function SeatingPrintPage({ params }: { params: Promise<{ id: str
   const ranges = useMemo(() => (arr && view ? classRanges(arr, view.classes) : []), [arr, view]);
   const colors = useMemo(() => assignClassColors(view?.classes.map((c) => c.className) ?? [], ranges.map((c) => c.className)), [view, ranges]);
   const problems = useMemo(
-    () => (arr && rev ? checkArrangement({ classes: ranges, rooms: rev.rooms, seats: rev.seats, keepApart: arr.keepApart, pins: arr.pins }) : []),
-    [arr, rev, ranges],
+    () => (arr && rev && view ? checkArrangement({ classes: ranges, rooms: rev.rooms, seats: rev.seats, keepApart: arr.keepApart, pins: arr.pins, taken: takenRooms(arr, view) }) : []),
+    [arr, rev, ranges, view],
   );
 
   if (gate.state === "forbidden") {

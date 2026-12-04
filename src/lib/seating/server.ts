@@ -193,7 +193,7 @@ export async function deleteRoom(examId: string, roomId: string, user: SessionUs
     const current = a.revisions.find((r) => r.id === a.currentRevisionId);
     const uses = (r?: { roomsSnapshotJson: string } | null) => !!r && parse<Room[]>(r.roomsSnapshotJson, []).some((x) => x.id === roomId);
     if (uses(newest) || uses(current)) {
-      throw new HttpError(409, `"${room.name}" is used by a revision of "${a.name}". Remove it from that arrangement's revisions first, or keep the room.`);
+      throw new HttpError(409, `"${room.name}" is used by the current or newest revision of "${a.name}". Make a newer revision without it current first.`);
     }
   }
   const touched = arrangements.filter((a) => list(a.roomIdsJson).includes(roomId) || parse<Pin[]>(a.pinsJson, []).some((p) => p.roomId === roomId));
@@ -346,7 +346,8 @@ export async function deleteArrangement(examId: string, id: string, user: Sessio
 
 export async function saveRevision(examId: string, arrId: string, input: { options: GenOptions; seats: Assignment }, user: SessionUser) {
   const a = await findArrangement(examId, arrId);
-  const rooms = await prisma.seatingRoom.findMany({ where: { examId, id: { in: list(a.roomIdsJson) } }, orderBy: { position: "asc" } });
+  const order = list(a.roomIdsJson);
+  const rooms = (await prisma.seatingRoom.findMany({ where: { examId, id: { in: order } } })).sort((x, y) => order.indexOf(x.id) - order.indexOf(y.id));
   const number = a.revisions.reduce((m, r) => Math.max(m, r.number), 0) + 1;
   const rev = await prisma.seatingRevision
     .create({

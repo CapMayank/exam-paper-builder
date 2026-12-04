@@ -54,7 +54,10 @@ function rows(classes: ClassRange[], rooms: Room[], seats: Assignment, by: "clas
   return out;
 }
 
-export const classWise = (classes: ClassRange[], rooms: Room[], seats: Assignment): RangeRow[] => rows(classes, rooms, seats, "class");
+export const classWise = (classes: ClassRange[], rooms: Room[], seats: Assignment): RangeRow[] => {
+  const idx = new Map(classes.map((c, i) => [c.className, i]));
+  return rows(classes, rooms, seats, "class").sort((a, b) => idx.get(a.className)! - idx.get(b.className)! || compareRoll(a.from, b.from));
+};
 export const roomWise = (classes: ClassRange[], rooms: Room[], seats: Assignment): RangeRow[] => rows(classes, rooms, seats, "room");
 
 export function absenteeGroups(classes: ClassRange[], rooms: Room[], seats: Assignment) {

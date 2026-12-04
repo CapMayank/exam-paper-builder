@@ -13,8 +13,10 @@ function validSeats(room: Room): Set<SeatRef> {
 
 export function checkArrangement(input: {
   classes: ClassRange[]; rooms: Room[]; seats: Assignment; keepApart: KeepApart[]; pins: Pin[];
+  /** roomId -> name of another arrangement at the same time that also uses the room */
+  taken?: Map<string, string>;
 }): Problem[] {
-  const { classes, rooms, seats, keepApart, pins } = input;
+  const { classes, rooms, seats, keepApart, pins, taken } = input;
   const out: Problem[] = [];
   const classOf = rollClassMap(classes);
   const roomName = new Map(rooms.map((r) => [r.id, r.name]));
@@ -25,6 +27,14 @@ export function checkArrangement(input: {
   const where = new Map<Roll, { roomId: string; seat: SeatRef }[]>();
   for (const [roomId, m] of Object.entries(seats)) {
     for (const [seat, roll] of Object.entries(m)) where.set(roll, [...(where.get(roll) ?? []), { roomId, seat }]);
+  }
+
+  // ROOM_CLASH
+  for (const room of rooms) {
+    const by = taken?.get(room.id);
+    if (by) {
+      out.push({ level: "error", code: "ROOM_CLASH", rooms: [room.id], message: `${room.name} is also used by "${by}" at the same time` });
+    }
   }
 
   // UNSEATED

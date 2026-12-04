@@ -65,3 +65,11 @@ describe("lists", () => {
     expect(formatRange({ className: "A", roomId: "r", roomName: "R", from: "1", to: "9", count: 9, except: ["4", "5"], also: [] })).toBe("1–9 (except 4, 5)");
   });
 });
+
+describe("classWise ordering (F8)", () => {
+  it("orders a class's rows by roll, not by room order", () => {
+    const seats: Assignment = { r1: seatsOf([`${P}04`, `${P}05`, `${P}06`]), r2: seatsOf([`${P}01`, `${P}02`, `${P}03`]) };
+    const rows = classWise([A], rooms, seats);
+    expect(rows.map((r) => r.roomId)).toEqual(["r2", "r1"]);
+  });
+});

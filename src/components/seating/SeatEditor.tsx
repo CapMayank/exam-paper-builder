@@ -19,7 +19,7 @@ type Ghost = { x: number; y: number; label: string; color: string };
 type Pop = { at: SeatAt; roll: Roll; x: number; y: number };
 
 /** Visual editor for a draft or a revision: room drawings, drag to swap or move, pins, checks, search and walk order. */
-export function SeatEditor({ rooms, classes, seats, pins, readOnly, onChange, onPinsChange, keepApart = [], colors, options, status = null }: {
+export function SeatEditor({ rooms, classes, seats, pins, readOnly, onChange, onPinsChange, taken, keepApart = [], colors, options, status = null }: {
   rooms: Room[];
   classes: ClassRange[];
   seats: Assignment;
@@ -30,10 +30,11 @@ export function SeatEditor({ rooms, classes, seats, pins, readOnly, onChange, on
   keepApart?: KeepApart[];
   colors: Record<string, string>;
   /** Walk order for the "Show order" arrows. Without it the toggle is hidden. */
+  taken?: Map<string, string>;
   options?: Pick<GenOptions, "lanes" | "order" | "classOrder">;
   status?: SaveStatus;
 }) {
-  const problems = useMemo(() => checkArrangement({ classes, rooms, seats, keepApart, pins }), [classes, rooms, seats, keepApart, pins]);
+  const problems = useMemo(() => checkArrangement({ classes, rooms, seats, keepApart, pins, taken }), [classes, rooms, seats, keepApart, pins, taken]);
   const owner = useMemo(() => ownerOfRoll(classes), [classes]);
   const counts = useMemo(() => classCounts(classes, rooms, seats), [classes, rooms, seats]);
 

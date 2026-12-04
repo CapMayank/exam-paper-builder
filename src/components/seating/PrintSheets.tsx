@@ -16,7 +16,7 @@ export const PRINT_CSS = `
 .print-sheet.portrait { width: 210mm; page: portrait-a4; }
 .print-sheet.landscape { width: 297mm; page: landscape-a4; }
 .print-sheet thead { display: table-header-group; }
-.print-sheet tr, .print-sheet tbody.keep { break-inside: avoid; }
+.print-sheet table table tr, .print-sheet tbody.keep { break-inside: avoid; }
 @media print {
   html, body { -webkit-print-color-adjust: exact; print-color-adjust: exact; background: #fff !important; }
   .print-sheet { padding: 0; margin: 0; box-shadow: none; break-after: page; }

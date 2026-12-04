@@ -115,3 +115,10 @@ describe("repeatNeighbours", () => {
     expect(repeatNeighbours([r1], prev, a, wide)).toEqual({ pairs: 1, total: 2, percent: 50 });
   });
 });
+
+describe("ROOM_CLASH (F4)", () => {
+  it("errors when another same-time arrangement uses a room of the revision", () => {
+    const p = base(good, { taken: new Map([["r2", "Class 7 sitting"]]) });
+    expect(p).toEqual([{ level: "error", code: "ROOM_CLASH", rooms: ["r2"], message: 'Room 2 is also used by "Class 7 sitting" at the same time' }]);
+  });
+});
