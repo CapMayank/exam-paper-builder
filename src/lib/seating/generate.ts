@@ -249,9 +249,11 @@ function rng(seed: number): () => number {
 }
 
 /**
- * Cross-room shuffle. Every seat keeps its class (so mixing, neighbours and counts do not change), but for each
- * class that is spread over the rooms, the runs of rolls are dealt to the rooms in a seeded random order, each
- * class with its own order. Every room still holds one unbroken run per class, so the lists stay tidy.
+ * Cross-room shuffle. Every seat keeps its class (so mixing, neighbours and counts do not change); for each class
+ * that is spread over the rooms, its rolls are dealt to the rooms again with a seed, each class differently:
+ * - scatter (default): roll by roll at random, so a room gets e.g. 603, 611, 640 (gaps in between);
+ * - scatter false: in unbroken runs, the runs going to the rooms in a random order (tidy lists).
+ * Inside a room the seat that held the lowest roll gets the lowest roll again, so the walk order stays.
  * Classes filled "in order" and pinned rolls are left alone.
  */
 function mixRooms(roomIds: string[], seats: Assignment, rollClass: Map<Roll, string>, pinned: Set<Roll>, options: GenOptions) {
@@ -264,30 +266,41 @@ function mixRooms(roomIds: string[], seats: Assignment, rollClass: Map<Roll, str
       byClass.set(c, [...(byClass.get(c) ?? []), [s, r]]);
     }
     for (const [c, list] of byClass) {
-      list.sort((a, b) => compareRoll(a[1], b[1])); // the seat holding the lowest roll gets the lowest roll again
+      list.sort((a, b) => compareRoll(a[1], b[1]));
       runs.set(c, [...(runs.get(c) ?? []), { room, seats: list.map((x) => x[0]), rolls: list.map((x) => x[1]) }]);
     }
   }
+  const scatter = options.scatter !== false;
   for (const [c, list] of [...runs].sort((a, b) => a[0].localeCompare(b[0]))) {
     if (list.length < 2) continue;
-    const descending = { ...options.order, ...options.classOrder[c] }.descending;
-    const all = list.flatMap((x) => x.rolls).sort(compareRoll);
-    if (descending) all.reverse();
     let h = options.mix! >>> 0;
     for (const ch of c) h = Math.imul(h ^ ch.charCodeAt(0), 0x01000193) >>> 0;
     const rand = rng(h);
-    const order = list.map((_, i) => i);
-    for (let i = order.length - 1; i > 0; i--) {
-      const j = Math.floor(rand() * (i + 1));
-      [order[i], order[j]] = [order[j], order[i]];
+    const shuffled = <T,>(xs: T[]): T[] => {
+      const out = [...xs];
+      for (let i = out.length - 1; i > 0; i--) {
+        const j = Math.floor(rand() * (i + 1));
+        [out[i], out[j]] = [out[j], out[i]];
+      }
+      return out;
+    };
+    const all = list.flatMap((x) => x.rolls).sort(compareRoll);
+    if (scatter) {
+      const deck = shuffled(all);
+      let k = 0;
+      for (const run of list) {
+        const mine = deck.slice(k, k + run.seats.length).sort(compareRoll);
+        k += run.seats.length;
+        run.seats.forEach((s, n) => { seats[run.room][s] = mine[n]; });
+      }
+      continue;
     }
+    if ({ ...options.order, ...options.classOrder[c] }.descending) all.reverse();
     let k = 0;
-    for (const i of order) {
+    for (const i of shuffled(list.map((_, n) => n))) {
       const run = list[i];
-      const mine = all.slice(k, k + run.seats.length);
+      const mine = all.slice(k, k + run.seats.length).sort(compareRoll);
       k += run.seats.length;
-      mine.sort(compareRoll); // keep the room's own seat order: the seat that had the lowest roll gets the lowest
-
       run.seats.forEach((s, n) => { seats[run.room][s] = mine[n]; });
     }
   }

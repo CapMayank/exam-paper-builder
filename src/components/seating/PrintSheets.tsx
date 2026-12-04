@@ -67,10 +67,11 @@ const TD = "border border-black px-[2mm] py-[1mm] text-[10pt]";
 const NUM = "tabular-nums";
 
 function Exceptions({ r }: { r: RangeRow }) {
-  if (!r.except.length && !r.also.length) return null;
+  if (!r.list && !r.except.length && !r.also.length) return null;
   return (
     <tr>
       <td colSpan={5} className="border border-black px-[2mm] py-[0.5mm] text-[8.5pt] italic">
+        {r.list && <>Roll numbers: {r.list}.</>}
         {r.except.length > 0 && <>Except {r.except.join(", ")}. </>}
         {r.also.length > 0 && <>Also {r.also.join(", ")}.</>}
       </td>

@@ -1,7 +1,15 @@
 import { compareRoll, expandClass } from "./rolls";
 import type { Assignment, ClassRange, Room, Roll } from "./types";
 
-export type RangeRow = { className: string; roomId: string; roomName: string; from: Roll; to: Roll; count: number; except: Roll[]; also: Roll[] };
+/** `list` is set when the rolls are scattered (shuffled over the rooms): every roll here, short runs joined, e.g. "603, 611–612, 640". */
+export type RangeRow = { className: string; roomId: string; roomName: string; from: Roll; to: Roll; count: number; except: Roll[]; also: Roll[]; list?: string };
+
+const mainText = (r: Pick<RangeRow, "from" | "to" | "except" | "also">): string => {
+  let s = r.from === r.to ? r.from : `${r.from}–${r.to}`;
+  if (r.except.length) s += ` (except ${r.except.join(", ")})`;
+  if (r.also.length) s += ` · also ${r.also.join(", ")}`;
+  return s;
+};
 
 /**
  * Main run = the longest stretch of the class's rolls (in class order) seated in the room.
@@ -33,10 +41,16 @@ function rowFor(c: ClassRange, order: Roll[], room: Room, seats: Assignment): Ra
 
   const except = order.slice(best.start, best.end + 1).filter((r) => !here.has(r));
   const also = idx.filter((i) => i < best.start || i > best.end).map((i) => order[i]);
-  return {
+  const row: RangeRow = {
     className: c.className, roomId: room.id, roomName: room.name,
     from: order[best.start], to: order[best.end], count: idx.length, except, also,
   };
+  // Scattered rolls (e.g. 603, 611, 640): more exceptions than half the rolls here, so list them instead.
+  const list = segs.map((g) => (g.n === 1 ? order[g.start] : g.n === 2 ? `${order[g.start]}, ${order[g.end]}` : `${order[g.start]}–${order[g.end]}`)).join(", ");
+  if (except.length + also.length > idx.length / 2) {
+    return { ...row, from: order[idx[0]], to: order[idx[idx.length - 1]], except: [], also: [], list };
+  }
+  return row;
 }
 
 function rows(classes: ClassRange[], rooms: Room[], seats: Assignment, by: "class" | "room"): RangeRow[] {
@@ -75,8 +89,5 @@ export function absenteeGroups(classes: ClassRange[], rooms: Room[], seats: Assi
 }
 
 export function formatRange(r: RangeRow): string {
-  let s = r.from === r.to ? r.from : `${r.from}–${r.to}`;
-  if (r.except.length) s += ` (except ${r.except.join(", ")})`;
-  if (r.also.length) s += ` · also ${r.also.join(", ")}`;
-  return s;
+  return r.list ?? mainText(r);
 }

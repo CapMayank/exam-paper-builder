@@ -22,6 +22,8 @@ export type GenOptions = {
   startClass: string | null;
   /** Seed for the cross-room shuffle: which room gets which run of each spread class's rolls. Absent = rooms in order. */
   mix?: number;
+  /** With mix: deal a spread class's rolls one by one at random (gaps inside a room) instead of in unbroken runs. Absent = true. */
+  scatter?: boolean;
 };
 export type Pin = { roll: Roll; roomId: string; seat: SeatRef };
 export type KeepApart = [Roll, Roll];
