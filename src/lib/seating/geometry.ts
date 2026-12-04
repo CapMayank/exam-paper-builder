@@ -76,13 +76,33 @@ function cluster(values: number[], tol: number): number[] {
   return rank;
 }
 
+/**
+ * tableCol per table: the reference row (most tables; tie -> widest, then frontmost) gets 0..n-1 by x;
+ * every other table takes the column of the nearest reference table centre.
+ */
+function tableCols(tables: Table[], tcx: number[]): number[] {
+  if (!tables.length) return [];
+  const rowOf = cluster(tables.map((t) => t.y), SEAT_H / 2);
+  const rows = new Map<number, number[]>();
+  tables.forEach((_, i) => rows.set(rowOf[i], [...(rows.get(rowOf[i]) ?? []), i]));
+  const width = (idx: number[]) => Math.max(...idx.map((i) => tcx[i])) - Math.min(...idx.map((i) => tcx[i]));
+  const ref = [...rows.entries()].sort(
+    ([ra, a], [rb, b]) => b.length - a.length || width(b) - width(a) || ra - rb,
+  )[0][1].slice().sort((a, b) => tcx[a] - tcx[b]);
+  return tcx.map((x) => {
+    let best = 0;
+    ref.forEach((ri, k) => { if (Math.abs(tcx[ri] - x) < Math.abs(tcx[ref[best]] - x)) best = k; });
+    return best;
+  });
+}
+
 export function gridOf(tables: Table[]): Map<SeatRef, GridCell> {
   const seats: { t: Table; i: number; x: number; y: number }[] = [];
   for (const t of tables) for (const i of usableSeats(t)) seats.push({ t, i, ...seatPoint(t, i) });
 
   const rowRank = cluster(seats.map((s) => s.y), SEAT_H / 2);
   const tcx = tables.map((t) => (t.rot === 90 ? t.x + SEAT_W / 2 : t.x + (t.seats * SEAT_W) / 2));
-  const tcRank = cluster(tcx, SEAT_W);
+  const tcRank = tableCols(tables, tcx);
 
   const byRow = new Map<number, number[]>();
   seats.forEach((_, k) => byRow.set(rowRank[k], [...(byRow.get(rowRank[k]) ?? []), k]));

@@ -62,6 +62,17 @@ describe("gridOf", () => {
     const g = gridOf(ts);
     for (const [k, v] of base) expect(g.get(k)).toMatchObject({ row: v.row, tableCol: v.tableCol });
   });
+  it("short centred front row joins the columns it stands in front of", () => {
+    const full = { tables: [{ seats: 3 }, { seats: 3 }, { seats: 3 }] };
+    const ts = buildRows([{ tables: [{ seats: 1 }, { seats: 1 }] }, full, full, full, full]);
+    const g = gridOf(ts);
+    const colsOf = (ids: string[]) => ids.map((id) => g.get(`${id}:0`)!.tableCol);
+    for (let r = 0; r < 4; r++) {
+      const ids = ts.slice(2 + r * 3, 5 + r * 3).map((x) => x.id);
+      expect(colsOf(ids)).toEqual([0, 1, 2]);
+    }
+    for (const c of colsOf([ts[0].id, ts[1].id])) expect([0, 1, 2]).toContain(c);
+  });
   it("only includes usable seats", () => {
     const g = gridOf([t({ seats: 3, blocked: [1] })]);
     expect([...g.keys()]).toEqual(["t:0", "t:2"]);
