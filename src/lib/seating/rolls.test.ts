@@ -26,6 +26,11 @@ describe("expandClass", () => {
 });
 
 describe("validateEnrolment", () => {
+  it("refuses more than MAX_TOTAL students across all classes", () => {
+    const big = Array.from({ length: 6 }, (_, i) => cls(`C${i}`, String(10000 + i * 2000), String(10000 + i * 2000 + 1999)));
+    expect(validateEnrolment(big).map((x) => x.code)).toEqual(["TOO_MANY"]);
+    expect(validateEnrolment(big.slice(0, 5))).toEqual([]);
+  });
   it("accepts a clean enrolment", () => {
     expect(validateEnrolment([cls("6", "1001", "1050"), cls("7", "1051", "1090")])).toEqual([]);
   });

@@ -88,7 +88,9 @@ function buildQueues(input: Input, size: Map<string, number>, first: Map<string,
  * same-class neighbours or unresolved keep-apart pairs are needed; rooms with a pinned student are always used.
  */
 export function generate(input: Input): GenResult {
-  const base = generateIn(input);
+  // the lane split depends only on the classes, not on the rooms, so it is worked out once and reused below
+  const memo: { queues?: string[][] } = {};
+  const base = generateIn(input, memo);
   if (base.unseated.length) return base;
   const { classes, rooms, options } = input;
   const byId = new Map(rooms.map((r) => [r.id, r]));
@@ -108,7 +110,7 @@ export function generate(input: Input): GenResult {
     const drop = order.slice(order.length - k);
     if (drop.some((id) => pinnedRooms.has(id))) break;
     if (keep.reduce((n, id) => n + capacity(id), 0) < students) break;
-    const r = generateIn({ ...input, options: { ...options, roomOrder: [...keep, ...options.roomOrder.filter((id) => options.roomRules[id]?.skip)] } });
+    const r = generateIn({ ...input, options: { ...options, roomOrder: [...keep, ...options.roomOrder.filter((id) => options.roomRules[id]?.skip)] } }, memo);
     if (r.unseated.length || cost(r) > cost(base)) break;
     const names = drop.map((id) => byId.get(id)!.name);
     best = { ...r, relaxed: [...r.relaxed, `${names.join(", ")} ${names.length === 1 ? "is" : "are"} not needed: everyone fits in the other rooms`] };
@@ -116,7 +118,7 @@ export function generate(input: Input): GenResult {
   return best;
 }
 
-function generateIn(input: Input): GenResult {
+function generateIn(input: Input, memo: { queues?: string[][] } = {}): GenResult {
   const { classes, rooms, options, keepApart } = input;
   const seats: Assignment = {};
   const relaxed: string[] = [];
@@ -139,7 +141,7 @@ function generateIn(input: Input): GenResult {
   }
   const size = new Map([...rolls].map(([c, r]) => [c, r.length]));
   const first = new Map(classes.map((c) => [c.className, expandClass(c)[0]]));
-  const queues = buildQueues(input, size, first);
+  const queues = (memo.queues ??= buildQueues(input, size, first));
 
   // Rooms: usable seats minus pinned seats, capped by maxSeats, grouped by lane.
   const ctxs: RoomCtx[] = [];
@@ -334,7 +336,8 @@ function rng(seed: number): () => number {
  * that is spread over the rooms, its unbroken runs of rolls go to the rooms in a seeded random order, each class
  * differently (a room gets e.g. 601 to 605 on one shuffle, 630 to 634 on the next).
  * Inside a room the seat that held the lowest roll gets the lowest roll again, so the walk order stays.
- * Classes filled "in order" and pinned rolls are left alone.
+ * Classes filled "in order" and pinned rolls are left alone. A pinned roll also ends a run: the rolls on either
+ * side of it move as two separate runs, so they may land in different rooms.
  */
 function mixRooms(roomIds: string[], seats: Assignment, rollClass: Map<Roll, string>, pinned: Set<Roll>, options: GenOptions) {
   const runs = new Map<string, { room: string; seats: SeatRef[]; rolls: Roll[] }[]>();

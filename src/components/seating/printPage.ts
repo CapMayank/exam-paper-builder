@@ -57,7 +57,7 @@ export type PrintHeader = { exam: string; arrangement: string; title: string | n
 export function headerText(i: { examName: string; arrangementName: string; revision: number; title: string; today: string }): PrintHeader {
   return {
     exam: i.examName,
-    arrangement: `${i.arrangementName} · Rev ${i.revision}`,
+    arrangement: `${i.arrangementName} · Version ${i.revision}`,
     title: i.title.trim() || null,
     printed: `Printed ${printedOn(i.today)}`,
   };

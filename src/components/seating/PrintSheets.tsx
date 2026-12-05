@@ -147,10 +147,11 @@ export function RoomListSheet({ header, classes, rooms, seats }: Common) {
         <thead>
           <tr>{["Room", "Class", "Roll from", "Roll to", "Count"].map((c) => <th key={c} className={TH}>{c}</th>)}</tr>
         </thead>
+        {/* one tbody per room, so a room and its total are not split over two pages */}
         {byRoom.map(({ room, rows: rs }) => (
-          <Fragment key={room.id}>
+          <tbody key={room.id} className="keep">
             {rs.map((r, i) => (
-              <tbody key={r.className} className="keep">
+              <Fragment key={r.className}>
                 <tr>
                   <td className={`${TD} font-bold`}>{i === 0 ? room.name : ""}</td>
                   <td className={TD}>{r.className}</td>
@@ -159,15 +160,13 @@ export function RoomListSheet({ header, classes, rooms, seats }: Common) {
                   <td className={`${TD} ${NUM} text-right`}>{r.count}</td>
                 </tr>
                 <Exceptions r={r} />
-              </tbody>
+              </Fragment>
             ))}
-            <tbody className="keep">
-              <tr>
-                <td colSpan={4} className={`${TD} bg-slate-50 text-right font-bold`}>{room.name} total</td>
-                <td className={`${TD} ${NUM} bg-slate-50 text-right font-bold`}>{rs.reduce((n, r) => n + r.count, 0)}</td>
-              </tr>
-            </tbody>
-          </Fragment>
+            <tr>
+              <td colSpan={4} className={`${TD} bg-slate-50 text-right font-bold`}>{room.name} total</td>
+              <td className={`${TD} ${NUM} bg-slate-50 text-right font-bold`}>{rs.reduce((n, r) => n + r.count, 0)}</td>
+            </tr>
+          </tbody>
         ))}
       </table>
     </Sheet>

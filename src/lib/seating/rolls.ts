@@ -1,6 +1,8 @@
 import type { ClassRange, Problem, Roll } from "./types";
 
 export const MAX_RANGE = 2000;
+/** Most students one exam can seat, all classes together. */
+export const MAX_TOTAL = 10000;
 
 const DIGITS = /^\d+$/;
 
@@ -60,6 +62,9 @@ export function validateEnrolment(cs: ClassRange[]): Problem[] {
       if (odd !== undefined) err("LENGTH_MISMATCH", `${c.className}: the extra roll ${odd} must have ${c.from.length} digits, like the rest of the class.`, [odd]);
     }
   }
+
+  const total = usable.reduce((n, c) => n + Number(rangeSize(c)) + c.extra.length, 0);
+  if (total > MAX_TOTAL) err("TOO_MANY", `All classes together have about ${total} students. One exam can seat at most ${MAX_TOTAL}.`);
 
   // Overlaps between classes (only classes that expanded cleanly, same length).
   const seen = new Map<Roll, string>();

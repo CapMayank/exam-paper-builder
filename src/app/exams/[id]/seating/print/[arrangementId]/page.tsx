@@ -35,7 +35,7 @@ export default function SeatingPrintPage({ params }: { params: Promise<{ id: str
 
   useEffect(() => {
     if (gate.state !== "allowed") return;
-    const fail = (e: unknown) => setLoadError(e instanceof Error ? e.message : "Could not load the arrangement");
+    const fail = (e: unknown) => setLoadError(e instanceof Error ? e.message : "Could not load the seating plan");
     api<ExamView>(`/api/exams/${id}`).then(setExam, fail);
     api<SeatingView>(`/api/exams/${id}/seating`).then(setView, fail);
   }, [gate.state, id]);
@@ -64,7 +64,7 @@ export default function SeatingPrintPage({ params }: { params: Promise<{ id: str
   if (loadError) {
     return (
       <main className="mx-auto max-w-lg p-10">
-        <EmptyState icon={Lock} title="This arrangement could not be opened" description={loadError} action={<Link href={`/exams/${id}/seating?tab=arrangements`} className="btn btn-secondary">Back to seating</Link>} />
+        <EmptyState icon={Lock} title="This seating plan could not be opened" description={loadError} action={<Link href={`/exams/${id}/seating?tab=arrangements`} className="btn btn-secondary">Back to seating</Link>} />
       </main>
     );
   }
@@ -81,7 +81,7 @@ export default function SeatingPrintPage({ params }: { params: Promise<{ id: str
       <main className="mx-auto max-w-lg p-10">
         <EmptyState
           icon={Lock}
-          title={!arr ? "Arrangement not found" : "Revision not found"}
+          title={!arr ? "Seating plan not found" : "Version not found"}
           description={!arr ? "It may have been deleted." : "Save the draft first, or pick a revision that exists."}
           action={<Link href={back} className="btn btn-secondary">Back to seating</Link>}
         />
@@ -112,9 +112,9 @@ export default function SeatingPrintPage({ params }: { params: Promise<{ id: str
               <ArrowLeft size={16} /> Back to seating
             </Link>
             <span className="font-display font-semibold text-slate-800">{arr.name}</span>
-            <select className="input h-8 py-0 text-sm" aria-label="Revision" value={rev.number} onChange={(e) => set({ rev: Number(e.target.value) })}>
+            <select className="input h-8 py-0 text-sm" aria-label="Version" value={rev.number} onChange={(e) => set({ rev: Number(e.target.value) })}>
               {arr.revisions.map((r) => (
-                <option key={r.id} value={r.number}>Rev {r.number}{r.id === arr.currentRevisionId ? " (current)" : ""}</option>
+                <option key={r.id} value={r.number}>Version {r.number}{r.id === arr.currentRevisionId ? " (in use)" : ""}</option>
               ))}
             </select>
             <div className="inline-flex rounded-lg bg-slate-100 p-0.5" role="group" aria-label="Printout">
@@ -153,7 +153,7 @@ export default function SeatingPrintPage({ params }: { params: Promise<{ id: str
 
       {errors.length > 0 ? (
         <div className="mx-auto mt-8 max-w-2xl rounded-xl border border-red-200 bg-red-50 p-5 text-red-900" role="alert">
-          <p className="flex items-center gap-2 font-semibold"><AlertTriangle size={18} /> Rev {rev.number} has problems, so it cannot be printed.</p>
+          <p className="flex items-center gap-2 font-semibold"><AlertTriangle size={18} /> Version {rev.number} has problems, so it cannot be printed.</p>
           <ul className="mt-2 list-disc space-y-1 pl-5 text-sm">
             {errors.map((p, i) => <li key={i}>{p.message}</li>)}
           </ul>

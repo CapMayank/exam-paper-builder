@@ -201,22 +201,32 @@ export function useSeatingPlan({ examId, arr, view, work, onWork, onPatch, onRel
   const editable = shownRev ? shownRev.number === arr.revisions.reduce((m, r) => Math.max(m, r.number), 0) || shownRev.id === arr.currentRevisionId : true;
   const seatsUrl = (revId: string) => `/api/exams/${examId}/seating/arrangements/${arr.id}/revisions/${revId}`;
 
-  // saved versions: edits show at once and are PATCHed 600 ms after the last one, one request at a time
-  const flush = () => {
+  // saved versions: edits show at once and are PATCHed 600 ms after the last one, one request at a time.
+  // A save that fails for a passing reason (no network, server busy) is kept and tried again after 5 s;
+  // one the server refuses (4xx) is not retried, since it would fail the same way.
+  const flush = (keepalive = false) => {
     timer.current = null;
     chain.current = chain.current.then(async () => {
       const p = pending.current;
       if (!p) return;
       pending.current = null;
       try {
-        await api(seatsUrl(p.revId), { method: "PATCH", json: { seats: p.seats } });
+        await api(seatsUrl(p.revId), { method: "PATCH", json: { seats: p.seats }, keepalive });
         if (pending.current) return;
         setSaveStatus({ revId: p.revId, s: "saved" });
         await reloadRef.current();
         if (!pending.current) setEdits(null);
       } catch (e) {
+        const status = (e as { status?: number }).status;
+        const passing = status === undefined || status >= 500;
         setSaveStatus({ revId: p.revId, s: "error" });
-        toast.error(e instanceof Error ? e.message : "Could not save the seat change");
+        if (passing && !pending.current) {
+          pending.current = p;
+          if (!timer.current && !keepalive) timer.current = setTimeout(() => flushRef.current(), 5000);
+          toast.error("Could not save the seat change. Trying again in a few seconds…");
+        } else {
+          toast.error(e instanceof Error ? e.message : "Could not save the seat change");
+        }
       }
     });
   };
@@ -224,11 +234,10 @@ export function useSeatingPlan({ examId, arr, view, work, onWork, onPatch, onRel
   useEffect(() => {
     flushRef.current = flush;
   });
+  // leaving the wizard: send what is waiting at once; keepalive lets the request finish after the page moves on
   useEffect(() => () => {
-    if (timer.current) {
-      clearTimeout(timer.current);
-      flushRef.current();
-    }
+    if (timer.current) clearTimeout(timer.current);
+    if (pending.current) flushRef.current(true);
   }, []);
   const editRevision = (revId: string, next: Assignment) => {
     if (pending.current && pending.current.revId !== revId) {
@@ -259,7 +268,8 @@ export function useSeatingPlan({ examId, arr, view, work, onWork, onPatch, onRel
       draftRef.current = { ...d, signature: sigFor(options, pins) };
       onWork({ options, draft: draftRef.current });
     }
-    void onPatch(arr.id, { pins });
+    // through the same queue as class and room changes, so the two never cross
+    void patch({ pins });
   };
 
   return {

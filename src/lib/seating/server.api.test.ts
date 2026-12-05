@@ -175,6 +175,20 @@ describe("exam seating API", () => {
     expect(v.arrangements.find((x) => x.id === a)!.sameTimeAs).toEqual([]);
   });
 
+  it("lets only one of two simultaneous same-time plans take a room", async () => {
+    const roomB = await room("Race hall");
+    const x = await arrangement("Race X", []);
+    const y = await arrangement("Race Y", []);
+    expect((await as(admin, () => patchArrangement(req("PATCH", { sameTimeAs: [y] }), p({ id: examId, arrId: x })))).status).toBe(200);
+    await Promise.all([
+      as(admin, () => patchArrangement(req("PATCH", { roomIds: [roomB] }), p({ id: examId, arrId: x }))),
+      as(admin, () => patchArrangement(req("PATCH", { roomIds: [roomB] }), p({ id: examId, arrId: y }))),
+    ]).catch(() => null);
+    const v = await view();
+    const holders = v.arrangements.filter((a) => (a.id === x || a.id === y) && a.roomIds.includes(roomB));
+    expect(holders.length).toBeLessThanOrEqual(1);
+  });
+
   it("keeps sameTimeAs symmetric", async () => {
     const x = await arrangement("Link X", []);
     const y = await arrangement("Link Y", []);
@@ -235,7 +249,7 @@ describe("exam seating API", () => {
       rev2 = saved.json.id;
       const old = await as<Err>(admin, () => patchRevision(req("PATCH", { seats: { [roomId]: { "t1:0": "3009" } } }), p({ id: examId, arrId, revId: rev1 })));
       expect(old.status).toBe(409);
-      expect(old.json.error).toBe("Older revisions are read-only");
+      expect(old.json.error).toContain("Older versions cannot be changed");
       const ok = await as(admin, () => patchRevision(req("PATCH", { seats: { [roomId]: { "t1:0": "3003" } } }), p({ id: examId, arrId, revId: rev2 })));
       expect(ok.status).toBe(200);
       const arr = (await view()).arrangements.find((a) => a.id === arrId)!;
@@ -260,7 +274,7 @@ describe("exam seating API", () => {
     it("refuses deleting a room a revision uses", async () => {
       const res = await as<Err>(admin, () => deleteRoom(req("DELETE"), p({ id: examId, roomId })));
       expect(res.status).toBe(409);
-      expect(res.json.error).toContain("revision of");
+      expect(res.json.error).toContain("saved version of the seating plan");
     });
 
     it("refuses deleting a room that a current revision uses even after it left roomIds", async () => {

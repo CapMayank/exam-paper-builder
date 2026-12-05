@@ -29,10 +29,10 @@ describe("print query", () => {
 });
 
 describe("header text", () => {
-  it("shows Rev N, the title and DD-MM-YYYY", () => {
+  it("shows Version N, the title and DD-MM-YYYY", () => {
     expect(printedOn("2026-12-04")).toBe("04-12-2026");
     expect(headerText({ examName: "Half Yearly", arrangementName: "Senior", revision: 2, title: " ", today: "2026-12-04" })).toEqual({
-      exam: "Half Yearly", arrangement: "Senior · Rev 2", title: null, printed: "Printed 04-12-2026",
+      exam: "Half Yearly", arrangement: "Senior · Version 2", title: null, printed: "Printed 04-12-2026",
     });
     expect(headerText({ examName: "E", arrangementName: "A", revision: 1, title: "Mock", today: "2026-01-09" }).title).toBe("Mock");
   });

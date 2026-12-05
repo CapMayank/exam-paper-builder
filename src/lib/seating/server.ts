@@ -1,4 +1,5 @@
 import "server-only";
+import type { Prisma } from "@prisma/client";
 import { HttpError, type SessionUser } from "@/lib/api";
 import { recordAudit } from "@/lib/audit";
 import { prisma } from "@/lib/prisma";
@@ -194,7 +195,7 @@ export async function deleteRoom(examId: string, roomId: string, user: SessionUs
     const current = a.revisions.find((r) => r.id === a.currentRevisionId);
     const uses = (r?: { roomsSnapshotJson: string } | null) => !!r && parse<Room[]>(r.roomsSnapshotJson, []).some((x) => x.id === roomId);
     if (uses(newest) || uses(current)) {
-      throw new HttpError(409, `"${room.name}" is used by the current or newest revision of "${a.name}". Make a newer revision without it current first.`);
+      throw new HttpError(409, `"${room.name}" is used by a saved version of the seating plan "${a.name}". Save and use a new version of that plan without this room first.`);
     }
   }
   const touched = arrangements.filter((a) => list(a.roomIdsJson).includes(roomId) || parse<Pin[]>(a.pinsJson, []).some((p) => p.roomId === roomId));
@@ -244,74 +245,83 @@ export { sameTime };
 
 async function findArrangement(examId: string, arrId: string) {
   const a = await prisma.seatingArrangement.findFirst({ where: { id: arrId, examId }, include: { revisions: true } });
-  if (!a) throw new HttpError(404, "Arrangement not found");
+  if (!a) throw new HttpError(404, "Seating plan not found");
   return a;
 }
 
-async function assertClassesFree(examId: string, classes: string[], name: string, exceptId?: string) {
-  const others = await prisma.seatingArrangement.findMany({ where: { examId, ...(exceptId ? { id: { not: exceptId } } : {}) } });
+type Tx = Prisma.TransactionClient;
+
+async function assertClassesFree(db: Tx, examId: string, classes: string[], name: string, exceptId?: string) {
+  const others = await db.seatingArrangement.findMany({ where: { examId, ...(exceptId ? { id: { not: exceptId } } : {}) } });
   for (const cls of classes) {
     const owner = others.find((o) => list(o.classesJson).includes(cls));
-    if (owner) throw new HttpError(409, `${cls} is already in "${owner.name}", so it cannot also be in "${name}". A class can be in only one arrangement.`);
+    if (owner) throw new HttpError(409, `${cls} is already in the seating plan "${owner.name}", so it cannot also be in "${name}". A class can be in only one seating plan.`);
   }
 }
 
 export async function createArrangement(examId: string, input: { name: string; blockId?: string | null; classes: string[] }, user: SessionUser) {
   await requireExam(examId);
   if (input.blockId && !(await prisma.examBlock.findFirst({ where: { id: input.blockId, examId } }))) throw new HttpError(404, "Date sheet block not found");
-  await assertClassesFree(examId, input.classes, input.name);
-  const a = await prisma.seatingArrangement.create({
-    data: { examId, name: input.name, blockId: input.blockId ?? null, classesJson: JSON.stringify([...new Set(input.classes)]) },
-    include: { revisions: true },
+  // check and create together, so two plans made at the same moment cannot both take a class
+  const a = await prisma.$transaction(async (tx) => {
+    await assertClassesFree(tx, examId, input.classes, input.name);
+    return tx.seatingArrangement.create({
+      data: { examId, name: input.name, blockId: input.blockId ?? null, classesJson: JSON.stringify([...new Set(input.classes)]) },
+      include: { revisions: true },
+    });
   });
   await audit(user, examId, "arrangement added", { arrangement: a.name });
   return toArrangement(a);
 }
 
+/**
+ * All checks (class owner, room clash with same-time plans) and all writes (this plan and the other side of
+ * each "same time" link) run in one transaction, so two quick or simultaneous changes cannot both pass the
+ * checks and leave two same-time plans sharing a room or a one-sided link.
+ */
 export async function updateArrangement(examId: string, id: string, patch: ArrangementPatch, user: SessionUser) {
-  const cur = await findArrangement(examId, id);
-  const name = patch.name ?? cur.name;
-  if (patch.classes) await assertClassesFree(examId, patch.classes, name, id);
-  if (patch.blockId && !(await prisma.examBlock.findFirst({ where: { id: patch.blockId, examId } }))) throw new HttpError(404, "Date sheet block not found");
+  const updated = await prisma.$transaction(async (tx) => {
+    const cur = await tx.seatingArrangement.findFirst({ where: { id, examId } });
+    if (!cur) throw new HttpError(404, "Seating plan not found");
+    const name = patch.name ?? cur.name;
+    if (patch.classes) await assertClassesFree(tx, examId, patch.classes, name, id);
+    if (patch.blockId && !(await tx.examBlock.findFirst({ where: { id: patch.blockId, examId } }))) throw new HttpError(404, "Date sheet block not found");
 
-  const all = await prisma.seatingArrangement.findMany({ where: { examId } });
-  const roomIds = patch.roomIds ?? list(cur.roomIdsJson);
-  if (patch.roomIds) {
-    const known = new Set((await prisma.seatingRoom.findMany({ where: { examId }, select: { id: true } })).map((r) => r.id));
-    const missing = roomIds.find((r) => !known.has(r));
-    if (missing) throw new HttpError(404, "Room not found");
-  }
-  const links = patch.sameTimeAs ? [...new Set(patch.sameTimeAs)] : list(cur.sameTimeAsJson);
-  if (patch.sameTimeAs) {
-    if (links.includes(id)) throw new HttpError(400, "An arrangement cannot be at the same time as itself.");
-    if (links.some((l) => !all.some((o) => o.id === l))) throw new HttpError(404, "Arrangement not found");
-  }
-
-  // a room cannot serve two arrangements that sit at the same time
-  if (patch.roomIds || patch.blockId !== undefined || patch.sameTimeAs) {
-    const blocks = (await loadSeating(examId)).blocks;
-    const me: TimeInfo = { id, blockId: patch.blockId !== undefined ? patch.blockId : cur.blockId, sameTimeAs: links };
-    const rooms = new Map((await prisma.seatingRoom.findMany({ where: { examId }, select: { id: true, name: true } })).map((r) => [r.id, r.name]));
-    for (const o of all) {
-      if (o.id === id) continue;
-      const theirs: TimeInfo = { id: o.id, blockId: o.blockId, sameTimeAs: list(o.sameTimeAsJson) };
-      if (!sameTime(me, theirs, blocks)) continue;
-      const shared = list(o.roomIdsJson).find((r) => roomIds.includes(r));
-      if (shared) throw new HttpError(409, `${rooms.get(shared) ?? "A room"} is already used by "${o.name}", which is at the same time as "${name}". Pick another room.`);
+    const all = await tx.seatingArrangement.findMany({ where: { examId } });
+    const roomRows = await tx.seatingRoom.findMany({ where: { examId }, select: { id: true, name: true } });
+    const roomNames = new Map(roomRows.map((r) => [r.id, r.name]));
+    const roomIds = patch.roomIds ?? list(cur.roomIdsJson);
+    if (patch.roomIds && roomIds.some((r) => !roomNames.has(r))) throw new HttpError(404, "Room not found");
+    const links = patch.sameTimeAs ? [...new Set(patch.sameTimeAs)] : list(cur.sameTimeAsJson);
+    if (patch.sameTimeAs) {
+      if (links.includes(id)) throw new HttpError(400, "A seating plan cannot be at the same time as itself.");
+      if (links.some((l) => !all.some((o) => o.id === l))) throw new HttpError(404, "Seating plan not found");
     }
-  }
 
-  const prevLinks = list(cur.sameTimeAsJson);
-  const added = links.filter((l) => !prevLinks.includes(l));
-  const removed = prevLinks.filter((l) => !links.includes(l));
-  const symmetric = [...added, ...removed].map((otherId) => {
-    const other = all.find((o) => o.id === otherId);
-    if (!other) return null;
-    const next = added.includes(otherId) ? [...new Set([...list(other.sameTimeAsJson), id])] : list(other.sameTimeAsJson).filter((x) => x !== id);
-    return prisma.seatingArrangement.update({ where: { id: otherId }, data: { sameTimeAsJson: JSON.stringify(next) } });
-  });
-  const [updated] = await prisma.$transaction([
-    prisma.seatingArrangement.update({
+    // a room cannot serve two plans that sit at the same time
+    if (patch.roomIds || patch.blockId !== undefined || patch.sameTimeAs) {
+      const blocks = (await tx.examBlock.findMany({ where: { examId }, orderBy: { position: "asc" } }))
+        .map((b) => ({ id: b.id, title: b.title, timeText: b.timeText, dates: list(b.datesJson), classes: list(b.classesJson) }));
+      const me: TimeInfo = { id, blockId: patch.blockId !== undefined ? patch.blockId : cur.blockId, sameTimeAs: links };
+      for (const o of all) {
+        if (o.id === id) continue;
+        const theirs: TimeInfo = { id: o.id, blockId: o.blockId, sameTimeAs: list(o.sameTimeAsJson) };
+        if (!sameTime(me, theirs, blocks)) continue;
+        const shared = list(o.roomIdsJson).find((r) => roomIds.includes(r));
+        if (shared) throw new HttpError(409, `${roomNames.get(shared) ?? "A room"} is already used by "${o.name}", which is at the same time as "${name}". Pick another room.`);
+      }
+    }
+
+    const prevLinks = list(cur.sameTimeAsJson);
+    const added = links.filter((l) => !prevLinks.includes(l));
+    const removed = prevLinks.filter((l) => !links.includes(l));
+    for (const otherId of [...added, ...removed]) {
+      const other = all.find((o) => o.id === otherId);
+      if (!other) continue;
+      const next = added.includes(otherId) ? [...new Set([...list(other.sameTimeAsJson), id])] : list(other.sameTimeAsJson).filter((x) => x !== id);
+      await tx.seatingArrangement.update({ where: { id: otherId }, data: { sameTimeAsJson: JSON.stringify(next) } });
+    }
+    return tx.seatingArrangement.update({
       where: { id },
       data: {
         ...(patch.name !== undefined ? { name: patch.name } : {}),
@@ -323,9 +333,8 @@ export async function updateArrangement(examId: string, id: string, patch: Arran
         ...(patch.keepApart ? { keepApartJson: JSON.stringify(patch.keepApart) } : {}),
       },
       include: { revisions: true },
-    }),
-    ...symmetric.filter((x): x is NonNullable<typeof x> => x !== null),
-  ]);
+    });
+  });
   await audit(user, examId, "arrangement changed", { arrangement: updated.name, fields: Object.keys(patch) });
   return toArrangement(updated);
 }
@@ -370,7 +379,7 @@ export async function saveRevision(examId: string, arrId: string, input: { optio
       },
     })
     .catch((e: unknown) => {
-      if ((e as { code?: string }).code === "P2002") throw new HttpError(409, "Someone else just saved a revision — reload and try again");
+      if ((e as { code?: string }).code === "P2002") throw new HttpError(409, "Someone else just saved a version — reload the page and try again");
       throw e;
     });
   await audit(user, examId, "revision saved", { arrangement: a.name, revision: number });
@@ -380,14 +389,14 @@ export async function saveRevision(examId: string, arrId: string, input: { optio
 async function findRevision(examId: string, arrId: string, revisionId: string) {
   const a = await findArrangement(examId, arrId);
   const rev = a.revisions.find((r) => r.id === revisionId);
-  if (!rev) throw new HttpError(404, "Revision not found");
+  if (!rev) throw new HttpError(404, "Version not found");
   return { a, rev };
 }
 
 export async function updateRevisionSeats(examId: string, arrId: string, revisionId: string, seats: Assignment, user: SessionUser) {
   const { a, rev } = await findRevision(examId, arrId, revisionId);
   const newest = a.revisions.reduce((m, r) => Math.max(m, r.number), 0);
-  if (rev.number !== newest && rev.id !== a.currentRevisionId) throw new HttpError(409, "Older revisions are read-only");
+  if (rev.number !== newest && rev.id !== a.currentRevisionId) throw new HttpError(409, "Older versions cannot be changed. Use the newest version, or make this one the version in use.");
   await checkSeatMap(examId, seats, parse<Room[]>(rev.roomsSnapshotJson, []), list(a.classesJson));
   await prisma.seatingRevision.update({ where: { id: revisionId }, data: { seatsJson: JSON.stringify(seats) } });
   await audit(user, examId, "revision seats edited", { arrangement: a.name, revision: rev.number });

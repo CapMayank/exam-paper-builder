@@ -542,7 +542,8 @@ const seatingTable = z
     examSeats: z.number().int().min(0).max(6),
     blocked: z.array(z.number().int().min(0).max(5)).max(6),
   })
-  .refine((t) => t.examSeats <= t.seats, { message: "examSeats cannot be more than seats", path: ["examSeats"] });
+  .refine((t) => t.examSeats <= t.seats, { message: "examSeats cannot be more than seats", path: ["examSeats"] })
+  .refine((t) => t.blocked.every((i) => i < t.seats), { message: "a blocked seat must be one of the table's seats", path: ["blocked"] });
 const seatingRowTable = z
   .object({ seats: seatsCount, examSeats: z.number().int().min(0).max(6).optional() })
   .refine((t) => t.examSeats === undefined || t.examSeats <= t.seats, { message: "examSeats cannot be more than seats", path: ["examSeats"] });
@@ -550,7 +551,7 @@ const seatingLayout = z.object({
   mode: z.enum(["rows", "free"]),
   rows: z.array(z.object({ tables: z.array(seatingRowTable).max(30) })).max(40),
   tables: z.array(seatingTable).max(300),
-});
+}).refine((l) => new Set(l.tables.map((t) => t.id)).size === l.tables.length, { message: "two tables have the same id", path: ["tables"] });
 const side = z.enum(["top", "bottom", "left", "right"]);
 export const seatingRoomSchema = z.union([
   z.object({ copyFromExamId: text(60) }).strict(),
