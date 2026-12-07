@@ -309,6 +309,7 @@ model Exam {
   seatingClasses      SeatingClass[]
   seatingRooms        SeatingRoom[]
   seatingArrangements SeatingArrangement[]
+  seatingManualSheets SeatingManualSheet[]
 
   @@index([academicSession])
 }
@@ -644,6 +645,19 @@ model SeatingArrangement {
   currentRevisionId String?
   exam              Exam              @relation(fields: [examId], references: [id], onDelete: Cascade)
   revisions         SeatingRevision[]
+}
+
+/// A seating plan typed in by hand (room, class, roll range per row), only for printing the lists and absentee sheet.
+model SeatingManualSheet {
+  id        String   @id @default(cuid())
+  examId    String
+  name      String
+  rowsJson  String   @default("[]")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  exam      Exam     @relation(fields: [examId], references: [id], onDelete: Cascade)
+
+  @@index([examId])
 }
 
 model SeatingRevision {

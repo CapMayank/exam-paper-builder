@@ -7,17 +7,19 @@ import { useExamsGate } from "@/components/exams/useExamsGate";
 import { ArrangementsTab } from "@/components/seating/ArrangementsTab";
 import type { Work } from "@/components/seating/arrangements";
 import { EnrolmentTable, type ExamChoice } from "@/components/seating/EnrolmentTable";
+import { ManualSheetsTab } from "@/components/seating/ManualSheetsTab";
 import { RoomsTab } from "@/components/seating/RoomsTab";
 import { EmptyState, ErrorBanner, ListSkeleton } from "@/components/ui";
 import { api } from "@/lib/client";
 import type { ExamView } from "@/lib/exams/types";
 import type { SeatingView } from "@/lib/seating/server";
 
-type Tab = "enrolment" | "rooms" | "arrangements";
+type Tab = "enrolment" | "rooms" | "arrangements" | "manual";
 const TABS: { id: Tab; label: string }[] = [
   { id: "enrolment", label: "Enrolment" },
   { id: "rooms", label: "Rooms" },
   { id: "arrangements", label: "Seating plans" },
+  { id: "manual", label: "Manual sheets" },
 ];
 
 /** Exam seating: who sits the exam (enrolment), where (rooms) and the arrangements. */
@@ -34,7 +36,7 @@ export default function SeatingPage({ params }: PageProps<"/exams/[id]/seating">
   useEffect(() => {
     const t = new URLSearchParams(window.location.search).get("tab");
     // eslint-disable-next-line react-hooks/set-state-in-effect -- read the URL once on mount
-    if (t === "enrolment" || t === "rooms" || t === "arrangements") setTabState(t);
+    if (t === "enrolment" || t === "rooms" || t === "arrangements" || t === "manual") setTabState(t);
   }, []);
   const setTab = (t: Tab) => {
     setTabState(t);
@@ -98,6 +100,7 @@ export default function SeatingPage({ params }: PageProps<"/exams/[id]/seating">
       {tab === "arrangements" && (
         <ArrangementsTab examId={id} view={view} onView={setView} work={work} onWork={(arrId, w) => setWork((m) => ({ ...m, [arrId]: w }))} />
       )}
+      {tab === "manual" && <ManualSheetsTab examId={id} view={view} />}
     </div>
   );
 }

@@ -605,3 +605,12 @@ const seatingOptions = z.object({
 export const seatingRevisionSeatsSchema = z.object({ seats: z.record(z.string(), z.record(z.string(), seatingRoll)) });
 export const seatingRevisionSchema = seatingRevisionSeatsSchema.extend({ options: seatingOptions });
 export const seatingRevisionActionSchema = z.object({ makeCurrent: z.literal(true) });
+
+// manual seating sheets: free text is checked by manualProblems, so the schema only bounds sizes
+const manualText = (n: number) => z.string().trim().max(n);
+export const seatingManualSheetSchema = z.object({
+  name: text(120),
+  rows: z
+    .array(z.object({ room: manualText(80), className: manualText(80), from: manualText(12), to: manualText(12), leaveOut: z.array(manualText(12)).max(2000) }))
+    .max(500),
+});
