@@ -6,10 +6,15 @@ import type { Assignment, ClassRange, Room } from "@/lib/seating/types";
 import { orientationFor, type PrintHeader } from "./printPage";
 import { RoomCanvas } from "./RoomCanvas";
 
-/** Page CSS: a named @page per orientation, one sheet per page, the header repeating if a sheet runs over. */
+/**
+ * Page CSS: a named @page per orientation, one sheet per page, the header repeating if a sheet runs over.
+ * globals.css forces "@page { margin: 0 !important }" (for the papers) and Chrome lets that win over these
+ * named pages, so the page margin stays 0 and the sheet carries its own 10 mm padding instead. "clone" repeats
+ * that padding on every page a long sheet runs onto. (Before, the sheets printed flush against the left edge.)
+ */
 export const PRINT_CSS = `
-@page portrait-a4 { size: A4 portrait; margin: 10mm; }
-@page landscape-a4 { size: A4 landscape; margin: 10mm; }
+@page portrait-a4 { size: A4 portrait; margin: 0; }
+@page landscape-a4 { size: A4 landscape; margin: 0; }
 .print-sheet { box-sizing: border-box; background: #fff; color: #000; padding: 10mm; margin: 0 auto 24px; box-shadow: 0 1px 8px rgba(0,0,0,.25); font-family: "Times New Roman", Times, serif; }
 .print-sheet.portrait { width: 210mm; page: portrait-a4; }
 .print-sheet.landscape { width: 297mm; page: landscape-a4; }
@@ -17,9 +22,7 @@ export const PRINT_CSS = `
 .print-sheet table table tr, .print-sheet tbody.keep { break-inside: avoid; }
 @media print {
   html, body { -webkit-print-color-adjust: exact; print-color-adjust: exact; background: #fff !important; }
-  .print-sheet { padding: 0; margin: 0; box-shadow: none; break-after: page; }
-  .print-sheet.portrait { width: 190mm; }
-  .print-sheet.landscape { width: 277mm; }
+  .print-sheet { margin: 0; box-shadow: none; break-after: page; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
   .print-sheet:last-child { break-after: auto; }
 }
 `;
