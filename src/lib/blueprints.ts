@@ -2,6 +2,7 @@ import "server-only";
 import type { z } from "zod";
 import { HttpError } from "./api";
 import { validateBlueprint } from "./blueprint";
+import { isMpbseTwoMarkOrRequiredClass } from "./internalChoiceRules";
 import { prisma } from "./prisma";
 import type { blueprintSchema } from "./schemas";
 
@@ -130,6 +131,7 @@ export async function mapCurriculumTemplateToBlueprintInput(
     );
   }
 
+  const twoMarkOrRequired = isMpbseTwoMarkOrRequiredClass(book.className);
   const sections = rawSections.map((s) => {
     const normType = normalizeQuestionType(s.type);
     let choiceMode: "BOARD_DEFAULT" | "REQUIRED" | "NOT_REQUIRED" = "BOARD_DEFAULT";
@@ -141,7 +143,7 @@ export async function mapCurriculumTemplateToBlueprintInput(
     } else if (s.orChoiceMode === "FULL_OR_ALTERNATIVE" || s.choicePolicy?.policyType === "FULL_OR_ALTERNATIVE" || s.orChoiceMode === "REQUIRED") {
       choiceMode = "REQUIRED";
     } else if (s.marksEach === 2) {
-      choiceMode = "NOT_REQUIRED";
+      choiceMode = twoMarkOrRequired ? "REQUIRED" : "NOT_REQUIRED";
     } else if (s.marksEach === 3 || s.marksEach === 4) {
       choiceMode = "REQUIRED";
     }
@@ -299,14 +301,19 @@ export async function adaptCustomSchoolBlueprint(
       }
     }
 
-    // Preserve Circular 465 rules on adapted sections
+    // Preserve board choice rules on adapted sections (Class 10 & 12 require OR on 2m; Class 9 & 11 keep no OR on 2m)
+    const twoMarkOrRequired =
+      isMpbseTwoMarkOrRequiredClass(baseInput.name) ||
+      baseInput.sections.some((s) => s.marksEach === 2 && s.orChoiceMode === "REQUIRED");
     adaptedSections = adaptedSections.map((sec) => {
       // A passage is a single comprehension unit; it never carries a whole-question OR.
       if (sec.type === "UNSEEN_PASSAGE") {
         return { ...sec, orChoiceMode: "NOT_REQUIRED" as const, orAlternativeCount: 0 };
       }
       if (sec.marksEach === 2) {
-        return { ...sec, orChoiceMode: "NOT_REQUIRED" as const, orAlternativeCount: 0 };
+        return twoMarkOrRequired
+          ? { ...sec, orChoiceMode: "REQUIRED" as const, orAlternativeCount: 1 }
+          : { ...sec, orChoiceMode: "NOT_REQUIRED" as const, orAlternativeCount: 0 };
       }
       if (sec.marksEach === 3 || sec.marksEach === 4) {
         return { ...sec, orChoiceMode: "REQUIRED" as const, orAlternativeCount: 1 };

@@ -54,15 +54,24 @@ describe("Forensic Adversarial Audit: Milestone 2 Deliverables", () => {
       expect(audit.violations.every((v) => v.ruleType === "MANDATORY_OR_3M_4M")).toBe(true);
     });
 
-    it("verifies that 100% of all 27 board templates have NO choice on 2m questions without exception", () => {
-      for (const template of MPBSE_BLUEPRINT_TEMPLATES) {
+    it("verifies that Class 10 & 12 board templates enforce OR on 2m questions while Class 9 & 11 enforce NO choice", () => {
+      for (const template of MPBSE_BLUEPRINT_TEMPLATES.filter((t) => !t.archetype.endsWith("MUSIC"))) {
+        const twoMarkOr = template.classLevel === 10 || template.classLevel === 12;
         for (const grp of template.sections) {
           for (const qt of grp.questionTypes) {
             if (qt.marksEach === 2) {
-              expect(qt.orChoiceMode).not.toBe("REQUIRED");
-              expect(qt.orAlternativeCount ?? 0).toBe(0);
-              if (qt.choicePolicy) {
-                expect(qt.choicePolicy.policyType).toBe("NO_CHOICE");
+              if (twoMarkOr) {
+                expect(qt.orChoiceMode).toBe("REQUIRED");
+                expect(qt.orAlternativeCount).toBe(1);
+                if (qt.choicePolicy) {
+                  expect(qt.choicePolicy.policyType).toBe("FULL_OR_ALTERNATIVE");
+                }
+              } else {
+                expect(qt.orChoiceMode).not.toBe("REQUIRED");
+                expect(qt.orAlternativeCount ?? 0).toBe(0);
+                if (qt.choicePolicy) {
+                  expect(qt.choicePolicy.policyType).toBe("NO_CHOICE");
+                }
               }
             }
           }

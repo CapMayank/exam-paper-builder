@@ -427,9 +427,12 @@ describe("Class 10 Sanskrit Academic Quality & Metric Integrity Audit", () => {
       const totalMarks = rows.reduce((s, qt) => s + qt.count * qt.marksEach, 0);
       expect(totalMarks).toBe(75);
 
-      // Verify no OR choice configured for Q1-Q17
-      for (let rIdx = 0; rIdx <= 12; rIdx++) {
+      // Verify no OR choice configured for Q1-Q5 (1m objective) and OR REQUIRED for Q6-Q17 (2m Class 10)
+      for (let rIdx = 0; rIdx <= 4; rIdx++) {
         expect(rows[rIdx].orChoiceMode).toBe("NOT_REQUIRED");
+      }
+      for (let rIdx = 5; rIdx <= 12; rIdx++) {
+        expect(rows[rIdx].orChoiceMode).toBe("REQUIRED");
       }
 
       // Verify Q18, Q19, Q20 have BOARD_DEFAULT or REQUIRED internal choices

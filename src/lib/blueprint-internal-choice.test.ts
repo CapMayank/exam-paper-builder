@@ -89,8 +89,21 @@ describe("Blueprint-Level Internal Choice (OR / अथवा) Configuration", ()
   });
 
   describe("2. Board Default Rules & Soft Conflict Detection (MPBSE 2026-27)", () => {
-    it("reports 2-mark questions as forbidden/not-required under MPBSE 2026-27 Circular 465", () => {
-      const boardRule = getBoardDefaultChoiceRequirement({
+    it("reports 2-mark questions as forbidden/not-required for Class 9/11 and required for Class 10/12 under MPBSE 2026-27", () => {
+      const boardRule9 = getBoardDefaultChoiceRequirement({
+        board: "MPBSE",
+        academicSession: "2026-27",
+        className: "Class 9",
+        subject: "Science",
+        questionType: "VERY_SHORT",
+        marksEach: 2,
+      });
+
+      expect(boardRule9.required).toBe(false);
+      expect(boardRule9.forbidden).toBe(true);
+      expect(boardRule9.reason).toContain("Circular 465");
+
+      const boardRule10 = getBoardDefaultChoiceRequirement({
         board: "MPBSE",
         academicSession: "2026-27",
         className: "Class 10",
@@ -99,9 +112,8 @@ describe("Blueprint-Level Internal Choice (OR / अथवा) Configuration", ()
         marksEach: 2,
       });
 
-      expect(boardRule.required).toBe(false);
-      expect(boardRule.forbidden).toBe(true);
-      expect(boardRule.reason).toContain("Circular 465");
+      expect(boardRule10.required).toBe(true);
+      expect(boardRule10.forbidden).toBe(false);
     });
 
     it("reports 3-mark and 4-mark questions as required under MPBSE 2026-27", () => {
@@ -128,8 +140,21 @@ describe("Blueprint-Level Internal Choice (OR / अथवा) Configuration", ()
       expect(rule4m.forbidden).toBe(false);
     });
 
-    it("detects soft conflict when teacher overrides 2-mark questions to REQUIRED", () => {
-      const conflict = detectBoardRuleConflict({
+    it("detects soft conflict when teacher overrides 2-mark questions to REQUIRED (Class 9) or NOT_REQUIRED (Class 10)", () => {
+      const conflict9 = detectBoardRuleConflict({
+        board: "MPBSE",
+        academicSession: "2026-27",
+        className: "Class 9",
+        subject: "Science",
+        questionType: "VERY_SHORT",
+        marksEach: 2,
+        orChoiceMode: "REQUIRED",
+      });
+
+      expect(conflict9.hasConflict).toBe(true);
+      expect(conflict9.message).toContain("Circular 465");
+
+      const noConflict10 = detectBoardRuleConflict({
         board: "MPBSE",
         academicSession: "2026-27",
         className: "Class 10",
@@ -138,9 +163,19 @@ describe("Blueprint-Level Internal Choice (OR / अथवा) Configuration", ()
         marksEach: 2,
         orChoiceMode: "REQUIRED",
       });
+      expect(noConflict10.hasConflict).toBe(false);
 
-      expect(conflict.hasConflict).toBe(true);
-      expect(conflict.message).toContain("Circular 465");
+      const conflict10 = detectBoardRuleConflict({
+        board: "MPBSE",
+        academicSession: "2026-27",
+        className: "Class 10",
+        subject: "Science",
+        questionType: "VERY_SHORT",
+        marksEach: 2,
+        orChoiceMode: "NOT_REQUIRED",
+      });
+      expect(conflict10.hasConflict).toBe(true);
+      expect(conflict10.message).toContain("prescribes internal choices");
     });
 
     it("detects soft conflict when teacher disables required 3-mark or 4-mark questions", () => {

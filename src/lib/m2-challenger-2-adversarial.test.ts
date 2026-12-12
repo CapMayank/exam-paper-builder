@@ -286,7 +286,7 @@ describe("Milestone 2 Challenger Adversarial Empirical Test Suite", () => {
       expect(inactiveUT.every((c) => c.marks === 0)).toBe(true);
     });
 
-    it("preserves Circular 465 rules after term scaling", async () => {
+    it("preserves board internal choice rules after term scaling (Class 10 requires 2m/3m/4m OR)", async () => {
       const activeIds = testChapterIds.slice(0, 3);
       const adapted = await adaptCustomSchoolBlueprint(
         "mpbse-10th-mathematics-standard-100-75m",
@@ -295,19 +295,15 @@ describe("Milestone 2 Challenger Adversarial Empirical Test Suite", () => {
         activeIds
       );
 
-      // Verify Circular 465: 2m has NO choice, 3m/4m has REQUIRED choice
+      // Verify Class 10 board rule: 2m, 3m, and 4m all have REQUIRED choice
       for (const sec of adapted.sections) {
-        if (sec.marksEach === 2) {
-          expect(sec.orChoiceMode).toBe("NOT_REQUIRED");
-          expect(sec.orAlternativeCount).toBe(0);
-        }
-        if (sec.marksEach === 3 || sec.marksEach === 4) {
+        if (sec.marksEach === 2 || sec.marksEach === 3 || sec.marksEach === 4) {
           expect(sec.orChoiceMode).toBe("REQUIRED");
           expect(sec.orAlternativeCount).toBe(1);
         }
       }
 
-      const audit = validateCircular465Blueprint(adapted.sections);
+      const audit = validateCircular465Blueprint(adapted.sections, { classLevel: 10 });
       expect(audit.isCompliant).toBe(true);
       expect(audit.violations.length).toBe(0);
     });

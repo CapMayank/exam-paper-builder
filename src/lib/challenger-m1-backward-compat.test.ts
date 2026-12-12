@@ -17,6 +17,7 @@ import { DELETE as deleteQuestionRoute } from "@/app/api/questions/[id]/route";
 import { POST as createBlueprintRoute } from "@/app/api/blueprints/route";
 import { DELETE as deleteBlueprintRoute } from "@/app/api/blueprints/[id]/route";
 import { loadPaperView } from "./papers";
+import { ensureCurriculumSeeded } from "./curriculumInit";
 import { toQuestionDto } from "./dto";
 import { prisma } from "./prisma";
 
@@ -32,6 +33,7 @@ describe("Milestone 1 Challenger 2: Empirical Backward Compatibility & FK Integr
   let sec1Id: string;
 
   beforeAll(async () => {
+    await ensureCurriculumSeeded(prisma, true);
     // 1. Create test users
     teacherUser = await prisma.user.create({
       data: {
@@ -706,11 +708,15 @@ describe("Milestone 1 Challenger 2: Empirical Backward Compatibility & FK Integr
       }
     });
 
-    it("4.3. Circular 465 Rule: Internal choice is STRICTLY ABOLISHED (NO_CHOICE) for ALL 2-mark questions across ALL templates", async () => {
-      const templates = await prisma.curriculumBlueprintTemplate.findMany();
+    it("4.3. Board Choice Rule: 2-mark questions have FULL_OR_ALTERNATIVE for Class 10 & 12 and NO_CHOICE for Class 9 & 11", async () => {
+      const templates = await prisma.curriculumBlueprintTemplate.findMany({
+        include: { subject: { include: { curriculumClass: true } } },
+      });
       let total2MarkSectionsFound = 0;
 
       for (const t of templates) {
+        const classLevel = t.subject.curriculumClass.classLevel;
+        const twoMarkOr = classLevel === 10 || classLevel === 12;
         const sections = t.sectionsJson as Array<{
           title: string;
           type: string;
@@ -729,14 +735,23 @@ describe("Milestone 1 Challenger 2: Empirical Backward Compatibility & FK Integr
         for (const sec of sections) {
           if (sec.marksEach === 2) {
             total2MarkSectionsFound++;
-            // Statutory requirement: NO_CHOICE
-            expect(sec.orChoiceMode).toBe("NO_CHOICE");
-            expect(sec.orAlternativeCount).toBe(0);
-            expect(sec.choicePolicy).toBeDefined();
-            expect(sec.choicePolicy?.policyType).toBe("NO_CHOICE");
-            expect(sec.choicePolicy?.totalProvided).toBe(sec.count);
-            expect(sec.choicePolicy?.totalRequired).toBe(sec.count);
-            expect(sec.choicePolicy?.rationale.toLowerCase()).toContain("circular 465");
+            if (twoMarkOr) {
+              expect(sec.orChoiceMode, t.templateCode).toBe("FULL_OR_ALTERNATIVE");
+              expect(sec.orAlternativeCount, t.templateCode).toBe(1);
+              expect(sec.choicePolicy).toBeDefined();
+              expect(sec.choicePolicy?.policyType, t.templateCode).toBe("FULL_OR_ALTERNATIVE");
+              expect(sec.choicePolicy?.totalProvided).toBe(2);
+              expect(sec.choicePolicy?.totalRequired).toBe(1);
+            } else {
+              // Statutory requirement for Class 9 & 11: NO_CHOICE
+              expect(sec.orChoiceMode, t.templateCode).toBe("NO_CHOICE");
+              expect(sec.orAlternativeCount, t.templateCode).toBe(0);
+              expect(sec.choicePolicy).toBeDefined();
+              expect(sec.choicePolicy?.policyType, t.templateCode).toBe("NO_CHOICE");
+              expect(sec.choicePolicy?.totalProvided).toBe(sec.count);
+              expect(sec.choicePolicy?.totalRequired).toBe(sec.count);
+              expect(sec.choicePolicy?.rationale.toLowerCase()).toContain("circular 465");
+            }
           }
         }
       }
@@ -795,10 +810,13 @@ describe("Milestone 1 Challenger 2: Empirical Backward Compatibility & FK Integr
     it("4.5. English templates follow the official 2026-27 structure (no invented attempt-k-of-n rules)", async () => {
       const englishTemplates = await prisma.curriculumBlueprintTemplate.findMany({
         where: { archetype: { in: ["ENGLISH_16Q_75M", "ENGLISH_15Q_80M"] } },
+        include: { subject: { include: { curriculumClass: true } } },
       });
       expect(englishTemplates.length).toBe(4); // Classes 9, 10, 11, 12
 
       for (const t of englishTemplates) {
+        const classLevel = t.subject.curriculumClass.classLevel;
+        const twoMarkOr = classLevel === 10 || classLevel === 12;
         const sections = t.sectionsJson as Array<{
           title: string; count: number; marksEach: number; orChoiceMode: string; type: string; role?: string;
           choicePolicy?: { policyType: string };
@@ -815,10 +833,10 @@ describe("Milestone 1 Challenger 2: Empirical Backward Compatibility & FK Integr
         const reading = sections[0];
         expect(reading.type).toBe("UNSEEN_PASSAGE");
         expect(reading.role).toBe("PASSAGE");
-        // Circular 465: no choice on 2-mark questions
+        // 2-mark questions: OR restored for Class 10 & 12; Circular 465 no-choice for Class 9 & 11
         for (const sa of sections.filter((s) => s.marksEach === 2)) {
-          expect(sa.orChoiceMode).toBe("NO_CHOICE");
-          expect(sa.choicePolicy?.policyType).toBe("NO_CHOICE");
+          expect(sa.orChoiceMode, t.templateCode).toBe(twoMarkOr ? "FULL_OR_ALTERNATIVE" : "NO_CHOICE");
+          expect(sa.choicePolicy?.policyType, t.templateCode).toBe(twoMarkOr ? "FULL_OR_ALTERNATIVE" : "NO_CHOICE");
         }
         // 3- and 4-mark written questions keep their internal choice
         for (const s of sections.filter((x) => (x.marksEach === 3 || x.marksEach === 4) && x.role !== "PASSAGE" && !x.title.includes("Note Making"))) {

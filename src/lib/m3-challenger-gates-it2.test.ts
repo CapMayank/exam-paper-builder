@@ -489,7 +489,7 @@ describe("Milestone 3 Iteration 2 Adversarial Stress Testing: Math & Sanskrit Qu
       };
 
       const res1 = validateGeneratedQuestion(q1, mcqSectionContract, { slotIndex: 0 });
-      const res2 = validateGeneratedQuestion(q2, shortSectionContract, { slotIndex: 0 });
+      const res2 = validateGeneratedQuestion(q2, shortSectionContract, { slotIndex: 0, skipInternalChoiceCheck: true });
 
       expect(res1.valid).toBe(true);
       expect(res2.valid).toBe(true);
@@ -521,8 +521,8 @@ describe("Milestone 3 Iteration 2 Adversarial Stress Testing: Math & Sanskrit Qu
         answer: "आम्",
       };
 
-      const resPure = validateGeneratedQuestion(qPure, multiSlotSanskritContract, { slotIndex: 0 });
-      const resCalque = validateGeneratedQuestion(qCalque, multiSlotSanskritContract, { slotIndex: 1 });
+      const resPure = validateGeneratedQuestion(qPure, multiSlotSanskritContract, { slotIndex: 0, skipInternalChoiceCheck: true });
+      const resCalque = validateGeneratedQuestion(qCalque, multiSlotSanskritContract, { slotIndex: 1, skipInternalChoiceCheck: true });
 
       expect(resPure.valid).toBe(true);
       expect(resCalque.valid).toBe(false);

@@ -1,6 +1,7 @@
 import type { QuestionType } from "./constants";
 import { regroupObjectiveSections } from "./boardSections";
 import { ENGLISH_BOOKS, englishSections } from "./englishBlueprint";
+import { isMpbseTwoMarkOrRequiredClass } from "./internalChoiceRules";
 import { FORMATS } from "./officialFormats";
 import { SCHEME_GROUPS_2026_27 } from "./officialSchemeData";
 import { buildOfficialTemplates, buildSchoolDefinedTemplates, sectionsFor, sourceFor } from "./officialTemplates";
@@ -82,7 +83,7 @@ export interface Circular465Violation {
   questionNumber?: number;
   sectionTitle: string;
   marksEach: number;
-  ruleType: "NO_CHOICE_2M" | "MANDATORY_OR_3M_4M" | "ATTEMPT_K_OF_N_POOL" | "UNIT_POOL_MISMATCH";
+  ruleType: "NO_CHOICE_2M" | "MANDATORY_OR_2M" | "MANDATORY_OR_3M_4M" | "ATTEMPT_K_OF_N_POOL" | "UNIT_POOL_MISMATCH";
   severity: "error";
   message: string;
 }
@@ -146,9 +147,9 @@ export function normalizeQuestionType(raw: string): QuestionType {
 }
 
 /**
- * Validates blueprint sections against statutory Circular 465 rules:
- * - 2-mark questions: choice is strictly abolished (NO_CHOICE / NOT_REQUIRED).
- * - 3-mark and 4-mark questions: internal choice is 100% mandatory (FULL_OR_ALTERNATIVE / REQUIRED).
+ * Validates blueprint sections against MPBSE internal-choice rules:
+ * - Class 10 & 12 board classes: 2-mark, 3-mark, and 4-mark questions require 100% internal choice (OR / अथवा).
+ * - Class 9 & 11 (or when class is unspecified): Circular 465 rules apply (2-mark has NO_CHOICE; 3m & 4m require OR).
  */
 export function validateCircular465Blueprint(
   sections: Array<{
@@ -158,24 +159,42 @@ export function validateCircular465Blueprint(
     marksEach: number;
     orChoiceMode?: string;
     orAlternativeCount?: number | null;
-  }>
+  }>,
+  options?: { classLevel?: number; className?: string | null },
 ): Circular465AuditResult {
   const violations: Circular465Violation[] = [];
   let eligibleSlots = 0;
   let compliantSlots = 0;
+  const twoMarkOrRequired = isMpbseTwoMarkOrRequiredClass(options?.classLevel ?? options?.className);
 
   for (const [idx, sec] of sections.entries()) {
     if (sec.marksEach === 2) {
-      const hasOrCount = (sec.orAlternativeCount ?? 0) > 0;
-      if (sec.orChoiceMode === "REQUIRED" || hasOrCount) {
-        violations.push({
-          slotIndex: idx,
-          sectionTitle: sec.title,
-          marksEach: 2,
-          ruleType: "NO_CHOICE_2M",
-          severity: "error",
-          message: `Section "${sec.title}" carries 2 marks per question. Internal choice is prohibited under MPBSE Circular 465/2026.`,
-        });
+      if (twoMarkOrRequired) {
+        eligibleSlots += sec.count;
+        if (sec.orChoiceMode === "NOT_REQUIRED" || sec.orChoiceMode === "NO_CHOICE") {
+          violations.push({
+            slotIndex: idx,
+            sectionTitle: sec.title,
+            marksEach: 2,
+            ruleType: "MANDATORY_OR_2M",
+            severity: "error",
+            message: `Section "${sec.title}" carries 2 marks per question. 100% internal choice (OR / अथवा) is mandatory for Class 10 & 12 under the MPBSE board pattern.`,
+          });
+        } else {
+          compliantSlots += sec.count;
+        }
+      } else {
+        const hasOrCount = (sec.orAlternativeCount ?? 0) > 0;
+        if (sec.orChoiceMode === "REQUIRED" || hasOrCount) {
+          violations.push({
+            slotIndex: idx,
+            sectionTitle: sec.title,
+            marksEach: 2,
+            ruleType: "NO_CHOICE_2M",
+            severity: "error",
+            message: `Section "${sec.title}" carries 2 marks per question. Internal choice is prohibited under MPBSE Circular 465/2026.`,
+          });
+        }
       }
     }
 
@@ -212,7 +231,8 @@ export function validateCircular465Blueprint(
 export function getArchetypeHeading(
   position: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8,
   rangeOrCountStr: string,
-  lang: "sa" | "hi" | "en" = "en"
+  lang: "sa" | "hi" | "en" = "en",
+  twoMarkOr = false,
 ): { title: string; instructions: string } {
   if (lang === "sa") {
     switch (position) {
@@ -244,7 +264,9 @@ export function getArchetypeHeading(
       case 6:
         return {
           title: `प्रश्नः ${rangeOrCountStr.replace("to", "तः")} पर्यन्तम् : अतिलघूत्तरीयप्रश्नाः`,
-          instructions: "प्रत्येकं प्रश्नस्य उत्तरं प्रायः ३० शब्देषु लिखत। सर्वे प्रश्नाः अनिवार्याः सन्ति।",
+          instructions: twoMarkOr
+            ? "प्रत्येकं प्रश्नस्य उत्तरं प्रायः ३० शब्देषु लिखत। आन्तरिकविकल्पः प्रदत्तः अस्ति।"
+            : "प्रत्येकं प्रश्नस्य उत्तरं प्रायः ३० शब्देषु लिखत। सर्वे प्रश्नाः अनिवार्याः सन्ति।",
         };
       case 7:
         return {
@@ -289,7 +311,9 @@ export function getArchetypeHeading(
       case 6:
         return {
           title: `प्रश्न ${rangeOrCountStr.replace("to", "से")}: अतिलघुउत्तरीय प्रश्न (Very Short Answer Questions)`,
-          instructions: "प्रत्येक प्रश्न का उत्तर लगभग 30 शब्दों में दीजिए। सभी प्रश्न अनिवार्य हैं।",
+          instructions: twoMarkOr
+            ? "प्रत्येक प्रश्न का उत्तर लगभग 30 शब्दों में दीजिए। आंतरिक विकल्प उपलब्ध हैं।"
+            : "प्रत्येक प्रश्न का उत्तर लगभग 30 शब्दों में दीजिए। सभी प्रश्न अनिवार्य हैं।",
         };
       case 7:
         return {
@@ -334,7 +358,9 @@ export function getArchetypeHeading(
     case 6:
       return {
         title: `Questions ${rangeOrCountStr}: Very Short Answer Questions`,
-        instructions: "Answer each question in about 30 words. All questions are compulsory.",
+        instructions: twoMarkOr
+          ? "Answer each question in about 30 words. Internal choice is provided."
+          : "Answer each question in about 30 words. All questions are compulsory.",
       };
     case 7:
       return {
@@ -349,13 +375,17 @@ export function getArchetypeHeading(
   }
 }
 
-export function generateStandard23Q75MSectionGroups(lang: "sa" | "hi" | "en" = "en"): BlueprintTemplateSectionGroup[] {
+export function generateStandard23Q75MSectionGroups(
+  lang: "sa" | "hi" | "en" = "en",
+  opts?: { twoMarkOr?: boolean },
+): BlueprintTemplateSectionGroup[] {
+  const twoMarkOr = Boolean(opts?.twoMarkOr);
   const h1 = getArchetypeHeading(1, "1", lang);
   const h2 = getArchetypeHeading(2, "2", lang);
   const h3 = getArchetypeHeading(3, "3", lang);
   const h4 = getArchetypeHeading(4, "4", lang);
   const h5 = getArchetypeHeading(5, "5", lang);
-  const h6 = getArchetypeHeading(6, "6 to 17", lang);
+  const h6 = getArchetypeHeading(6, "6 to 17", lang, twoMarkOr);
   const h7 = getArchetypeHeading(7, "18 to 20", lang);
   const h8 = getArchetypeHeading(8, "21 to 23", lang);
 
@@ -429,14 +459,23 @@ export function generateStandard23Q75MSectionGroups(lang: "sa" | "hi" | "en" = "
       title: h6.title,
       instructions: h6.instructions,
       questionTypes: [
-        {
-          type: "VERY_SHORT",
-          count: 12,
-          marksEach: 2,
-          orChoiceMode: "NOT_REQUIRED",
-          orAlternativeCount: 0,
-          choicePolicy: createChoicePolicy("NO_CHOICE", 12, 12, "ANY_INCLUDED_CHAPTER", "Circular 465/2026: Abolition of internal choice in 2-mark questions"),
-        },
+        twoMarkOr
+          ? {
+              type: "VERY_SHORT",
+              count: 12,
+              marksEach: 2,
+              orChoiceMode: "REQUIRED",
+              orAlternativeCount: 1,
+              choicePolicy: createChoicePolicy("FULL_OR_ALTERNATIVE", 2, 1, "SAME_UNIT", "MPBSE Class 10/12 pattern: Mandatory 100% internal choice in 2-mark questions from same unit"),
+            }
+          : {
+              type: "VERY_SHORT",
+              count: 12,
+              marksEach: 2,
+              orChoiceMode: "NOT_REQUIRED",
+              orAlternativeCount: 0,
+              choicePolicy: createChoicePolicy("NO_CHOICE", 12, 12, "ANY_INCLUDED_CHAPTER", "Circular 465/2026: Abolition of internal choice in 2-mark questions"),
+            },
       ],
     },
     {
@@ -474,17 +513,22 @@ export function generateStandard23Q75MSectionGroups(lang: "sa" | "hi" | "en" = "
 export function generateScience20Q70MSectionGroups(
   lang: "sa" | "hi" | "en" = "en",
   format: "F70" | "F70_PHYSICS" = "F70",
+  opts?: { twoMarkOr?: boolean },
 ): BlueprintTemplateSectionGroup[] {
-  return sectionsFor(FORMATS[format], lang, { getArchetypeHeading, createChoicePolicy });
+  return sectionsFor(FORMATS[format], lang, { getArchetypeHeading, createChoicePolicy }, opts);
 }
 
-export function generateStandard23Q80MSectionGroups(lang: "sa" | "hi" | "en" = "en"): BlueprintTemplateSectionGroup[] {
+export function generateStandard23Q80MSectionGroups(
+  lang: "sa" | "hi" | "en" = "en",
+  opts?: { twoMarkOr?: boolean },
+): BlueprintTemplateSectionGroup[] {
+  const twoMarkOr = Boolean(opts?.twoMarkOr);
   const h1 = getArchetypeHeading(1, "1", lang);
   const h2 = getArchetypeHeading(2, "2", lang);
   const h3 = getArchetypeHeading(3, "3", lang);
   const h4 = getArchetypeHeading(4, "4", lang);
   const h5 = getArchetypeHeading(5, "5", lang);
-  const h6 = getArchetypeHeading(6, "6 to 15", lang);
+  const h6 = getArchetypeHeading(6, "6 to 15", lang, twoMarkOr);
   const h7 = getArchetypeHeading(7, "16 to 19", lang);
   const h8 = getArchetypeHeading(8, "20 to 23", lang);
 
@@ -558,14 +602,23 @@ export function generateStandard23Q80MSectionGroups(lang: "sa" | "hi" | "en" = "
       title: h6.title,
       instructions: h6.instructions,
       questionTypes: [
-        {
-          type: "VERY_SHORT",
-          count: 10,
-          marksEach: 2,
-          orChoiceMode: "NOT_REQUIRED",
-          orAlternativeCount: 0,
-          choicePolicy: createChoicePolicy("NO_CHOICE", 10, 10, "ANY_INCLUDED_CHAPTER", "Circular 465/2026: Abolition of internal choice in 2-mark questions"),
-        },
+        twoMarkOr
+          ? {
+              type: "VERY_SHORT",
+              count: 10,
+              marksEach: 2,
+              orChoiceMode: "REQUIRED",
+              orAlternativeCount: 1,
+              choicePolicy: createChoicePolicy("FULL_OR_ALTERNATIVE", 2, 1, "SAME_UNIT", "MPBSE Class 10/12 pattern: Mandatory 100% internal choice in 2-mark questions from same unit"),
+            }
+          : {
+              type: "VERY_SHORT",
+              count: 10,
+              marksEach: 2,
+              orChoiceMode: "NOT_REQUIRED",
+              orAlternativeCount: 0,
+              choicePolicy: createChoicePolicy("NO_CHOICE", 10, 10, "ANY_INCLUDED_CHAPTER", "Circular 465/2026: Abolition of internal choice in 2-mark questions"),
+            },
       ],
     },
     {
@@ -600,11 +653,11 @@ export function generateStandard23Q80MSectionGroups(lang: "sa" | "hi" | "en" = "
 }
 
 export function generateEnglish16Q75MSectionGroups(classLevel: 9 | 10 = 9): BlueprintTemplateSectionGroup[] {
-  return englishSections("IX_X", ENGLISH_BOOKS[classLevel], { createChoicePolicy });
+  return englishSections("IX_X", ENGLISH_BOOKS[classLevel], { createChoicePolicy }, { twoMarkOr: classLevel === 10 });
 }
 
 export function generateEnglish15Q80MSectionGroups(classLevel: 11 | 12 = 11): BlueprintTemplateSectionGroup[] {
-  return englishSections("XI_XII", ENGLISH_BOOKS[classLevel], { createChoicePolicy });
+  return englishSections("XI_XII", ENGLISH_BOOKS[classLevel], { createChoicePolicy }, { twoMarkOr: classLevel === 12 });
 }
 
 // =============================================================================
@@ -797,7 +850,7 @@ const RAW_MPBSE_BLUEPRINT_TEMPLATES: BlueprintTemplate[] = [
     subjectName: "Hindi",
     language: "hi",
     archetype: "STANDARD_23Q_75M",
-    sections: generateStandard23Q75MSectionGroups("hi"),
+    sections: generateStandard23Q75MSectionGroups("hi", { twoMarkOr: true }),
     provenance: {
       documentTitle: "अंकयोजना 2026-27 (Marks Distribution Scheme)",
       circularReference: "465/विद्योचित/2026",
@@ -844,7 +897,7 @@ const RAW_MPBSE_BLUEPRINT_TEMPLATES: BlueprintTemplate[] = [
     variant: "Standard",
     language: "en",
     archetype: "STANDARD_23Q_75M",
-    sections: generateStandard23Q75MSectionGroups("en"),
+    sections: generateStandard23Q75MSectionGroups("en", { twoMarkOr: true }),
     provenance: {
       documentTitle: "अंकयोजना 2026-27 (Marks Distribution Scheme)",
       circularReference: "465/विद्योचित/2026",
@@ -868,7 +921,7 @@ const RAW_MPBSE_BLUEPRINT_TEMPLATES: BlueprintTemplate[] = [
     variant: "Basic",
     language: "en",
     archetype: "STANDARD_23Q_75M",
-    sections: generateStandard23Q75MSectionGroups("en"),
+    sections: generateStandard23Q75MSectionGroups("en", { twoMarkOr: true }),
     provenance: {
       documentTitle: "अंकयोजना 2026-27 (Marks Distribution Scheme)",
       circularReference: "465/विद्योचित/2026",
@@ -891,7 +944,7 @@ const RAW_MPBSE_BLUEPRINT_TEMPLATES: BlueprintTemplate[] = [
     subjectName: "Science",
     language: "en",
     archetype: "STANDARD_23Q_75M",
-    sections: generateStandard23Q75MSectionGroups("en"),
+    sections: generateStandard23Q75MSectionGroups("en", { twoMarkOr: true }),
     provenance: {
       documentTitle: "अंकयोजना 2026-27 (Marks Distribution Scheme)",
       circularReference: "465/विद्योचित/2026",
@@ -914,7 +967,7 @@ const RAW_MPBSE_BLUEPRINT_TEMPLATES: BlueprintTemplate[] = [
     subjectName: "Social Science",
     language: "en",
     archetype: "STANDARD_23Q_75M",
-    sections: generateStandard23Q75MSectionGroups("en"),
+    sections: generateStandard23Q75MSectionGroups("en", { twoMarkOr: true }),
     provenance: {
       documentTitle: "अंकयोजना 2026-27 (Marks Distribution Scheme)",
       circularReference: "465/विद्योचित/2026",
@@ -937,7 +990,7 @@ const RAW_MPBSE_BLUEPRINT_TEMPLATES: BlueprintTemplate[] = [
     subjectName: "Sanskrit",
     language: "sa",
     archetype: "STANDARD_23Q_75M",
-    sections: generateStandard23Q75MSectionGroups("sa"),
+    sections: generateStandard23Q75MSectionGroups("sa", { twoMarkOr: true }),
     provenance: {
       documentTitle: "अंकयोजना 2026-27 (Marks Distribution Scheme)",
       circularReference: "465/विद्योचित/2026",
@@ -960,7 +1013,7 @@ const RAW_MPBSE_BLUEPRINT_TEMPLATES: BlueprintTemplate[] = [
     subjectName: "Urdu",
     language: "en",
     archetype: "STANDARD_23Q_75M",
-    sections: generateStandard23Q75MSectionGroups("en"),
+    sections: generateStandard23Q75MSectionGroups("en", { twoMarkOr: true }),
     provenance: {
       documentTitle: "अंकयोजना 2026-27 (Marks Distribution Scheme)",
       circularReference: "465/विद्योचित/2026",
@@ -1129,7 +1182,7 @@ const RAW_MPBSE_BLUEPRINT_TEMPLATES: BlueprintTemplate[] = [
     subjectName: "Hindi",
     language: "hi",
     archetype: "STANDARD_23Q_80M",
-    sections: generateStandard23Q80MSectionGroups("hi"),
+    sections: generateStandard23Q80MSectionGroups("hi", { twoMarkOr: true }),
     provenance: {
       documentTitle: "अंकयोजना 2026-27 (Marks Distribution Scheme)",
       circularReference: "465/विद्योचित/2026",
@@ -1175,7 +1228,7 @@ const RAW_MPBSE_BLUEPRINT_TEMPLATES: BlueprintTemplate[] = [
     subjectName: "Physics",
     language: "en",
     archetype: "SCIENCE_20Q_70M",
-    sections: generateScience20Q70MSectionGroups("en", "F70_PHYSICS"),
+    sections: generateScience20Q70MSectionGroups("en", "F70_PHYSICS", { twoMarkOr: true }),
     provenance: {
       documentTitle: "अंकयोजना 2026-27 (Marks Distribution Scheme)",
       circularReference: "465/विद्योचित/2026",
@@ -1198,7 +1251,7 @@ const RAW_MPBSE_BLUEPRINT_TEMPLATES: BlueprintTemplate[] = [
     subjectName: "Chemistry",
     language: "en",
     archetype: "SCIENCE_20Q_70M",
-    sections: generateScience20Q70MSectionGroups("en"),
+    sections: generateScience20Q70MSectionGroups("en", "F70", { twoMarkOr: true }),
     provenance: {
       documentTitle: "अंकयोजना 2026-27 (Marks Distribution Scheme)",
       circularReference: "465/विद्योचित/2026",
@@ -1221,7 +1274,7 @@ const RAW_MPBSE_BLUEPRINT_TEMPLATES: BlueprintTemplate[] = [
     subjectName: "Biology",
     language: "en",
     archetype: "SCIENCE_20Q_70M",
-    sections: generateScience20Q70MSectionGroups("en"),
+    sections: generateScience20Q70MSectionGroups("en", "F70", { twoMarkOr: true }),
     provenance: {
       documentTitle: "अंकयोजना 2026-27 (Marks Distribution Scheme)",
       circularReference: "465/विद्योचित/2026",
@@ -1244,7 +1297,7 @@ const RAW_MPBSE_BLUEPRINT_TEMPLATES: BlueprintTemplate[] = [
     subjectName: "Mathematics",
     language: "en",
     archetype: "STANDARD_23Q_80M",
-    sections: generateStandard23Q80MSectionGroups("en"),
+    sections: generateStandard23Q80MSectionGroups("en", { twoMarkOr: true }),
     provenance: {
       documentTitle: "अंकयोजना 2026-27 (Marks Distribution Scheme)",
       circularReference: "465/विद्योचित/2026",
@@ -1282,7 +1335,7 @@ const RAW_MPBSE_BLUEPRINT_TEMPLATES: BlueprintTemplate[] = [
     subjectName: "Sanskrit",
     language: "sa",
     archetype: "STANDARD_23Q_80M",
-    sections: generateStandard23Q80MSectionGroups("sa"),
+    sections: generateStandard23Q80MSectionGroups("sa", { twoMarkOr: true }),
   },
 ];
 
@@ -1378,58 +1431,58 @@ export const UNGROUPED_LEGACY_STARTER_TEMPLATES: BlueprintTemplate[] = [
       },
       {
         title: "प्रश्न 6 तः 10: पाठ्याधारित-लघूत्तरीयप्रश्नाः",
-        instructions: "अधोलिखितानां पञ्चप्रश्नानाम् उत्तराणि संस्कृतभाषया पूर्णवाक्येन लिखत (प्रश्नक्रमाङ्कः 6 तः 10 पर्यन्तम्):",
+        instructions: "अधोलिखितानां पञ्चप्रश्नानाम् उत्तराणि संस्कृतभाषया पूर्णवाक्येन लिखत (स-विकल्पम्, प्रश्नक्रमाङ्कः 6 तः 10 पर्यन्तम्):",
         questionTypes: [
-          { type: "SHORT", count: 5, marksEach: 2, orChoiceMode: "NOT_REQUIRED" },
+          { type: "SHORT", count: 5, marksEach: 2, orChoiceMode: "REQUIRED", orAlternativeCount: 1 },
         ],
       },
       {
         title: "प्रश्न 11: श्लोकलेखनम् (सुभाषितम्)",
-        instructions: "स्वपाठ्यपुस्तकस्य एकं सुभाषितं लिखत यत् अस्मिन् प्रश्नपत्रे न स्यात् (प्रश्नक्रमाङ्कः 11):",
+        instructions: "स्वपाठ्यपुस्तकस्य एकं सुभाषितं लिखत यत् अस्मिन् प्रश्नपत्रे न स्यात् (स-विकल्पम्, प्रश्नक्रमाङ्कः 11):",
         questionTypes: [
-          { type: "SHORT", count: 1, marksEach: 2, orChoiceMode: "NOT_REQUIRED" },
+          { type: "SHORT", count: 1, marksEach: 2, orChoiceMode: "REQUIRED", orAlternativeCount: 1 },
         ],
       },
       {
         title: "प्रश्न 12: घटनाक्रमानुसारं कथाक्रमसंयोजनम्",
-        instructions: "अधोलिखितानि चत्वारि वाक्यानि कथाक्रमानुसारेण योजयत (½ × 4 = 2) [प्रश्नक्रमाङ्कः 12]:",
+        instructions: "अधोलिखितानि चत्वारि वाक्यानि कथाक्रमानुसारेण योजयत (स-विकल्पम्, ½ × 4 = 2) [प्रश्नक्रमाङ्कः 12]:",
         questionTypes: [
-          { type: "SHORT", count: 1, marksEach: 2, orChoiceMode: "NOT_REQUIRED" },
+          { type: "SHORT", count: 1, marksEach: 2, orChoiceMode: "REQUIRED", orAlternativeCount: 1 },
         ],
       },
       {
         title: "प्रश्न 13: रेखांकितपदानाम् आधारेण प्रश्ननिर्माणम्",
-        instructions: "स्थूलाक्षरपदानि आधृत्य चतुर्णां वाक्यानां प्रश्ननिर्माणं कुरुत (½ × 4 = 2) [प्रश्नक्रमाङ्कः 13]:",
+        instructions: "स्थूलाक्षरपदानि आधृत्य चतुर्णां वाक्यानां प्रश्ननिर्माणं कुरुत (स-विकल्पम्, ½ × 4 = 2) [प्रश्नक्रमाङ्कः 13]:",
         questionTypes: [
-          { type: "SHORT", count: 1, marksEach: 2, orChoiceMode: "NOT_REQUIRED" },
+          { type: "SHORT", count: 1, marksEach: 2, orChoiceMode: "REQUIRED", orAlternativeCount: 1 },
         ],
       },
       {
         title: "प्रश्न 14: कः कं प्रति कथयति",
-        instructions: "अधोलिखितानि वाक्यानि कः कं प्रति कथयति इति लिखत (1 × 2 = 2) [प्रश्नक्रमाङ्कः 14]:",
+        instructions: "अधोलिखितानि वाक्यानि कः कं प्रति कथयति इति लिखत (स-विकल्पम्, 1 × 2 = 2) [प्रश्नक्रमाङ्कः 14]:",
         questionTypes: [
-          { type: "SHORT", count: 1, marksEach: 2, orChoiceMode: "NOT_REQUIRED" },
+          { type: "SHORT", count: 1, marksEach: 2, orChoiceMode: "REQUIRED", orAlternativeCount: 1 },
         ],
       },
       {
         title: "प्रश्न 15: अशुद्धकारक-वाक्यसंशोधनम्",
-        instructions: "अधोलिखितयोः द्वयोः अशुद्धकारकवाक्ययोः शुद्धिं कुरुत (1 × 2 = 2) [प्रश्नक्रमाङ्कः 15]:",
+        instructions: "अधोलिखितयोः द्वयोः अशुद्धकारकवाक्ययोः शुद्धिं कुरुत (स-विकल्पम्, 1 × 2 = 2) [प्रश्नक्रमाङ्कः 15]:",
         questionTypes: [
-          { type: "SHORT", count: 1, marksEach: 2, orChoiceMode: "NOT_REQUIRED" },
+          { type: "SHORT", count: 1, marksEach: 2, orChoiceMode: "REQUIRED", orAlternativeCount: 1 },
         ],
       },
       {
         title: "प्रश्न 16: पाठ्याधारित-रिक्तस्थानपूर्तिः",
-        instructions: "अधोलिखितानि चत्वारि रिक्तस्थानानि पाठ्याधारेण पूरयत (½ × 4 = 2) [प्रश्नक्रमाङ्कः 16]:",
+        instructions: "अधोलिखितानि चत्वारि रिक्तस्थानानि पाठ्याधारेण पूरयत (स-विकल्पम्, ½ × 4 = 2) [प्रश्नक्रमाङ्कः 16]:",
         questionTypes: [
-          { type: "SHORT", count: 1, marksEach: 2, orChoiceMode: "NOT_REQUIRED" },
+          { type: "SHORT", count: 1, marksEach: 2, orChoiceMode: "REQUIRED", orAlternativeCount: 1 },
         ],
       },
       {
         title: "प्रश्न 17: वाच्य-परिवर्तनम्",
-        instructions: "निर्देशानुसारं द्वयोः वाक्ययोः वाच्यपरिवर्तनं कुरुत (1 × 2 = 2) [प्रश्नक्रमाङ्कः 17]:",
+        instructions: "निर्देशानुसारं द्वयोः वाक्ययोः वाच्यपरिवर्तनं कुरुत (स-विकल्पम्, 1 × 2 = 2) [प्रश्नक्रमाङ्कः 17]:",
         questionTypes: [
-          { type: "SHORT", count: 1, marksEach: 2, orChoiceMode: "NOT_REQUIRED" },
+          { type: "SHORT", count: 1, marksEach: 2, orChoiceMode: "REQUIRED", orAlternativeCount: 1 },
         ],
       },
       {
@@ -1526,9 +1579,9 @@ export const UNGROUPED_LEGACY_STARTER_TEMPLATES: BlueprintTemplate[] = [
       },
       {
         title: "खण्डः 'च' : लघूत्तरीयप्रश्नाः",
-        instructions: "अधोलिखितानां प्रश्नानाम् उत्तराणि संस्कृतभाषया लिखत (प्रत्येकं 2 अङ्कौ):",
+        instructions: "अधोलिखितानां प्रश्नानाम् उत्तराणि संस्कृतभाषया लिखत (स-विकल्पम्, प्रत्येकं 2 अङ्कौ):",
         questionTypes: [
-          { type: "SHORT", count: 12, marksEach: 2 },
+          { type: "SHORT", count: 12, marksEach: 2, orChoiceMode: "REQUIRED", orAlternativeCount: 1 },
         ],
       },
       {

@@ -622,6 +622,8 @@ export function planPaperSlotAssignments(paper: PaperAutogenInput): PaperAutogen
           const choicePolicy = resolveChoicePolicyForSlot({
             marks: s.marksEach,
             questionType: form,
+            subject: blueprint.book?.subject,
+            className: blueprint.book?.className,
             requiresChoice: slotReq.required,
             forbiddenChoice: slotReq.forbidden,
           });

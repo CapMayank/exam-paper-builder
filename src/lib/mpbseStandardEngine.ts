@@ -2,6 +2,7 @@ import {
   MPBSE_BLUEPRINT_TEMPLATES,
   validateCircular465Blueprint,
 } from "./curriculumTemplates";
+import { isMpbseTwoMarkOrRequiredClass } from "./internalChoiceRules";
 
 export interface MPBoardDimensionScore {
   name: string;
@@ -92,8 +93,9 @@ export function evaluateMPBoardStandardCompliance(paper: {
   const archetype = matchedTemplate?.archetype || (totalMarks === 70 ? "SCIENCE_20Q_70M" : "STANDARD_23Q_75M");
   const expectedMarks = matchedTemplate?.totalMarks || (archetype === "SCIENCE_20Q_70M" ? 70 : 75);
 
-  // 3. Circular 465 / Vidyochit 2026 Audit
-  const c465Result = validateCircular465Blueprint(sections);
+  // 3. Circular 465 / Vidyochit 2026 Audit (Class 10 & 12 also require OR on 2-mark questions)
+  const twoMarkOrRequired = isMpbseTwoMarkOrRequiredClass(classLevel);
+  const c465Result = validateCircular465Blueprint(sections, { classLevel });
   const circular465Compliant = c465Result.isCompliant;
 
   if (!circular465Compliant) {
@@ -155,7 +157,9 @@ export function evaluateMPBoardStandardCompliance(paper: {
       "Internal Choice Pattern (Circular 465)",
       choiceScore,
       circular465Compliant
-        ? "100% compliant with Circular 465 (2m no choice; 3m & 4m mandatory OR alternative from same chapter)."
+        ? twoMarkOrRequired
+          ? "100% compliant with MPBSE Class 10/12 pattern (2m, 3m & 4m mandatory OR alternative from same chapter)."
+          : "100% compliant with Circular 465 (2m no choice; 3m & 4m mandatory OR alternative from same chapter)."
         : `Non-compliant: ${c465Result.violations.length} choice violations detected.`,
       "Statutory compliance is a mandatory quality gate.",
     ),

@@ -38,7 +38,7 @@ import {
   validateGeneratedSection,
   type QuestionValidationIssue,
 } from "./questionValidator";
-import { isParaphraseOrDuplicateChoice } from "./internalChoiceRules";
+import { isMpbseTwoMarkOrRequiredClass, isParaphraseOrDuplicateChoice } from "./internalChoiceRules";
 import {
   type DifficultyInput,
   type DifficultyLevel,
@@ -1316,6 +1316,7 @@ export async function generatePaperSectionWithGemini(
   // a Class 1-8 school paper follows its own pattern (Rajya Shiksha Kendra papers have no internal choice)
   const classNumForRules = parseInt(String(className ?? "").replace(/\D/g, ""), 10);
   const boardClass = !Number.isFinite(classNumForRules) || classNumForRules >= 9;
+  const twoMarkOrClass = isMpbseTwoMarkOrRequiredClass(className);
   const choiceForbidden = contract.internalChoiceRequirement.forbidden;
 
   const subjectDirectives = getSubjectPromptDirectives(
@@ -1413,7 +1414,14 @@ ${difficultyPromptBlock(difficultyProfile.id).split("\n").map((l) => `   ${l}`).
    - VIOLATION PENALTY: Generating any question, option, distractor, scenario, or alternative (OR) question testing deleted topics is an examination security violation and will cause immediate rejection by deterministic quality gates.
 ${
   boardClass
-    ? `16. STATUTORY INTERNAL CHOICE & WORD COUNT RUBRIC (Circular 465/2026):
+    ? twoMarkOrClass
+      ? `16. STATUTORY INTERNAL CHOICE & WORD COUNT RUBRIC (MPBSE 2026-27 / Circular 465/2026 — Board Classes 10 & 12):
+   - 1-mark objective questions: Strictly NO internal choice.
+   - 2-mark questions: 100% mandatory internal choice (Full OR alternative from same chapter). Target answer length: ~30 words.
+   - 3-mark questions: 100% mandatory internal choice (Full OR alternative from same chapter). Target answer length: ~75 words.
+   - 4-mark questions: 100% mandatory internal choice (Full OR alternative from same chapter). Target answer length: ~120 words.
+   - 5-mark questions: 100% mandatory internal choice. Target answer length: ~150 words.`
+      : `16. STATUTORY INTERNAL CHOICE & WORD COUNT RUBRIC (Circular 465/2026):
    - 1-mark & 2-mark questions: Strictly NO internal choice. Target answer length: ~30 words for 2m.
    - 3-mark questions: 100% mandatory internal choice (Full OR alternative from same chapter). Target answer length: ~75 words.
    - 4-mark questions: 100% mandatory internal choice (Full OR alternative from same chapter). Target answer length: ~120 words.

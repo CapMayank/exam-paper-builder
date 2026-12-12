@@ -6,7 +6,7 @@ import { SCHEME_GROUPS_2026_27, type SchemeGroup } from "./officialSchemeData";
 
 type Heading = { title: string; instructions: string };
 export type TemplateHelpers = {
-  getArchetypeHeading: (position: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8, range: string, lang: "sa" | "hi" | "en") => Heading;
+  getArchetypeHeading: (position: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8, range: string, lang: "sa" | "hi" | "en", twoMarkOr?: boolean) => Heading;
   createChoicePolicy: (
     policyType: ChoicePolicy["policyType"],
     provided: number,
@@ -35,7 +35,13 @@ function roleFor(title: string): MarkingComponent["role"] {
   return "LITERATURE";
 }
 
-export function sectionsFor(f: FormatDef, lang: "sa" | "hi" | "en", h: TemplateHelpers): BlueprintTemplateSectionGroup[] {
+export function sectionsFor(
+  f: FormatDef,
+  lang: "sa" | "hi" | "en",
+  h: TemplateHelpers,
+  opts?: { twoMarkOr?: boolean },
+): BlueprintTemplateSectionGroup[] {
+  const twoMarkOr = Boolean(opts?.twoMarkOr);
   const noChoice = (n: number) => h.createChoicePolicy("NO_CHOICE", n, n, "ANY_INCLUDED_CHAPTER", "Compulsory");
   const types = ["MCQ", "FILL_BLANK", "TRUE_FALSE", "MATCH_COLUMN", "VERY_SHORT"] as const;
   const out: BlueprintTemplateSectionGroup[] = [];
@@ -62,11 +68,29 @@ export function sectionsFor(f: FormatDef, lang: "sa" | "hi" | "en", h: TemplateH
       continue;
     }
     if (w.marksEach === 2) {
-      const head = h.getArchetypeHeading(6, range, lang);
+      const head = h.getArchetypeHeading(6, range, lang, twoMarkOr);
       out.push({
         title: head.title,
         instructions: head.instructions,
-        questionTypes: [{ type: "VERY_SHORT", count: w.count, marksEach: 2, orChoiceMode: "NOT_REQUIRED", orAlternativeCount: 0, choicePolicy: h.createChoicePolicy("NO_CHOICE", w.count, w.count, "ANY_INCLUDED_CHAPTER", "Circular 465/2026: no internal choice in 2-mark questions") }],
+        questionTypes: [
+          twoMarkOr
+            ? {
+                type: "VERY_SHORT",
+                count: w.count,
+                marksEach: 2,
+                orChoiceMode: "REQUIRED",
+                orAlternativeCount: 1,
+                choicePolicy: h.createChoicePolicy("FULL_OR_ALTERNATIVE", w.count * 2, w.count, "SAME_UNIT", "MPBSE Class 10/12 pattern: internal choice in 2-mark questions"),
+              }
+            : {
+                type: "VERY_SHORT",
+                count: w.count,
+                marksEach: 2,
+                orChoiceMode: "NOT_REQUIRED",
+                orAlternativeCount: 0,
+                choicePolicy: h.createChoicePolicy("NO_CHOICE", w.count, w.count, "ANY_INCLUDED_CHAPTER", "Circular 465/2026: no internal choice in 2-mark questions"),
+              },
+        ],
       });
     } else if (w.marksEach === 3) {
       const head = h.getArchetypeHeading(7, range, lang);
@@ -155,10 +179,11 @@ export function buildOfficialTemplates(
     if (have.has(key) || seen.has(key)) continue;
     seen.add(key);
     const lang: "sa" | "hi" | "en" = g.subject === "Sanskrit" ? "sa" : HI_HEADING_SUBJECTS.has(g.subject) ? "hi" : "en";
+    const twoMarkOr = g.classLevel === 10 || g.classLevel === 12;
     const sections =
       fid === "F50_MUSIC" || fid === "F25_MUSIC"
         ? musicSections(fid, h)
-        : sectionsFor(FORMATS[fid as keyof typeof FORMATS], lang, h);
+        : sectionsFor(FORMATS[fid as keyof typeof FORMATS], lang, h, { twoMarkOr });
     const isLanguage = LANGUAGE_SUBJECTS.has(g.subject);
     const rows = g.rows.filter((r) => r.marks > 0);
     const t: BlueprintTemplate = {
@@ -210,7 +235,7 @@ export function buildSchoolDefinedTemplates(h: TemplateHelpers): BlueprintTempla
         subjectName: sub.name,
         language: "en",
         archetype: "SCHOOL_DM_50",
-        sections: sectionsFor(FORMATS.SCHOOL_DM_50, "en", h),
+        sections: sectionsFor(FORMATS.SCHOOL_DM_50, "en", h, { twoMarkOr: level === 10 || level === 12 }),
       });
     }
   }

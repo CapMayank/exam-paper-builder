@@ -76,7 +76,7 @@ export const EXAMINATION_PATTERN_REGISTRY: Record<
     subjectCategory: "MAIN",
     targetClasses: [9, 10, 11, 12],
     description:
-      "MPBSE Revised Examination Pattern (2026–27) for Class 9–12 Main Subjects per Circular 465/विद्योचित/2026: 2-mark VSA questions have NO internal choice; 3-mark SA and 4-mark LA questions require 100% internal choice (OR / अथवा).",
+      "MPBSE Examination Pattern (2026–27) for Class 9–12 Main Subjects: Class 10 & 12 require 100% internal choice (OR / अथवा) on 2-mark, 3-mark, and 4-mark questions; Class 9 & 11 follow Circular 465/विद्योचित/2026 (no choice on 2-mark; 100% OR on 3-mark & 4-mark).",
     rulesByMarks: {
       1: "FORBIDDEN",
       2: "FORBIDDEN",
@@ -94,7 +94,7 @@ export const EXAMINATION_PATTERN_REGISTRY: Record<
     subjectCategory: "NSQF",
     targetClasses: [9, 10, 11, 12],
     description:
-      "MPBSE Revised Examination Pattern (2026–27) for Class 9–12 NSQF Vocational Subjects per Circular 465/विद्योचित/2026: 2-mark questions have NO internal choice; 3-mark, 4-mark, 5-mark, and 7-mark questions require 100% internal choice (OR / अथवा).",
+      "MPBSE Examination Pattern (2026–27) for Class 9–12 NSQF Vocational Subjects: Class 10 & 12 require 100% internal choice (OR / अथवा) on 2m–7m questions; Class 9 & 11 follow Circular 465/विद्योचित/2026 (no choice on 2-mark).",
     rulesByMarks: {
       1: "FORBIDDEN",
       2: "FORBIDDEN",
@@ -327,6 +327,18 @@ export function classNumberOf(className?: string | null): number | null {
   return className ? orRuleClassNumber(className.trim()) : null;
 }
 
+/**
+ * Board classes (Class 10 and Class 12) where MPBSE restored mandatory internal choice (OR / अथवा)
+ * on 2-mark questions. Classes 9 and 11 continue to keep 2-mark questions without internal choice.
+ */
+export function isMpbseTwoMarkOrRequiredClass(classNameOrLevel?: string | number | null): boolean {
+  const n =
+    typeof classNameOrLevel === "number"
+      ? classNameOrLevel
+      : classNumberOf(classNameOrLevel);
+  return n === 10 || n === 12;
+}
+
 /** True when an OR question from another chapter must be refused (from class 9). */
 export function orChapterRequired(className?: string | null): boolean {
   return orChapterRule(className) === "required";
@@ -513,13 +525,15 @@ export function resolveEffectiveChoiceOverride(
   const mode = (ctx.orChoiceMode || "").trim().toUpperCase();
   if (mode === "REQUIRED") return "ENABLE";
   if (mode === "NOT_REQUIRED") {
-    // Under MPBSE 2026-27 statutory rules, 2-mark questions cannot have internal choices.
+    // Under MPBSE 2026-27 Circular 465 rules (Classes 9 & 11), 2-mark questions cannot have internal choices.
     // Specifying NOT_REQUIRED matches the statutory absence of required choice and must NOT
     // downgrade the statutory rule from forbidden: true to forbidden: false (OPTIONAL).
+    // For Class 10 & 12 board classes, 2-mark OR is restored, so NOT_REQUIRED acts as an explicit override to OPTIONAL.
     const marks = Number(ctx.marksEach ?? (ctx as any).marks) || 0;
     const isMpbse2026TwoMark =
       Boolean(options?.isMpbse2026MainTwoMark) ||
       (marks === 2 &&
+        !isMpbseTwoMarkOrRequiredClass(ctx.className) &&
         detectExaminationBoard(ctx) === "MPBSE" &&
         isSession2026OrLater(ctx.academicSession) &&
         !isLegacy2025Session(ctx.academicSession));
@@ -544,7 +558,7 @@ function resolveInternalChoiceRequirementBase(
 ): InternalChoiceRequirement {
   const board = detectExaminationBoard(ctx);
   const academicSession = normalizeSession(ctx.academicSession || "2026–27");
-  const classNum = parseClassNumber(ctx.className);
+  const classNum = classNumberOf(ctx.className);
   const isHighSchoolOrHigher = classNum === null || (classNum >= 9 && classNum <= 12);
   const nsqf = isNsqfSubject(ctx.subject, ctx.subjectCode, ctx.className);
   const marks = Math.max(1, Number(ctx.marksEach ?? (ctx as any).marks) || 1);
@@ -604,13 +618,14 @@ function resolveInternalChoiceRequirementBase(
       ? EXAMINATION_PATTERN_REGISTRY.MPBSE_2026_27_NSQF_465
       : EXAMINATION_PATTERN_REGISTRY.MPBSE_2026_27_MAIN_465;
 
-    const isMpbse2026MainTwoMark = !nsqf && marks === 2;
+    const twoMarkOrRequired = isMpbseTwoMarkOrRequiredClass(classNum);
+    const isMpbse2026MainTwoMark = !nsqf && marks === 2 && !twoMarkOrRequired;
     const override = resolveEffectiveChoiceOverride(ctx, {
       isMpbse2026MainTwoMark,
     });
 
     if (override === "DISABLE") {
-      if (marks === 2) {
+      if (marks === 2 && !twoMarkOrRequired) {
         return {
           required: false,
           forbidden: true,
@@ -654,8 +669,21 @@ function resolveInternalChoiceRequirementBase(
       };
     }
 
-    // 2-Mark Very Short Answer Rule under MPBSE Circular 465/विद्योचित/2026
+    // 2-Mark Very Short Answer Rule: restored mandatory OR for Class 10 & 12; Circular 465 no-choice for Class 9 & 11
     if (marks === 2) {
+      if (twoMarkOrRequired) {
+        return {
+          required: true,
+          forbidden: false,
+          policy: "MANDATORY_EVERY_SLOT",
+          patternVersion: ruleSet.versionId,
+          circularReference: ruleSet.circularReference,
+          board,
+          academicSession,
+          isNsqf: nsqf,
+          reason: `MPBSE Board Class ${classNum} Pattern (${ruleSet.circularReference}): Every 2-mark Very Short Answer question slot requires a mandatory internal choice (OR / अथवा).`,
+        };
+      }
       return {
         required: false,
         forbidden: true,
@@ -906,11 +934,19 @@ export function detectBoardRuleConflict(
 
   if (boardDefault.board === "MPBSE" && isSession2026OrLater(ctx.academicSession)) {
     const nsqf = isNsqfSubject(ctx.subject, ctx.subjectCode, ctx.className);
-    if (!nsqf && marks === 2 && mode === "REQUIRED") {
+    const twoMarkOrRequired = isMpbseTwoMarkOrRequiredClass(ctx.className);
+    if (!nsqf && marks === 2 && !twoMarkOrRequired && mode === "REQUIRED") {
       return {
         hasConflict: true,
         message: "Notice: MPBSE Circular 465/2026 specifies no internal choice for 2-mark questions. Custom school override will be applied.",
         ruleReference: "MPBSE Circular 465/विद्योचित/2026",
+      };
+    }
+    if (!nsqf && marks === 2 && twoMarkOrRequired && mode === "NOT_REQUIRED") {
+      return {
+        hasConflict: true,
+        message: "Notice: MPBSE 2026–27 board pattern for Class 10 & 12 prescribes internal choices for 2-mark questions. Custom school override will omit alternatives.",
+        ruleReference: "MPBSE Board Class 10/12 Pattern",
       };
     }
     if (!nsqf && (marks === 3 || marks === 4) && mode === "NOT_REQUIRED") {

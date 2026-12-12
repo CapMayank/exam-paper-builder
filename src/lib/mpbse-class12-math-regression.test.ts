@@ -718,7 +718,7 @@ describe("MPBSE Class 12 Mathematics Regression & Subject Integrity Suite", () =
   });
 
   describe("7. Mandatory Internal Choice Generation & MPBSE 2026–27 Compliance", () => {
-    it("enforces Circular 465/विद्योचित/2026 rules: 2m forbidden, 3m & 4m mandatory 100% internal choice", () => {
+    it("enforces MPBSE 2026–27 rules: 2m mandatory OR for Class 10/12 (forbidden for Class 9/11), 3m & 4m mandatory 100% internal choice", () => {
       // 1-mark objective questions
       const mcqReq = resolveInternalChoiceRequirement({
         board: "MPBSE",
@@ -733,8 +733,8 @@ describe("MPBSE Class 12 Mathematics Regression & Subject Integrity Suite", () =
       expect(mcqReq.required).toBe(false);
       expect(mcqReq.policy).toBe("FORBIDDEN");
 
-      // 2-mark Very Short Answer in MPBSE 2026-27 Main Subject (FORBIDDEN under revised circular)
-      const twoMarkReq = resolveInternalChoiceRequirement({
+      // 2-mark Very Short Answer in MPBSE 2026-27 Class 12 Main Subject (MANDATORY OR restored for Class 10 & 12)
+      const twoMarkReq12 = resolveInternalChoiceRequirement({
         board: "MPBSE",
         academicSession: "2026–27",
         className: "Class 12",
@@ -743,10 +743,25 @@ describe("MPBSE Class 12 Mathematics Regression & Subject Integrity Suite", () =
         marks: 2,
         questionType: "VERY_SHORT",
       });
-      expect(twoMarkReq.forbidden).toBe(true);
-      expect(twoMarkReq.required).toBe(false);
-      expect(twoMarkReq.policy).toBe("FORBIDDEN");
-      expect(twoMarkReq.circularReference).toBe("465/विद्योचित/2026");
+      expect(twoMarkReq12.forbidden).toBe(false);
+      expect(twoMarkReq12.required).toBe(true);
+      expect(twoMarkReq12.policy).toBe("MANDATORY_EVERY_SLOT");
+      expect(twoMarkReq12.circularReference).toBe("465/विद्योचित/2026");
+
+      // 2-mark Very Short Answer in MPBSE 2026-27 Class 11 Main Subject (FORBIDDEN under Circular 465)
+      const twoMarkReq11 = resolveInternalChoiceRequirement({
+        board: "MPBSE",
+        academicSession: "2026–27",
+        className: "Class 11",
+        subject: "Mathematics",
+        subjectCode: "140",
+        marks: 2,
+        questionType: "VERY_SHORT",
+      });
+      expect(twoMarkReq11.forbidden).toBe(true);
+      expect(twoMarkReq11.required).toBe(false);
+      expect(twoMarkReq11.policy).toBe("FORBIDDEN");
+      expect(twoMarkReq11.circularReference).toBe("465/विद्योचित/2026");
 
       // 3-mark Short Answer in MPBSE 2026-27 Main Subject (MANDATORY 100%)
       const threeMarkReq = resolveInternalChoiceRequirement({
@@ -838,8 +853,8 @@ describe("MPBSE Class 12 Mathematics Regression & Subject Integrity Suite", () =
       expect(distinct.isDuplicateOrParaphrase).toBe(false);
     });
 
-    it("evaluates paper compliance: flags missing 3m/4m choices and forbidden 2m choices", () => {
-      const audit = evaluatePaperInternalChoiceCompliance({
+    it("evaluates paper compliance: flags missing 2m/3m/4m choices for Class 12 and forbidden 2m choices for Class 11", () => {
+      const audit12 = evaluatePaperInternalChoiceCompliance({
         schoolName: "Sarvodaya Higher Secondary School, Lakhnadon",
         blueprintName: "MP Board Class 12 Mathematics Blueprint 2026–27",
         className: "Class 12",
@@ -853,7 +868,7 @@ describe("MPBSE Class 12 Mathematics Regression & Subject Integrity Suite", () =
           { id: "sec-d", title: "Section D", type: "LONG", count: 2, marksEach: 4 },
         ],
         items: [
-          // Section B (2m) has an illicit OR choice
+          // Section B (2m): it-b1 has valid OR, it-b2 is missing mandatory OR for Class 12
           {
             id: "it-b1",
             sectionId: "sec-b",
@@ -880,9 +895,32 @@ describe("MPBSE Class 12 Mathematics Regression & Subject Integrity Suite", () =
         ],
       });
 
-      expect(audit.compliant).toBe(false);
-      expect(audit.forbiddenChoiceSlots.length).toBeGreaterThan(0);
-      expect(audit.missingChoiceSlots.length).toBeGreaterThan(0);
+      expect(audit12.compliant).toBe(false);
+      expect(audit12.forbiddenChoiceSlots).toHaveLength(0);
+      expect(audit12.missingChoiceSlots.some((s) => s.itemId === "it-b2")).toBe(true);
+      expect(audit12.missingChoiceSlots.some((s) => s.itemId === "it-c1")).toBe(true);
+
+      const audit11 = evaluatePaperInternalChoiceCompliance({
+        schoolName: "Sarvodaya Higher Secondary School, Lakhnadon",
+        blueprintName: "MP Board Class 11 Mathematics Blueprint 2026–27",
+        className: "Class 11",
+        academicSession: "2026–27",
+        subject: "Mathematics",
+        subjectCode: "140",
+        sections: [
+          { id: "sec-b", title: "Section B", type: "VERY_SHORT", count: 1, marksEach: 2 },
+        ],
+        items: [
+          {
+            id: "it-b1",
+            sectionId: "sec-b",
+            question: { id: "q-b1", text: "Find the domain of f(x) = 1/(x - 2)", type: "VERY_SHORT", chapterId: "ch-2" },
+            orQuestion: { id: "q-b1-or", text: "Find the range of f(x) = |x - 1|", type: "VERY_SHORT", chapterId: "ch-2" },
+          },
+        ],
+      });
+      expect(audit11.compliant).toBe(false);
+      expect(audit11.forbiddenChoiceSlots).toHaveLength(1);
     });
 
     it("ensures blueprint toPlacedItems strictly purges subparts from MCQ and 1-mark questions", () => {

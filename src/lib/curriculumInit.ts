@@ -14,6 +14,7 @@ import {
   BlueprintTemplate,
   ChoicePolicy,
 } from "@/lib/curriculumTemplates";
+import { isMpbseTwoMarkOrRequiredClass } from "@/lib/internalChoiceRules";
 import {
   SOURCE_DOCS_DATA,
   CLASSES_DATA,
@@ -434,17 +435,30 @@ export function templateSectionsToSectionsJson(template: BlueprintTemplate) {
         }
       }
 
-      // Circular 465 mandatory check for 2-mark questions: strictly NO_CHOICE
+      // 2-mark rule: mandatory OR for Class 10 & 12 board classes; strictly NO_CHOICE for Class 9 & 11 (Circular 465)
       if (qt.marksEach === 2) {
-        orChoiceMode = "NO_CHOICE";
-        orAlternativeCount = 0;
-        choicePolicy = {
-          policyType: "NO_CHOICE",
-          totalProvided: qt.count,
-          totalRequired: qt.count,
-          poolScope: "ANY_INCLUDED_CHAPTER",
-          rationale: "Circular 465/2026: Abolition of internal choice in 2-mark questions",
-        };
+        const twoMarkOr = isMpbseTwoMarkOrRequiredClass(template.classLevel ?? template.targetClasses);
+        if (twoMarkOr) {
+          orChoiceMode = "FULL_OR_ALTERNATIVE";
+          orAlternativeCount = 1;
+          choicePolicy = {
+            policyType: "FULL_OR_ALTERNATIVE",
+            totalProvided: 2,
+            totalRequired: 1,
+            poolScope: "SAME_UNIT",
+            rationale: "MPBSE Class 10/12 pattern: Mandatory 100% internal choice in 2-mark questions from same unit",
+          };
+        } else {
+          orChoiceMode = "NO_CHOICE";
+          orAlternativeCount = 0;
+          choicePolicy = {
+            policyType: "NO_CHOICE",
+            totalProvided: qt.count,
+            totalRequired: qt.count,
+            poolScope: "ANY_INCLUDED_CHAPTER",
+            rationale: "Circular 465/2026: Abolition of internal choice in 2-mark questions",
+          };
+        }
       }
 
       // Circular 465 mandatory check for 3m/4m in Standard/Science: strictly FULL_OR_ALTERNATIVE from same unit
@@ -983,9 +997,17 @@ export async function anglicizeStoredTitles(prisma: PrismaClient): Promise<numbe
   return changed;
 }
 
-/** Changes whenever the seeded subjects, chapters or marks change, so stored curriculum is refreshed. */
+/** Changes whenever the seeded subjects, chapters, marks, or choice modes change, so stored curriculum is refreshed. */
 export function curriculumSeedSignature(): string {
-  const text = JSON.stringify(SUBJECTS_SEED) + JSON.stringify(MPBSE_BLUEPRINT_TEMPLATES.map((t) => [t.templateCode, t.totalMarks]));
+  const text =
+    JSON.stringify(SUBJECTS_SEED) +
+    JSON.stringify(
+      MPBSE_BLUEPRINT_TEMPLATES.map((t) => [
+        t.templateCode,
+        t.totalMarks,
+        t.sections.flatMap((g) => g.questionTypes.map((qt) => [qt.marksEach, qt.orChoiceMode ?? ""])),
+      ]),
+    );
   let h = 5381;
   for (let i = 0; i < text.length; i++) h = ((h << 5) + h + text.charCodeAt(i)) | 0;
   return `v${(h >>> 0).toString(36)}`;

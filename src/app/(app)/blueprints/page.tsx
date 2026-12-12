@@ -26,6 +26,7 @@ import {
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { isMpbseTwoMarkOrRequiredClass } from "@/lib/internalChoiceRules";
 import { AcademicRolloverModal } from "@/components/AcademicRolloverModal";
 import { AIBlueprintModal } from "@/components/AIBlueprintModal";
 import { BlueprintJsonModal } from "@/components/BlueprintJsonModal";
@@ -973,7 +974,11 @@ export default function BlueprintsPage() {
                       <div className="mt-2.5 rounded-xl border border-emerald-200 bg-emerald-50/70 p-3 text-xs text-emerald-950 flex items-center justify-between gap-3">
                         <div className="flex items-center gap-2">
                           <span className="font-bold">📜 Statutory Compliance:</span>
-                          <span>MPBSE Circular 465/2026 Aligned • 100% Alternative OR Choice Enforced for 3m/4m</span>
+                          <span>
+                            {isMpbseTwoMarkOrRequiredClass(selected.book.className)
+                              ? "MPBSE Board Pattern Aligned • 100% Alternative OR Choice Enforced for 2m/3m/4m"
+                              : "MPBSE Circular 465/2026 Aligned • 100% Alternative OR Choice Enforced for 3m/4m"}
+                          </span>
                         </div>
                         <span className="text-[10px] bg-emerald-200/80 text-emerald-900 font-bold px-2 py-0.5 rounded shrink-0">
                           Board Certified

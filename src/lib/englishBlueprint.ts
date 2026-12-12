@@ -3,9 +3,8 @@ import type { BlueprintTemplateSectionGroup, ChoicePolicy } from "./curriculumTe
 /**
  * English papers, question by question, from the MPBSE 2026-27 अंक योजना (pdf p.4-6, 22-24, 40-42, 88-90).
  * Class 9/10: 16 questions, 75 marks. Class 11/12: 15 questions, 80 marks.
- * Internal choice follows Circular 465/2026: none on 2-mark questions, kept on 3- and 4-mark questions;
- * objective questions have none. (The scheme's own note says "internal choices in all questions except
- * objective"; the circular is later and more specific for 2-mark questions.)
+ * Internal choice: Class 10 and 12 restore OR on 2-mark questions alongside 3- and 4-mark questions;
+ * Class 9 and 11 keep Circular 465/2026 (no OR on 2-mark questions); objective questions have none.
  */
 
 type Helpers = {
@@ -24,7 +23,12 @@ export function englishSections(
   level: "IX_X" | "XI_XII",
   books: { main: string; supplementary: string },
   h: Helpers,
+  opts?: { twoMarkOr?: boolean },
 ): BlueprintTemplateSectionGroup[] {
+  const twoMarkOr = Boolean(opts?.twoMarkOr);
+  const twoMarkInstructions = twoMarkOr
+    ? "Answer in about 30 words. Internal choice is provided."
+    : "Answer in about 30 words.";
   const none = (n: number, why: string): Pick<Row, "orChoiceMode" | "choicePolicy"> => ({
     orChoiceMode: "NOT_REQUIRED",
     choicePolicy: h.createChoicePolicy("NO_CHOICE", n, n, "ANY_INCLUDED_CHAPTER", why),
@@ -34,6 +38,10 @@ export function englishSections(
     orAlternativeCount: 1,
     choicePolicy: h.createChoicePolicy("FULL_OR_ALTERNATIVE", n * 2, n, "SAME_UNIT", why),
   });
+  const twoMarkChoice = (n: number): Pick<Row, "orChoiceMode" | "orAlternativeCount" | "choicePolicy"> =>
+    twoMarkOr
+      ? choice(n, "MPBSE Class 10/12 pattern: internal choice in 2-mark questions")
+      : { orAlternativeCount: 0, ...none(n, "Circular 465/2026: no choice in 2-mark questions") };
   const g = (title: string, instructions: string, ...rows: Row[]): BlueprintTemplateSectionGroup => ({ title, instructions, questionTypes: rows });
 
   const { main, supplementary } = books;
@@ -77,14 +85,14 @@ export function englishSections(
       g(`Extracts from Poetry (${main})`, "Read the extract and answer the questions (1 mark each).", {
         type: "MCQ", count: 3, marksEach: 1, role: "LITERATURE", groupKey: "literature.extract-poetry", ...none(3, "Extract items"),
       }),
-      g(`Short Answer Questions: Prose (${main})`, "Answer in about 30 words.", {
-        type: "VERY_SHORT", count: 6, marksEach: 2, role: "LITERATURE", groupKey: "literature.short-prose", orAlternativeCount: 0, ...none(6, "Circular 465/2026: no choice in 2-mark questions"),
+      g(`Short Answer Questions: Prose (${main})`, twoMarkInstructions, {
+        type: "VERY_SHORT", count: 6, marksEach: 2, role: "LITERATURE", groupKey: "literature.short-prose", ...twoMarkChoice(6),
       }),
-      g("Short Answer Questions: Poetry", "Answer in about 30 words.", {
-        type: "VERY_SHORT", count: 2, marksEach: 2, role: "LITERATURE", groupKey: "literature.short-poetry", orAlternativeCount: 0, ...none(2, "Circular 465/2026: no choice in 2-mark questions"),
+      g("Short Answer Questions: Poetry", twoMarkInstructions, {
+        type: "VERY_SHORT", count: 2, marksEach: 2, role: "LITERATURE", groupKey: "literature.short-poetry", ...twoMarkChoice(2),
       }),
-      g(`Short Answer Questions (${supplementary})`, "Answer in about 30 words.", {
-        type: "VERY_SHORT", count: 2, marksEach: 2, role: "LITERATURE", groupKey: "literature.short-supplementary", orAlternativeCount: 0, ...none(2, "Circular 465/2026: no choice in 2-mark questions"),
+      g(`Short Answer Questions (${supplementary})`, twoMarkInstructions, {
+        type: "VERY_SHORT", count: 2, marksEach: 2, role: "LITERATURE", groupKey: "literature.short-supplementary", ...twoMarkChoice(2),
       }),
       g(`Long Answer Questions: Prose (${main})`, "Answer in about 75 words.", {
         type: "SHORT", count: 1, marksEach: 3, role: "LITERATURE", groupKey: "literature.long-prose", ...choice(1, "Long answer, prose"),
@@ -122,14 +130,14 @@ export function englishSections(
     g(`Extract from Supplementary Reader (${supplementary})`, "Read the extract and answer the questions (1 mark each).", {
       type: "MCQ", count: 4, marksEach: 1, role: "LITERATURE", groupKey: "literature.extract-supplementary", ...none(4, "Extract items"),
     }),
-    g(`Short Answer Questions: Prose (${main})`, "Answer in about 30 words.", {
-      type: "VERY_SHORT", count: 5, marksEach: 2, role: "LITERATURE", groupKey: "literature.short-prose", orAlternativeCount: 0, ...none(5, "Circular 465/2026: no choice in 2-mark questions"),
+    g(`Short Answer Questions: Prose (${main})`, twoMarkInstructions, {
+      type: "VERY_SHORT", count: 5, marksEach: 2, role: "LITERATURE", groupKey: "literature.short-prose", ...twoMarkChoice(5),
     }),
-    g(`Short Answer Questions: Poetry (${main})`, "Answer in about 30 words.", {
-      type: "VERY_SHORT", count: 3, marksEach: 2, role: "LITERATURE", groupKey: "literature.short-poetry", orAlternativeCount: 0, ...none(3, "Circular 465/2026: no choice in 2-mark questions"),
+    g(`Short Answer Questions: Poetry (${main})`, twoMarkInstructions, {
+      type: "VERY_SHORT", count: 3, marksEach: 2, role: "LITERATURE", groupKey: "literature.short-poetry", ...twoMarkChoice(3),
     }),
-    g(`Short Answer Questions (${supplementary})`, "Answer in about 30 words.", {
-      type: "VERY_SHORT", count: 2, marksEach: 2, role: "LITERATURE", groupKey: "literature.short-supplementary", orAlternativeCount: 0, ...none(2, "Circular 465/2026: no choice in 2-mark questions"),
+    g(`Short Answer Questions (${supplementary})`, twoMarkInstructions, {
+      type: "VERY_SHORT", count: 2, marksEach: 2, role: "LITERATURE", groupKey: "literature.short-supplementary", ...twoMarkChoice(2),
     }),
     g(`Long Answer Questions: Prose (${main})`, "Answer in about 75 words.", {
       type: "SHORT", count: 2, marksEach: 3, role: "LITERATURE", groupKey: "literature.long-prose", ...choice(2, "Long answer, prose"),

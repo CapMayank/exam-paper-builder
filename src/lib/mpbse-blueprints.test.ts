@@ -148,15 +148,24 @@ describe("MPBSE Blueprint Engine & Circular 465 Logic", () => {
   // SUITE 2: STATUTORY CIRCULAR 465 CHOICE RULES ENGINE
   // ===========================================================================
   describe("Suite 2: Statutory Circular 465 Internal Choice Rules", () => {
-    it("enforces complete abolition of internal choice in 2-mark questions across all templates", () => {
+    it("enforces mandatory OR on 2-mark questions for Class 10 & 12 and NO_CHOICE for Class 9 & 11", () => {
       for (const t of MPBSE_BLUEPRINT_TEMPLATES.filter((x) => !x.archetype.endsWith("MUSIC"))) {
+        const twoMarkOr = t.classLevel === 10 || t.classLevel === 12;
         for (const grp of t.sections) {
           for (const qt of grp.questionTypes) {
             if (qt.marksEach === 2) {
-              expect(qt.orChoiceMode).toBe("NOT_REQUIRED");
-              expect(qt.orAlternativeCount ?? 0).toBe(0);
-              if (qt.choicePolicy) {
-                expect(qt.choicePolicy.policyType).toBe("NO_CHOICE");
+              if (twoMarkOr) {
+                expect(qt.orChoiceMode, t.id).toBe("REQUIRED");
+                expect(qt.orAlternativeCount, t.id).toBe(1);
+                if (qt.choicePolicy) {
+                  expect(qt.choicePolicy.policyType, t.id).toBe("FULL_OR_ALTERNATIVE");
+                }
+              } else {
+                expect(qt.orChoiceMode, t.id).toBe("NOT_REQUIRED");
+                expect(qt.orAlternativeCount ?? 0, t.id).toBe(0);
+                if (qt.choicePolicy) {
+                  expect(qt.choicePolicy.policyType, t.id).toBe("NO_CHOICE");
+                }
               }
             }
           }

@@ -6,6 +6,8 @@ import {
 } from "./constants";
 import { isSectionVisuallyEligible, isSubjectChapterVisual } from "./diagram-rules";
 import {
+  isMpbseTwoMarkOrRequiredClass,
+  isParaphraseOrDuplicateChoice,
   resolveInternalChoiceRequirement,
   type InternalChoiceRequirement,
 } from "./internalChoiceRules";
@@ -360,9 +362,14 @@ export function resolveChoicePolicyForSlot(params: {
 }): ChoicePolicy {
   const { marks, questionType, requiresChoice, forbiddenChoice } = params;
 
-  // Circular 465 statutory rule:
-  // 1-mark and 2-mark questions: STRICTLY NO CHOICE
-  if (forbiddenChoice || marks <= 2) {
+  // 1-mark objective questions: STRICTLY NO CHOICE.
+  // 2-mark questions: mandatory OR for Class 10 & 12 (or when explicitly required); NO_CHOICE for Class 9 & 11.
+  const twoMarkOrAllowed =
+    marks === 2 &&
+    !forbiddenChoice &&
+    (requiresChoice === true || isMpbseTwoMarkOrRequiredClass(params.className));
+
+  if (forbiddenChoice || marks <= 1 || (marks === 2 && !twoMarkOrAllowed)) {
     return {
       policyType: "NO_CHOICE",
       totalProvided: 1,
@@ -386,14 +393,17 @@ export function resolveChoicePolicyForSlot(params: {
     };
   }
 
-  // 3-mark and 4-mark questions: 100% mandatory internal choice (Full OR alternative)
-  if (requiresChoice || marks >= 3) {
+  // 2-mark (Class 10/12), 3-mark, and 4-mark questions: 100% mandatory internal choice (Full OR alternative)
+  if (requiresChoice || twoMarkOrAllowed || marks >= 3) {
     return {
       policyType: "FULL_OR_ALTERNATIVE",
       totalProvided: 2,
       totalRequired: 1,
       poolScope: "SAME_CHAPTER",
-      rationale: "Circular 465/2026: Mandatory 100% internal choice on 3-mark and 4-mark questions",
+      rationale:
+        marks === 2
+          ? "MPBSE Class 10/12 pattern: Mandatory 100% internal choice on 2-mark questions"
+          : "Circular 465/2026: Mandatory 100% internal choice on 3-mark and 4-mark questions",
     };
   }
 
@@ -3946,22 +3956,40 @@ export function generateCurriculumGroundedSectionQuestions(
       };
     }
 
-    // Subjective 3m / 4m / 5m / 7m questions
+    // Subjective 2m / 3m / 4m / 5m / 7m questions
     const primaryPool =
-      targetMarks <= 2 || qType === "VERY_SHORT"
+      targetMarks <= 1 || qType === "VERY_SHORT"
         ? spec.sampleVeryShort
         : targetMarks >= 4 || qType === "LONG"
         ? spec.sampleLong
         : spec.sampleShort;
     const secondaryPool =
-      targetMarks >= 4 || qType === "LONG" ? spec.sampleShort : spec.sampleLong;
+      targetMarks >= 4 || qType === "LONG"
+        ? [...spec.sampleShort, ...spec.sampleVeryShort]
+        : [...spec.sampleLong, ...spec.sampleVeryShort, ...spec.sampleShort];
 
-    let altCandidate: { text: string; answer: string } | null = null;
-    if (primaryPool.length > 1) {
-      altCandidate = primaryPool[(idx + 1) % primaryPool.length];
-    } else if (secondaryPool.length > 0 && secondaryPool[0].text !== primaryText) {
-      altCandidate = secondaryPool[idx % secondaryPool.length];
-    }
+    const rotatedPrimary = primaryPool.length
+      ? primaryPool.map((_, offset) => primaryPool[(idx + 1 + offset) % primaryPool.length])
+      : [];
+    const rotatedSecondary = secondaryPool.length
+      ? secondaryPool.map((_, offset) => secondaryPool[(idx + offset) % secondaryPool.length])
+      : [];
+    const candidates = [...rotatedPrimary, ...rotatedSecondary];
+
+    const normalizeSeen = (s: string) => s.toLowerCase().replace(/\s+/g, " ").trim();
+    const altCandidate =
+      candidates.find(
+        (c) =>
+          Boolean(c?.text) &&
+          !seenNormalizedTexts.has(normalizeSeen(c.text)) &&
+          !isParaphraseOrDuplicateChoice(primaryText, c.text).isDuplicateOrParaphrase,
+      ) ??
+      candidates.find(
+        (c) =>
+          Boolean(c?.text) &&
+          !isParaphraseOrDuplicateChoice(primaryText, c.text).isDuplicateOrParaphrase,
+      ) ??
+      null;
 
     const altTopic =
       spec.includedTopics[(idx + 1) % Math.max(1, spec.includedTopics.length)] ||
@@ -3977,7 +4005,7 @@ export function generateCurriculumGroundedSectionQuestions(
     // Ensure the alternative is never identical or a near-paraphrase of primaryText
     if (
       !altText ||
-      altText.trim().toLowerCase() === primaryText.trim().toLowerCase()
+      isParaphraseOrDuplicateChoice(primaryText, altText).isDuplicateOrParaphrase
     ) {
       if (contract.canonicalSubject === "Mathematics") {
         altText = `Establish and apply the property "${altConcept}" to solve a standard ${targetMarks}-mark problem on ${altTopic} in ${cleanCh}.`;

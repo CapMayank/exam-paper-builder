@@ -3,6 +3,7 @@ import { body, HttpError, route } from "@/lib/api";
 import { parseMatchColumnPairs } from "@/lib/constants";
 import { auditPaperEvidenceBased, type EvidenceAuditFinding } from "@/lib/evidenceAuditEngine";
 import { evaluateMPBoardStandardCompliance } from "@/lib/mpbseStandardEngine";
+import { isMpbseTwoMarkOrRequiredClass } from "@/lib/internalChoiceRules";
 import { validatePaperCompleteness } from "@/lib/paperCompletenessEngine";
 import { questionSlotMarks } from "@/lib/blueprint";
 import { canModifyPaper, loadPaperView } from "@/lib/papers";
@@ -164,6 +165,9 @@ export const POST = route(async (req, _ctx, user) => {
 
     // Attach Circular 465 violations if any
     if (!mpbseCompliance.circular465Compliant) {
+      const twoMarkOrFix = isMpbseTwoMarkOrRequiredClass(paper.blueprint.book.className)
+        ? "Ensure 2-mark, 3-mark & 4-mark questions have mandatory OR choices."
+        : "Ensure 2-mark questions have NO choice, and 3-mark & 4-mark questions have mandatory OR choices.";
       for (const v of mpbseCompliance.gateViolations) {
         if (!extraFindings.some((f) => f.issue === v)) {
           extraFindings.push({
@@ -174,9 +178,9 @@ export const POST = route(async (req, _ctx, user) => {
             issue: v,
             evidence: v,
             whyItIsAnIssue: "Statutory violation of MPBSE examination order Circular 465.",
-            recommendedCorrection: "Ensure 2-mark questions have NO choice, and 3-mark & 4-mark questions have mandatory OR choices.",
+            recommendedCorrection: twoMarkOrFix,
             description: v,
-            suggestedFix: "Ensure 2-mark questions have NO choice, and 3-mark & 4-mark questions have mandatory OR choices.",
+            suggestedFix: twoMarkOrFix,
             isObjectivelyVerified: true,
             confidence: "HIGH",
           });

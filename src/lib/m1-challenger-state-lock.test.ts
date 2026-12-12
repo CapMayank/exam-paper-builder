@@ -106,7 +106,7 @@ describe("Milestone 1.2 Challenger Empirical State Machine & Finalized Lock Harn
         examType: "ANNUAL",
         durationMin: 180,
         sections: {
-          create: [{ position: 1, title: "Section A", type: "SHORT", count: 2, marksEach: 2 }],
+          create: [{ position: 1, title: "Section A", type: "SHORT", count: 2, marksEach: 2, orChoiceMode: "NOT_REQUIRED" }],
         },
         chapters: {
           create: [{ chapterId: ch1Id, marks: 4 }],

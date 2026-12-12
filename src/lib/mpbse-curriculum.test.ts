@@ -179,11 +179,15 @@ describe("MPBSE Curriculum Schema & Seed Data Integrity Suite (Milestone 1)", ()
     expect(c11English?.theoryMarks).toBe(80);
   });
 
-  it("6. Circular 465 choice rules are strictly modeled in all Blueprint templates", async () => {
-    const templates = await prisma.curriculumBlueprintTemplate.findMany();
+  it("6. Board choice rules (2m OR for Class 10 & 12; Circular 465 for Class 9 & 11) are modeled in all Blueprint templates", async () => {
+    const templates = await prisma.curriculumBlueprintTemplate.findMany({
+      include: { subject: { include: { curriculumClass: true } } },
+    });
     expect(templates.length).toBe(27);
 
     for (const t of templates) {
+      const classLevel = t.subject.curriculumClass.classLevel;
+      const twoMarkOr = classLevel === 10 || classLevel === 12;
       const sections = t.sectionsJson as unknown as Array<{
         type: string;
         marksEach: number;
@@ -193,16 +197,15 @@ describe("MPBSE Curriculum Schema & Seed Data Integrity Suite (Milestone 1)", ()
       expect(Array.isArray(sections)).toBe(true);
 
       for (const sec of sections) {
-        // Very Short Answer (2 marks) must have NO CHOICE per Circular 465
-        if (sec.type === "VERY_SHORT_ANSWER" && sec.marksEach === 2) {
-          expect(sec.orChoiceMode).toBe("NO_CHOICE");
-          expect(sec.choicePolicy?.policyType).toBe("NO_CHOICE");
+        if (sec.marksEach === 2) {
+          expect(sec.orChoiceMode, t.templateCode).toBe(twoMarkOr ? "FULL_OR_ALTERNATIVE" : "NO_CHOICE");
+          expect(sec.choicePolicy?.policyType, t.templateCode).toBe(twoMarkOr ? "FULL_OR_ALTERNATIVE" : "NO_CHOICE");
         }
 
         // For general subject archetypes (STANDARD_23Q_75M, SCIENCE_20Q_70M, STANDARD_23Q_80M),
         // Short Answer (3 marks) and Long Answer (4 marks) must have FULL OR CHOICE
         if (t.archetype.startsWith("STANDARD") || t.archetype.startsWith("SCIENCE")) {
-          if ((sec.type === "SHORT_ANSWER" || sec.type === "LONG_ANSWER") && (sec.marksEach === 3 || sec.marksEach === 4)) {
+          if ((sec.type === "SHORT" || sec.type === "LONG" || sec.type === "SHORT_ANSWER" || sec.type === "LONG_ANSWER") && (sec.marksEach === 3 || sec.marksEach === 4)) {
             expect(sec.orChoiceMode).toBe("FULL_OR_ALTERNATIVE");
             expect(sec.choicePolicy?.policyType).toBe("FULL_OR_ALTERNATIVE");
           }

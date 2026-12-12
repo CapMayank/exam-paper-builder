@@ -148,13 +148,19 @@ describe("MP Board Subject-Based Heading Language & Application Seeding", () => 
       }
     });
 
-    it("verifies Circular 465 compliance remains 100% intact", () => {
+    it("verifies Circular 465 and Class 10/12 2-mark OR compliance remains 100% intact", () => {
       for (const t of MPBSE_BLUEPRINT_TEMPLATES) {
+        const twoMarkOr = t.classLevel === 10 || t.classLevel === 12;
         const sections = templateSectionsToSectionsJson(t);
         for (const sec of sections) {
           if (sec.marksEach === 2) {
-            expect(sec.orChoiceMode).toBe("NO_CHOICE");
-            expect(sec.orAlternativeCount).toBe(0);
+            if (twoMarkOr) {
+              expect(sec.orChoiceMode, t.id).toBe("FULL_OR_ALTERNATIVE");
+              expect(sec.orAlternativeCount, t.id).toBe(1);
+            } else {
+              expect(sec.orChoiceMode, t.id).toBe("NO_CHOICE");
+              expect(sec.orAlternativeCount, t.id).toBe(0);
+            }
           }
           if (
             (sec.marksEach === 3 || sec.marksEach === 4) &&

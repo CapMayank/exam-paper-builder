@@ -87,11 +87,11 @@ describe("Milestone 2 Adversarial Challenger Test Suite", () => {
       expect(audit3.violations[0].ruleType).toBe("NO_CHOICE_2M");
     });
 
-    it("paper-level audit catches 2-mark question with OR question when orChoiceMode is BOARD_DEFAULT", () => {
+    it("paper-level audit catches 2-mark question with OR question when orChoiceMode is BOARD_DEFAULT (Class 9/11)", () => {
       const report = evaluatePaperInternalChoiceCompliance({
         board: "MPBSE",
         academicSession: "2026–27",
-        className: "Class 10",
+        className: "Class 9",
         subject: "Science",
         sections: [
           {
@@ -129,14 +129,14 @@ describe("Milestone 2 Adversarial Challenger Test Suite", () => {
       expect(report.forbiddenChoiceSlots[0].status).toBe("FORBIDDEN_OR_PRESENT");
     });
 
-    it("paper-level audit catches 2-mark question with OR even if section has orChoiceMode === 'NOT_REQUIRED'", () => {
-      // If a section is marked NOT_REQUIRED (statutory MPBSE 2m mode),
+    it("paper-level audit catches 2-mark question with OR even if section has orChoiceMode === 'NOT_REQUIRED' (Class 9/11)", () => {
+      // If a Class 9/11 section is marked NOT_REQUIRED (statutory Circular 465 2m mode),
       // but an OR question is attached anyway, evaluatePaperInternalChoiceCompliance
       // must flag it as FORBIDDEN_OR_PRESENT rather than masking it as VALID.
       const report = evaluatePaperInternalChoiceCompliance({
         board: "MPBSE",
         academicSession: "2026–27",
-        className: "Class 10",
+        className: "Class 9",
         subject: "Science",
         sections: [
           {
