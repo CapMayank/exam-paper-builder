@@ -814,6 +814,51 @@ export function parseMathSegments(input: string): MathSegment[] {
   return segments;
 }
 
+export interface InlineMarkdownRun {
+  text: string;
+  italic?: boolean;
+  bold?: boolean;
+}
+
+// Matches **bold** or *italic* prose tokens (e.g. *o*-nitrophenol, *tert*-butyl, *Homo sapiens*)
+// while avoiding arithmetic like `2 * 3 * 4`, `2*x + 3*y`, `(a)*b + (c)*d`, or `*** END ***`.
+const INLINE_MARKDOWN_REGEX =
+  /(?<![\\*\w])(?:\*\*([^\s*](?:[^*\n]*?[^\s*])?)\*\*|\*([^\s*](?:[^*\n]*?[^\s*])?)\*)(?!\*|\w)/g;
+
+/**
+ * Splits a plain text string into runs with optional Markdown italic/bold emphasis so
+ * leaked LLM formatting like `*o*-nitrophenol` or `*tert*-butyl` renders cleanly without
+ * raw asterisks in preview, PDF print, and Word export.
+ */
+export function parseInlineMarkdownRuns(input: string): InlineMarkdownRun[] {
+  if (!input || !input.includes("*")) return input ? [{ text: input }] : [];
+
+  const runs: InlineMarkdownRun[] = [];
+  let lastIndex = 0;
+  let match: RegExpExecArray | null;
+  INLINE_MARKDOWN_REGEX.lastIndex = 0;
+
+  while ((match = INLINE_MARKDOWN_REGEX.exec(input)) !== null) {
+    const start = match.index;
+    const end = INLINE_MARKDOWN_REGEX.lastIndex;
+    if (start > lastIndex) {
+      runs.push({ text: input.slice(lastIndex, start) });
+    }
+    if (match[1] !== undefined) {
+      runs.push({ text: match[1], bold: true });
+    } else if (match[2] !== undefined) {
+      runs.push({ text: match[2], italic: true });
+    }
+    lastIndex = end;
+  }
+
+  if (runs.length === 0) return [{ text: input }];
+  if (lastIndex < input.length) {
+    runs.push({ text: input.slice(lastIndex) });
+  }
+  return runs;
+}
+
 /**
  * Safely parses JSON returned by LLMs containing single-backslash LaTeX commands
  * (e.g., \sin, \cos, \int, \sqrt, \vec, \pi, \frac, \tan, \theta, \right, \beta, \neq)

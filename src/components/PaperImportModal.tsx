@@ -699,6 +699,20 @@ export function PaperImportModal({
                     </ul>
                   </div>
                 )}
+
+                {/* MP Board Style & Length Advisories */}
+                {verificationReport && verificationReport.styleWarnings.length > 0 && (
+                  <div className="rounded-lg border border-sky-200 bg-sky-50/70 p-2.5 text-xs text-sky-900 space-y-1">
+                    <div className="font-bold flex items-center gap-1.5">
+                      <BookOpen size={13} className="text-sky-700" /> MP Board Style &amp; Length Check ({verificationReport.styleWarnings.length})
+                    </div>
+                    <ul className="list-disc list-inside space-y-0.5 text-[11px] text-sky-900/90">
+                      {verificationReport.styleWarnings.map((w, i) => (
+                        <li key={i}>{w}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
               </div>
             )}
           </div>

@@ -1,7 +1,18 @@
 "use client";
 
-import { useMemo } from "react";
-import { parseMathSegments } from "@/lib/math";
+import { useMemo, type ReactNode } from "react";
+import { parseInlineMarkdownRuns, parseMathSegments } from "@/lib/math";
+
+function renderFormattedText(text: string, keyPrefix: string): ReactNode {
+  const runs = parseInlineMarkdownRuns(text);
+  if (runs.length === 1 && !runs[0].italic && !runs[0].bold) return text;
+  return runs.map((run, idx) => {
+    const k = `${keyPrefix}-${idx}`;
+    if (run.bold) return <strong key={k}>{run.text}</strong>;
+    if (run.italic) return <em key={k}>{run.text}</em>;
+    return <span key={k}>{run.text}</span>;
+  });
+}
 
 export function MathText({
   text,
@@ -16,11 +27,11 @@ export function MathText({
 
   if (!text) return null;
 
-  // Optimization: If no math was parsed, return simple text
+  // Optimization: If no math was parsed, return formatted text directly
   if (segments.length === 1 && segments[0].type === "text") {
     return (
       <span className={className} style={style}>
-        {segments[0].text}
+        {renderFormattedText(segments[0].text, "t0")}
       </span>
     );
   }
@@ -29,7 +40,7 @@ export function MathText({
     <span className={className} style={style}>
       {segments.map((seg, i) =>
         seg.type === "text" ? (
-          <span key={i}>{seg.text}</span>
+          <span key={i}>{renderFormattedText(seg.text, `t${i}`)}</span>
         ) : (
           <span
             key={i}

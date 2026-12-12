@@ -54,18 +54,15 @@ function columnNames(language: string): [string, string] {
 }
 
 const OPEN_RULE = (type: string) =>
-  `${type}: "options" is []. Phrase the question so the expected length matches the marks; when points are wanted, say how many (e.g. "Give any three reasons"). When the question lists several items to do (features to locate, parts to label, tasks (i), (ii), (iii)), keep only the instruction in "text" and give each item as its own entry in "subparts" ({"label": "(i)", "text": "...", "marks": 1}); never run them together in one paragraph or number them "(1)", "(2)" inside "text". If only some are to be attempted ("any four of the following"), list one more than needed and set "attemptCount" on the question.`;
+  `${type}: "options" is [] and "subparts" is [] by default — write ONE cohesive, direct MP Board question whose expected answer length matches the marks (2m ≈ 30 words, 3m ≈ 75 words, 4m ≈ 120 words). Do NOT split regular 2-, 3- or 4-mark questions into 3–4 mini-case subparts (i)–(iv). When points are wanted, say how many (e.g. "Give any three reasons"). ONLY when the question genuinely lists separate items to do (features to locate, named reactions/conversions to write, parts to label, or at most 2 linked tasks in a 4-mark question), keep only the instruction in "text" and give each item as its own entry in "subparts" ({"label": "(i)", "text": "...", "marks": 1}); never run them together in one paragraph or number them "(1)", "(2)" inside "text". If only some are to be attempted ("any four of the following"), list one more than needed and set "attemptCount" on the question.`;
 
 function openFormat(type: string): TypeFormat {
   return {
     rule: OPEN_RULE(type),
     example: {
-      ...base(type, "<question, or only the instruction when it has parts>"),
+      ...base(type, "<single cohesive MP Board question matching the marks>"),
       options: [],
-      subparts: [
-        { label: "(i)", text: "<part (i), only if the question has parts>", marks: "<marks>" },
-        { label: "(ii)", text: "<part (ii)>", marks: "<marks>" },
-      ],
+      subparts: [],
     },
     needsFigure: false,
   };

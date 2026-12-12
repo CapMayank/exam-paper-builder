@@ -46,33 +46,109 @@ export function slotQuestionForm(subject: string, chapterTitle: string, type: st
   const pick = (forms: string[]) => `Question form: ${forms[position % forms.length]}.`;
   if (!subjective) {
     if (type === "MCQ" && /science|विज्ञान|physic|chem|bio|math|गणित/i.test(norm) && !/social|सामाजिक/.test(norm)) {
-      return pick(["conceptual (why / which explains)", "application to an everyday observation", "numerical or data-reading in one step", "'which of these is NOT' judgement"]);
+      return pick([
+        "direct concept or law check (crisp 1–2 lines)",
+        "formula, SI unit, dimension or property",
+        "clean one-step calculation or relation",
+        "tricky textbook exception or conceptual comparison",
+      ]);
     }
     return "";
   }
   if (/science|विज्ञान/.test(norm) && !/social|सामाजिक/.test(norm)) {
     const forms: string[] = [];
-    if (SCI_NUMERICAL.test(ch)) forms.push("numerical where the student must identify the relation to use (give data with SI units; do not state the formula in the question)");
-    if (SCI_DIAGRAM.test(ch)) forms.push("diagram-based: 'Draw a neat, well-labelled diagram of ...' and ask one thing about it (e.g. plant/animal cell, stomata, tissues, atomic structure, apparatus)");
-    forms.push("application: explain an everyday observation or situation using the chapter's principle");
-    if (SCI_GRAPH.test(ch)) forms.push("graph-based: give data in a small table or describe the graph exactly (axes, shape, values) and ask the student to plot or interpret it (e.g. distance-time / velocity-time)");
-    forms.push("reasoning: give reasons / compare / distinguish between two related concepts");
+    if (marks === 2) {
+      if (SCI_NUMERICAL.test(ch)) forms.push("short one-step textbook numerical with SI units (direct, no story wrapper)");
+      forms.push("crisp law, definition with example, or balanced chemical equation");
+      forms.push("two-point distinction or concise scientific 'why'");
+      if (SCI_DIAGRAM.test(ch)) forms.push("short labelled sketch or identification of two parts/functions");
+      return pick(forms);
+    }
+    if (SCI_NUMERICAL.test(ch)) forms.push("direct NCERT-style numerical where the student chooses the relation (give data with SI units; no story wrapper)");
+    if (SCI_DIAGRAM.test(ch)) forms.push("diagram-based: 'Draw a neat, well-labelled diagram of ...' and briefly explain its function/working");
+    forms.push("application: concise scientific explanation of a textbook observation or principle");
+    if (SCI_GRAPH.test(ch)) forms.push("graph-based: give a small data table or describe the graph exactly (axes, shape, values) and ask the student to plot or interpret it");
+    forms.push("structured distinction (points matching marks) or reasoning");
     return pick(forms);
   }
   if (/social|सामाजिक|history|इतिहास|geograph|भूगोल|political|राजनीति|econom|अर्थशास्त्र|civics/.test(norm)) {
+    if (marks === 2) {
+      return pick([
+        "two clear textbook points or crisp definition with example",
+        "two-point distinction between two related terms or features",
+        "two direct causes, features or consequences",
+      ]);
+    }
     return pick([
-      "cause-and-effect: explain causes or consequences with the stated number of points",
-      "source/situation-based: give a short (2-4 line) factual extract or situation and ask about it",
-      "compare / distinguish between two related concepts, events or features",
-      "evaluate or justify a statement using facts from the chapter",
+      "point-wise causes or consequences (number of points matching marks)",
+      "structured comparison / distinction between two related concepts, events or features",
+      "direct textbook features, significance or measures with numbered points",
+      "evaluate or justify a textbook historical/civic/economic statement point-wise",
     ]);
   }
-  if (/math|गणित/.test(norm)) return pick(["word problem set in a real situation", "multi-step computation", "prove / show that", "find the unknown and verify"]);
-  if (/physic|भौतिक|chem|रसायन/.test(norm)) {
-    return pick(["numerical where the student chooses the relation", "derivation or reasoning", "application to a practical situation", "diagram / graph based (draw, label or interpret)"]);
+  if (/math|गणित/.test(norm)) {
+    if (marks === 2) {
+      return pick([
+        "direct algebraic, trigonometric or coordinate computation (no story wrapper)",
+        "find the unknown value or verify a standard relation",
+        "direct NCERT formula problem (single focused task)",
+        "short two-step proof or property check",
+      ]);
+    }
+    return pick([
+      "standard theorem proof or 'prove / show that' identity",
+      "direct NCERT-style word problem (concise, not a CBSE case story)",
+      "multi-step textbook computation (equations, AP, statistics, mensuration, calculus/matrices)",
+      "find the unknown and verify, or classic geometry / heights-and-distances problem",
+    ]);
+  }
+  if (/physic|भौतिक/.test(norm)) {
+    if (marks === 2) {
+      return pick([
+        "crisp law or definition with formula/condition (single focused task)",
+        "two-point distinction or concise conceptual 'why'",
+        "short one-step NCERT-style numerical with SI units",
+        "concise property, SI unit/dimension or circuit/ray rule",
+      ]);
+    }
+    return pick([
+      "standard MPBSE derivation with neat diagram/phasor where needed",
+      "direct NCERT-style numerical (no CBSE story wrapper)",
+      "structured distinction or device/apparatus under standard headings (Principle, Diagram, Working, Formula/Losses)",
+      "derivation or core principle paired with one concise conceptual/formula check",
+    ]);
+  }
+  if (/chem|रसायन/.test(norm)) {
+    if (marks === 2) {
+      return pick([
+        "crisp law or definition with formula/example (single focused task)",
+        "concise chemical 'why' or periodic/electronic trend explanation",
+        "single chemical test or balanced reaction equation",
+        "short 1–2 step NCERT-style numerical",
+      ]);
+    }
+    return pick([
+      "named organic reactions or direct chemical conversions (count matching marks)",
+      "standard law/derivation (Raoult, Nernst, Kohlrausch, integrated rate) or VBT/CFT explanation",
+      "structured distinction (3–4 clear points) or IUPAC naming / isomerism",
+      "direct NCERT-style physical chemistry numerical (molarity, colligative, kinetics, E°cell)",
+    ]);
   }
   if (/bio|जीव/.test(norm)) {
-    return pick(["diagram-based: draw and label, then explain one part", "process explanation in sequence", "compare / distinguish", "application to health, agriculture or everyday life"]);
+    if (marks === 2) {
+      return pick([
+        "crisp textbook definition with example",
+        "two-point distinction between related structures or processes",
+        "brief biological reason or significance",
+        "short labelled sketch or process step",
+      ]);
+    }
+    return pick([
+      "diagram-based: 'Draw a neat, well-labelled diagram of ...' with brief explanation",
+      "structured distinction (points matching marks)",
+      "stepwise biological process or Mendelian cross",
+      "mechanism or structure-function explanation under clear textbook headings",
+    ]);
   }
   return "";
 }
@@ -102,7 +178,10 @@ NEVER generate unsolvable equations, negative values under square roots (unless 
         "For arithmetic progressions (AP), ensure the common difference $d$ and term values $a_n$ are consistent with formulas $a_n = a + (n-1)d$ and $S_n = \\frac{n}{2}[2a + (n-1)d]$.",
         variant === "BASIC"
           ? "BASIC VARIANT (CODE 101): Restrict to single-concept textbook applications and clean numerical substitution. Avoid complex multi-step proofs or non-obvious algebraic manipulations."
-          : "STANDARD VARIANT (CODE 100): Balanced analytical depth with clear multi-step reasoning.",
+          : "STANDARD VARIANT (CODE 100): Balanced analytical depth with clear multi-step reasoning in direct MPBSE style.",
+        /9|10|\b(ix|x)\b/i.test(className)
+          ? "CLASS 9–10 SYLLABUS BOUNDARY: NEVER ask conditional probability ('given that...', 'if it is known that...') — conditional probability is Class 12 syllabus, not Class 10 MP Board."
+          : "Stay strictly within prescribed NCERT/MPBSE topics for this class without borrowing competitive-exam tricks.",
       ],
       completenessRules: [
         "Include all required initial conditions, constraints (e.g. $x \\neq 0$, $a > 0$), and specified units (cm, m, m^2, cm^3).",
@@ -110,7 +189,7 @@ NEVER generate unsolvable equations, negative values under square roots (unless 
         "MCQs must have exactly 4 mathematically distinct options, with 3 plausible distractors resulting from common algebraic or sign errors.",
         "Work the problem through yourself before writing the answer; the answer key must show the working.",
       ],
-      varietyRules: ["Mix word problems in real situations, multi-step computations, proofs / 'show that', and find-and-verify questions across the paper."],
+      varietyRules: ["Mix standard proofs/'show that', direct NCERT computations, classic word problems, and find-and-verify questions across the paper — keep stems concise in MP Board style without CBSE story padding."],
       rubricDirective: "Provide step-wise marking breakdown in the 'answer' field (e.g. Formula: 1 mark, Substitution: 1 mark, Final answer with units: 1 mark).",
       formattingNotes: [
         "Enclose ALL math expressions, numbers, variables, and formulas in standard LaTeX $...$ delimiters.",
@@ -158,6 +237,7 @@ Never generate non-existent oxidation states or invalid reaction products.`,
       completenessRules: [
         "Specify reaction temperature, pressure, or catalyst whenever reaction outcome depends on them.",
         "Never ask for deleted syllabus topics (e.g. Metallurgy, Solid State, Polymers in 2026-27 syllabus).",
+        "Write locants/prefixes like o-nitrophenol, p-bromophenol, tert-butyl, cis-, trans- in plain text or LaTeX ($o$-nitrophenol) — NEVER with Markdown asterisks like *o*-nitrophenol or *tert*-butyl.",
       ],
       rubricDirective: "Step-wise marking: Balanced equation (1m), Observation/Color change (1m), Scientific explanation/reason (1m).",
       formattingNotes: [

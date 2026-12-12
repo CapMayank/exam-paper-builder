@@ -33,56 +33,56 @@ export interface DifficultyProfile {
 export const DIFFICULTY_PROFILES: Record<DifficultyProfileId, DifficultyProfile> = {
   FOUNDATION: {
     id: "FOUNDATION",
-    label: "Foundation / remedial (easier than board)",
+    label: "Foundation / remedial (easier than MP Board)",
     short: "Foundation",
-    description: "50% easy, 40% medium, 10% hard. For unit tests and weaker sections.",
+    description: "50% easy, 40% medium, 10% hard. Direct textbook recall and simple one-step problems.",
     mix: { EASY: 50, MEDIUM: 40, HARD: 10 },
     applicationShare: 20,
     longQuestionHardBoost: 0,
     directives: [
-      "Keep language simple and questions direct; test core definitions, facts and one-step applications.",
-      "Numericals use clean numbers and a formula the student will recognise immediately.",
+      "Keep language simple and questions direct in MP Board (MPBSE) style; test core definitions, standard facts and one-step textbook applications.",
+      "Numericals use clean numbers and a standard textbook formula the student will recognise immediately.",
     ],
   },
   BOARD: {
     id: "BOARD",
     label: "Board model paper (MPBSE standard)",
     short: "Board standard",
-    description: "30% easy, 50% medium, 20% hard — the level of the board's own model paper.",
+    description: "30% easy, 50% medium, 20% hard — authentic MPBSE board examination level and phrasing.",
     mix: { EASY: 30, MEDIUM: 50, HARD: 20 },
-    applicationShare: 35,
+    applicationShare: 25,
     longQuestionHardBoost: 10,
     directives: [
-      "Match the level of the MPBSE board examination and its model papers.",
-      "3- and 4-mark questions must not be one-step recall or single substitution.",
+      "Match the authentic level, conciseness, and question style of the MPBSE board examination and its official model papers (NOT CBSE competency/case-study papers).",
+      "3- and 4-mark questions use classic MP Board forms (derivations, proofs, named reactions/conversions, structured distinctions, labelled diagrams, or standard NCERT numericals) — not one-step recall and not 4-subpart CBSE case chains.",
     ],
   },
   SCHOOL: {
     id: "SCHOOL",
-    label: "School exam — tougher than board (recommended)",
-    short: "School exam (rigorous)",
-    description: "15% easy, 50% medium, 35% hard, with more application and reasoning — prepares students above board level.",
+    label: "School exam — tougher than MP Board (recommended)",
+    short: "School exam (rigorous MPBSE)",
+    description: "15% easy, 50% medium, 35% hard — harder MPBSE derivations, proofs, named reactions and numericals (without CBSE case-study bloat).",
     mix: { EASY: 15, MEDIUM: 50, HARD: 35 },
-    applicationShare: 50,
+    applicationShare: 35,
     longQuestionHardBoost: 15,
     directives: [
-      "This is a school examination deliberately set ABOVE board level so students are over-prepared for the board. Stay strictly inside the prescribed syllabus and textbook, but prefer questions that make students think over questions they can answer by reproducing a textbook line.",
-      "Objective items must test understanding: plausible distractors built on common misconceptions, True/False statements that hinge on a real concept (not a trivially reworded textbook sentence), fill-in-the-blanks whose answer is NOT given away by the rest of the sentence.",
-      "Prefer 'why / how / what would happen if / compare / justify / apply to this situation' over 'define / name / list'.",
-      "Numericals should require the student to identify which relation applies, convert units or combine two steps — not plug numbers into a formula stated in the question.",
+      "This is an MPBSE school examination deliberately set ABOVE board level so students are over-prepared for the MP Board exam. Stay strictly inside the prescribed MPBSE/NCERT syllabus AND authentic MP Board question style — do NOT turn the paper into a CBSE competency or case-study paper.",
+      "Achieve higher rigor the MP Board way: choose the tougher standard derivations, theorem proofs, named organic reactions/conversions, structured distinctions, sharp conceptual 'why' questions, and solid NCERT-level numericals rather than easy rote definitions — while keeping stems concise and finishable in exam time.",
+      "Objective items (1 mark) must stay crisp (1–2 lines) while testing real understanding: conceptual traps, exact SI units/dimensions, exceptions, sign conventions, formulas, True/False hinging on a real concept, and clean 1-step calculations — avoid long 4-sentence CBSE MCQs or multi-step calculations inside a 1-mark blank.",
+      "2-mark questions stay single-focus (~30 words, no subparts). 3- and 4-mark questions stay cohesive MP Board questions (major derivations, proofs, devices under headings, named reactions/conversions, tabular comparisons, or direct textbook numericals) with at most 1 concise conceptual/numerical twist — NOT 3–4 subpart CBSE scenario chains.",
     ],
   },
   CHALLENGE: {
     id: "CHALLENGE",
-    label: "Challenge / pre-board (HOTS heavy)",
-    short: "Challenge",
-    description: "10% easy, 40% medium, 50% hard. For toppers, pre-boards and practice papers.",
+    label: "Challenge / pre-board (tough MPBSE)",
+    short: "Challenge (MPBSE)",
+    description: "10% easy, 40% medium, 50% hard. Top-tier MPBSE pre-board rigor for toppers and final prep.",
     mix: { EASY: 10, MEDIUM: 40, HARD: 50 },
-    applicationShare: 65,
+    applicationShare: 45,
     longQuestionHardBoost: 15,
     directives: [
-      "Emphasise higher-order thinking: multi-step problems, unfamiliar situations, data/graph interpretation, reasoning chains and justification.",
-      "Every question must still be answerable from the prescribed syllabus by a well-prepared student in the time its marks allow.",
+      "Top-tier MPBSE pre-board rigor: demanding board derivations, theorem proofs, tricky NCERT/exemplar numericals, multi-step organic conversions, and sharp conceptual reasoning — still written directly in concise MP Board exam style (NOT CBSE story/case-study chains).",
+      "Every question must remain strictly within the prescribed syllabus for this class (no higher-class topics) and finishable in the time its marks allow.",
     ],
   },
 };
@@ -147,24 +147,30 @@ export function planSlotDifficulties(count: number, marks: number, input: Diffic
 
 /** What a target level means for a question of this size, in words the model can act on. */
 export function levelMeaning(level: DifficultyLevel, marks: number): string {
+  if (marks <= 1) {
+    if (level === "EASY") return "direct textbook recall of a standard fact, formula, unit or term (1–2 lines)";
+    if (level === "MEDIUM") return "concise conceptual check — common misconception trap, formula relation, or clean 1-step calculation";
+    return "sharp conceptual trap, exception, sign-convention/limiting-case check, or tricky 1-step calculation in 1–2 lines";
+  }
+  if (marks === 2) {
+    if (level === "EASY") return "straightforward MP Board definition, law, or direct textbook fact (~30 words)";
+    if (level === "MEDIUM") return "concise 2-point distinction, law with formula/condition, brief 'why', or clean 1-step textbook numerical (~30 words)";
+    return "sharp conceptual 'why', tricky textbook condition/exception, or crisp 1–2 step NCERT numerical — ONE focused task only (~30 words, no subparts, MPBSE style)";
+  }
   if (level === "EASY") {
-    return marks <= 1 ? "direct recall or recognition of one fact/term" : "straightforward textbook explanation or one-step application";
+    return "straightforward MP Board law, structured point-wise explanation, or standard textbook problem";
   }
   if (level === "MEDIUM") {
-    return marks <= 1
-      ? "understanding — distractors from common misconceptions, or a statement whose truth depends on a concept"
-      : "explanation with reasons, comparison, or a standard two-step application";
+    return "standard MP Board derivation, proof, named reaction/conversion, structured distinction, or standard NCERT numerical";
   }
-  return marks <= 1
-    ? "application or reasoning in one line — an unfamiliar example, a consequence, or a 'which is NOT' judgement"
-    : "higher-order: apply to a new situation, analyse data/graph/diagram, multi-step numerical where the student must choose the relation, or justify/evaluate";
+  return "demanding MP Board question: harder derivation or theorem proof, tricky NCERT-level numerical, named reactions/conversions, or core principle with one concise conceptual/numerical twist — written directly in MPBSE style (not a CBSE story/case-study)";
 }
 
 /** The block of instructions describing the profile for the system prompt. */
 export function difficultyPromptBlock(input: DifficultyInput): string {
   const p = resolveDifficultyProfile(input);
   return [
-    `DIFFICULTY PROFILE: ${p.label}. Paper mix ≈ ${p.mix.EASY}% easy / ${p.mix.MEDIUM}% medium / ${p.mix.HARD}% hard; at least ${p.applicationShare}% of marks must test application, analysis or reasoning rather than recall.`,
+    `DIFFICULTY PROFILE: ${p.label}. Paper mix ≈ ${p.mix.EASY}% easy / ${p.mix.MEDIUM}% medium / ${p.mix.HARD}% hard; about ${p.applicationShare}% of marks test conceptual reasoning, derivations/proofs, or numerical problem-solving beyond rote recall (in direct MPBSE style, not CBSE case stories).`,
     ...p.directives.map((d) => `- ${d}`),
     `- Each slot below carries its own "Target difficulty". Write the question AT that level and set its "difficulty" field to that value. An OR alternative must be of the same difficulty as its main question.`,
   ].join("\n");

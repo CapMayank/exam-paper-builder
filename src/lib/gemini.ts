@@ -54,6 +54,7 @@ import { parseGeminiJsonWithLatexSafety, repairLatex } from "./math";
 import { normalizeSubpartMarks, type SubPart } from "./types";
 import { allKeysBlocked, configuredKeys, geminiGenerate, overloadedForMs, quotaMessage } from "./geminiPool";
 import { UNIVERSAL_QUALITY_RULES, getSubjectPromptDirectives, slotQuestionForm } from "./subjectPrompts";
+import { mpbseBoardStyleRules, mpbseSubjectExemplars } from "./mpbseStyleGuide";
 import {
   verifyQuestionAcademicQuality,
   repairOrRegenerateQuestion,
@@ -1333,6 +1334,24 @@ export async function generatePaperSectionWithGemini(
     generateDiagrams && sectionEligible && visualSlotIndices.length > 0,
   );
 
+  const isMpbseBoard = !contract.board || contract.board === "MPBSE";
+  const mpbseRules = isMpbseBoard
+    ? mpbseBoardStyleRules({
+        className: contract.className,
+        subject: contract.rawSubject,
+        language,
+        marksPresent: [Math.round(marksEach)],
+      })
+    : [];
+  const mpbseExemplars = isMpbseBoard
+    ? mpbseSubjectExemplars({
+        className: contract.className,
+        subject: contract.rawSubject,
+        language,
+        marksPresent: [Math.round(marksEach)],
+      })
+    : [];
+
   const systemPrompt = `You are an elite, senior board examiner, question paper setter, and ${contract.canonicalSubject} curriculum specialist for ${contract.boardDisplayName}.
 Your objective is to generate rigorous, authentic, high-standard ${contract.canonicalSubject} examination questions for ${contract.className} (Session: ${contract.academicSession}, Syllabus: ${contract.syllabusVersion}, Subject Code: ${contract.subjectCode}).
 ${subjectDirectives.systemDirective}
@@ -1419,7 +1438,15 @@ ${subjectDirectives.completenessRules.map((r) => `  * ${r}`).join("\n")}${answer
     : ""
 }
 20. QUESTION PRECISION CHECKLIST (check every question, option, OR alternative${answersLater ? " and objective key" : " and answer"} against this before returning):
-${UNIVERSAL_QUALITY_RULES.filter((r) => !answersLater || !/^Model answers/.test(r)).map((r) => `   - ${r}`).join("\n")}`;
+${UNIVERSAL_QUALITY_RULES.filter((r) => !answersLater || !/^Model answers/.test(r)).map((r) => `   - ${r}`).join("\n")}${
+    mpbseRules.length
+      ? `\n21. MP BOARD (MPBSE) AUTHENTIC STYLE & BREVITY CONTRACT (NOT CBSE):\n${mpbseRules.map((r) => `   - ${r}`).join("\n")}`
+      : ""
+  }${
+    mpbseExemplars.length
+      ? `\n22. STYLE REFERENCE (MPBSE EXEMPLARS — match phrasing/brevity, do NOT copy):\n${mpbseExemplars.map((e) => `   - ${e}`).join("\n")}`
+      : ""
+  }`;
 
   const slotsDescription = contract.slots
     .map((s, idx) => {

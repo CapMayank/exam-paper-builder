@@ -6,6 +6,7 @@ import {
   type ExamType,
   type QuestionType,
 } from "./constants";
+import { checkMpbseImportStyle } from "./mpbseStyleGuide";
 import type { Blueprint, Chapter } from "./types";
 
 export interface ImportedPaperSubpart {
@@ -124,6 +125,8 @@ export interface PaperVerificationReport {
   unmappedQuestions: number;
   errors: string[];
   warnings: string[];
+  /** Non-blocking MPBSE style, brevity, and syllabus-boundary advisories. */
+  styleWarnings: string[];
 }
 
 export interface PaperImportResult {
@@ -1582,6 +1585,7 @@ export function verifyPaperAgainstBlueprint(
 
   const isValid = errors.length === 0;
   const canProceed = isValid && totalImportedQuestions > 0;
+  const styleWarnings = checkMpbseImportStyle(imported, blueprint);
 
   return {
     isValid,
@@ -1596,6 +1600,7 @@ export function verifyPaperAgainstBlueprint(
     unmappedQuestions,
     errors,
     warnings,
+    styleWarnings,
   };
 }
 

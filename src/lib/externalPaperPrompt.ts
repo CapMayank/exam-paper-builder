@@ -10,12 +10,14 @@
  */
 import { QUESTION_TYPE_LABEL, type QuestionType } from "./constants";
 import { levelMeaning, planSlotDifficulties, resolveDifficultyProfile, type DifficultyInput } from "./difficultyProfiles";
+import { mpbseBoardStyleRules, mpbseSubjectExemplars } from "./mpbseStyleGuide";
 import type { PaperAutogenPlan } from "./paperAutogen";
 import { typeFormat } from "./externalTypeFormats";
 import { getSubjectPromptDirectives, slotQuestionForm, UNIVERSAL_QUALITY_RULES } from "./subjectPrompts";
 
 export interface ExternalPromptContext {
   plan: PaperAutogenPlan;
+  board?: string | null;
   schoolName?: string | null;
   academicSession?: string | null;
   examType?: string | null;
@@ -40,8 +42,8 @@ function languageRule(language: string): string {
   if (language === "sa") {
     return "Pure Sanskrit (संस्कृतम्) in Devanagari, NCERT/MPBSE Shemushi style, with correct sandhi, vibhakti and number agreement (e.g. 'कौ' for dual entities, dual masculine nouns end in '-ौ'). Match columns use 'स्तम्भ अ' / 'स्तम्भ ब'. Never put 'अथवा' inside a question's own text.";
   }
-  if (language === "bilingual") return "Bilingual: each question and option in English, with its Hindi translation in parentheses.";
-  return "English.";
+  if (language === "bilingual") return "Bilingual (MP Board / MPBSE style): each question and option in English, with its Hindi translation in parentheses.";
+  return "English (MP Board / MPBSE English-medium exam style, strictly NCERT/MPBSE textbook terminology).";
 }
 
 /** Question types whose correct answer sits at a position the student could guess from a pattern. */
@@ -171,21 +173,57 @@ export function buildExternalPaperPrompt(ctx: ExternalPromptContext): ExternalPr
     ...(directives.varietyRules ?? []),
   ];
   const existing = (ctx.existingQuestionTexts ?? []).map((t) => t.replace(/\s+/g, " ").trim()).filter(Boolean);
+  const boardCode = (ctx.board || "MPBSE").trim().toUpperCase();
+  const isMpbse = boardCode === "MPBSE" || boardCode === "MP BOARD" || boardCode === "MP_BOARD";
+  const boardLabel = isMpbse ? "Madhya Pradesh Board of Secondary Education (MPBSE — MP Board)" : ctx.board!.trim();
+  const marksPresent = [...new Set(sections.map((s) => Math.round(s.marksEach)))];
+  const mpbseRules = isMpbse
+    ? mpbseBoardStyleRules({
+        className: plan.className,
+        subject: plan.subject,
+        language: plan.language,
+        marksPresent,
+      })
+    : [];
+  const mpbseExemplars = isMpbse
+    ? mpbseSubjectExemplars({
+        className: plan.className,
+        subject: plan.subject,
+        language: plan.language,
+        marksPresent,
+      })
+    : [];
 
   const prompt = [
-    `You are a senior board examiner setting an examination question paper. Write ONLY the questions. Do NOT write answers, solutions, explanations or marking schemes — the school's system writes the answer key separately.`,
+    `You are a senior ${isMpbse ? "MP Board (MPBSE)" : boardLabel} examiner setting an examination question paper. Write ONLY the questions. Do NOT write answers, solutions, explanations or marking schemes — the school's system writes the answer key separately.`,
     "",
     "## Paper",
     `- ${[ctx.schoolName, plan.title].filter(Boolean).join(" — ")}`,
+    `- Board: ${boardLabel}${isMpbse ? " — strictly MPBSE exam style, NOT CBSE" : ""}`,
     `- Class: ${plan.className} | Subject: ${plan.subject}${ctx.subjectCode ? ` (code ${ctx.subjectCode})` : ""} | Book: ${plan.bookTitle}`,
     `- Session: ${ctx.academicSession || "—"} | Exam: ${ctx.examType || "—"} | Marks in this request: ${totalMarks}`,
     `- Language: ${languageRule(plan.language)}`,
     "",
     "## Difficulty",
-    `Profile: ${profile.label} — about ${profile.mix.EASY}% easy / ${profile.mix.MEDIUM}% medium / ${profile.mix.HARD}% hard; at least ${profile.applicationShare}% of marks test application, analysis or reasoning rather than recall.`,
+    `Profile: ${profile.label} — about ${profile.mix.EASY}% easy / ${profile.mix.MEDIUM}% medium / ${profile.mix.HARD}% hard; about ${profile.applicationShare}% of marks test conceptual reasoning, derivations/proofs, or numerical problem-solving beyond rote recall (in authentic ${isMpbse ? "MPBSE" : boardLabel} style, not CBSE case stories).`,
     ...profile.directives.map((d) => `- ${d}`),
     `- Each question below has its own Difficulty. Write it AT that level and copy the level into its "difficulty" field. An OR alternative has the same difficulty as its main question.`,
     "",
+    ...(mpbseRules.length
+      ? [
+          "## MP Board (MPBSE) Exam Style & Brevity Rules",
+          ...mpbseRules.map((r) => `- ${r}`),
+          "",
+        ]
+      : []),
+    ...(mpbseExemplars.length
+      ? [
+          "## Style Reference (Authentic MPBSE Exemplars — Do NOT Copy)",
+          "Match the phrasing, brevity, and mark-appropriate scope of these real MP Board patterns (pitched at each slot's target difficulty), without copying them:",
+          ...mpbseExemplars.map((e) => `- ${e}`),
+          "",
+        ]
+      : []),
     "## Quality rules (check every question against these before replying)",
     ...UNIVERSAL_QUALITY_RULES.filter((r) => !/^Model answers/.test(r)).map((r) => `- ${r}`),
     ...subjectRules.map((r) => `- ${r}`),

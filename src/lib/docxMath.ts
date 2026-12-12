@@ -1,5 +1,5 @@
 import { TextRun } from "docx";
-import { cleanLatexToUnicode } from "./math";
+import { cleanLatexToUnicode, parseInlineMarkdownRuns } from "./math";
 
 export interface DocxTextStyle {
   font?: string;
@@ -53,65 +53,75 @@ export function formatMathTextRuns(
     .replace(/ₙ/g, "_n");
 
   const runs: TextRun[] = [];
-  let lastIndex = 0;
-  let match: RegExpExecArray | null;
+  const styledChunks = parseInlineMarkdownRuns(cleaned);
 
-  SCRIPT_REGEX.lastIndex = 0;
+  for (const chunk of styledChunks) {
+    const chunkStyle: DocxTextStyle = {
+      ...baseStyle,
+      ...(chunk.italic ? { italics: true } : {}),
+      ...(chunk.bold ? { bold: true } : {}),
+    };
+    const chunkText = chunk.text;
+    let lastIndex = 0;
+    let match: RegExpExecArray | null;
 
-  while ((match = SCRIPT_REGEX.exec(cleaned)) !== null) {
-    const matchStart = match.index;
-    const matchEnd = SCRIPT_REGEX.lastIndex;
-    const base = match[1];
-    const isSuper = match[0].charAt(base.length) === "^";
-    const scriptContent = match[3] || match[4] || match[5];
+    SCRIPT_REGEX.lastIndex = 0;
 
-    // Push text before match
-    if (matchStart > lastIndex) {
+    while ((match = SCRIPT_REGEX.exec(chunkText)) !== null) {
+      const matchStart = match.index;
+      const matchEnd = SCRIPT_REGEX.lastIndex;
+      const base = match[1];
+      const isSuper = match[0].charAt(base.length) === "^";
+      const scriptContent = match[3] || match[4] || match[5];
+
+      // Push text before match
+      if (matchStart > lastIndex) {
+        runs.push(
+          new TextRun({
+            text: chunkText.slice(lastIndex, matchStart),
+            ...chunkStyle,
+          }),
+        );
+      }
+
+      // Push base
       runs.push(
         new TextRun({
-          text: cleaned.slice(lastIndex, matchStart),
-          ...baseStyle,
+          text: base,
+          ...chunkStyle,
+        }),
+      );
+
+      // Push superscript or subscript
+      if (isSuper) {
+        runs.push(
+          new TextRun({
+            text: scriptContent,
+            superScript: true,
+            ...chunkStyle,
+          }),
+        );
+      } else {
+        runs.push(
+          new TextRun({
+            text: scriptContent,
+            subScript: true,
+            ...chunkStyle,
+          }),
+        );
+      }
+
+      lastIndex = matchEnd;
+    }
+
+    if (lastIndex < chunkText.length) {
+      runs.push(
+        new TextRun({
+          text: chunkText.slice(lastIndex),
+          ...chunkStyle,
         }),
       );
     }
-
-    // Push base
-    runs.push(
-      new TextRun({
-        text: base,
-        ...baseStyle,
-      }),
-    );
-
-    // Push superscript or subscript
-    if (isSuper) {
-      runs.push(
-        new TextRun({
-          text: scriptContent,
-          superScript: true,
-          ...baseStyle,
-        }),
-      );
-    } else {
-      runs.push(
-        new TextRun({
-          text: scriptContent,
-          subScript: true,
-          ...baseStyle,
-        }),
-      );
-    }
-
-    lastIndex = matchEnd;
-  }
-
-  if (lastIndex < cleaned.length) {
-    runs.push(
-      new TextRun({
-        text: cleaned.slice(lastIndex),
-        ...baseStyle,
-      }),
-    );
   }
 
   return runs.length > 0 ? runs : [new TextRun({ text: cleaned, ...baseStyle })];
